@@ -4,6 +4,7 @@
 (() => {
   'use strict';
   const N = window.PGNutrition;
+  const M = window.PGMigrasi;
   const META = N.NUTRIENTS;
   const VERSION = '0.4.0';
   const STORAGE_KEY = 'pilahgizi_v3';
@@ -36,7 +37,7 @@
   ];
 
   const state = {
-    page: 'scan', products: [], basket: {}, consumption: [], focus: 'sugar', theme: 'light',
+    page: 'scan', products: [], katalogV2: {}, basket: {}, consumption: [], focus: 'sugar', theme: 'light',
     scan: { fileUrl: null, fileName: '', quality: null, query: '', selectedId: '' },
     productId: '', portion: { mode: 'package', custom: '' },
     catalog: { q: '', cat: 'Semua' },
@@ -113,12 +114,21 @@
     if (c.includes('hypertension')) return 'sodium';
     return 'sugar';
   }
+  /* Skema katalog v2 (v0.5.0): setiap produk v0.4 di state.products punya catatan v2 di state.katalogV2.
+     state.products tetap bentuk v0.4 (dipakai nutrition.js); data lama tidak dibuang (asal_v04). */
+  function lengkapiKatalogV2(lama) {
+    const r = M.migrasiKatalog(state.products, lama, todayLocal());
+    state.katalogV2 = r.katalog;
+    return r.ditambah.length;
+  }
   function load() {
     let migrated = false;
+    let katalogLama = null;
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const s = JSON.parse(raw);
+        katalogLama = s.katalog_v2 && typeof s.katalog_v2 === 'object' ? s.katalog_v2 : null;
         state.products = Array.isArray(s.products) && s.products.length ? s.products : copy(seedProducts);
         state.consumption = Array.isArray(s.consumption) ? s.consumption : [];
         state.focus = N.FOCUS_KEYS.includes(s.focus) ? s.focus : 'sugar';
@@ -138,13 +148,14 @@
         } else state.products = copy(seedProducts);
       }
     } catch { state.products = copy(seedProducts); }
+    try { lengkapiKatalogV2(katalogLama); } catch { state.katalogV2 = katalogLama || {}; }
     applyTheme(state.theme); persist(false);
     if (migrated) toast('Data versi lama dipindahkan. Profil kondisi kesehatan tidak lagi disimpan; fokus nutrien dipertahankan.');
   }
   let storageWarned = false;
   function persist(warn = true) {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: VERSION, products: state.products, basket: state.basket, consumption: state.consumption, focus: state.focus, theme: state.theme }));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: VERSION, products: state.products, skema_katalog: 2, katalog_v2: state.katalogV2, basket: state.basket, consumption: state.consumption, focus: state.focus, theme: state.theme }));
     } catch {
       if (warn && !storageWarned) { storageWarned = true; toast('Penyimpanan browser tidak tersedia. Jalankan lewat http://localhost:8000 agar data tersimpan.', 'error'); }
     }
@@ -735,7 +746,7 @@
       if (raw !== '' && (nutrients[k] === null || nutrients[k] < 0)) return toast(`Nilai ${META[k].label} tidak valid.`, 'error');
     }
     const p = { id: `user-${Date.now()}`, brand, name, variant, category: g('f-category'), packageSize, packageUnit: u, servingSize, servingUnit: u, servingsPerPackage: servings, nutrients, ingredients: g('f-ingredients').trim(), nutriLevel: g('f-nl') || null, sourceNote: g('f-source').trim() || 'Sumber belum dicatat.', status: 'unverified' };
-    state.products.unshift(p); persist();
+    state.products.unshift(p); lengkapiKatalogV2(state.katalogV2); persist();
     toast(N.servingsMismatch(p) ? 'Tersimpan. Catatan: jumlah sajian tidak cocok dengan isi ÷ ukuran sajian.' : 'Produk tersimpan (belum diverifikasi).');
     go('product', { productId: p.id });
   }
@@ -767,6 +778,8 @@
       for (const p of products) { if (ids.has(p.id)) throw new Error(`ID duplikat: ${p.id}`); ids.add(p.id); }
       if (!confirm(`Impor ${products.length} produk? Katalog saat ini akan diganti.`)) return;
       state.products = products;
+      const v2Impor = data.katalog_v2 && typeof data.katalog_v2 === 'object' ? Object.fromEntries(Object.entries(data.katalog_v2).filter(([id]) => ids.has(id))) : null;
+      lengkapiKatalogV2(v2Impor);
       state.basket = sanitizeBasket(data.basket);
       state.consumption = Array.isArray(data.consumption) ? data.consumption.filter(e => e && typeof e === 'object' && typeof e.date === 'string' && e.nutrients && typeof e.nutrients === 'object') : [];
       if (N.FOCUS_KEYS.includes(data.focus)) state.focus = data.focus; else if (data.profile) state.focus = focusFromLegacyProfile(data.profile);
@@ -775,7 +788,7 @@
     finally { document.getElementById('import-input').value = ''; }
   }
   function exportData() {
-    const data = { application: 'PilahGizi Web', version: VERSION, exportedAt: new Date().toISOString(), products: state.products, basket: state.basket, consumption: state.consumption, focus: state.focus };
+    const data = { application: 'PilahGizi Web', version: VERSION, exportedAt: new Date().toISOString(), products: state.products, skema_katalog: 2, katalog_v2: state.katalogV2, basket: state.basket, consumption: state.consumption, focus: state.focus };
     const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
     const a = document.createElement('a'); a.href = url; a.download = `pilahgizi-backup-${todayLocal()}.json`; a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000); toast('Backup JSON dibuat.');
@@ -831,7 +844,7 @@
     else if (act === 'import') document.getElementById('import-input').click();
     else if (act === 'reset') {
       if (!confirm('Reset menghapus produk tambahan, keranjang, dan catatan. Lanjutkan?')) return;
-      state.products = copy(seedProducts); state.basket = {}; state.consumption = []; persist(); toast('Data demo dikembalikan.'); go('scan');
+      state.products = copy(seedProducts); lengkapiKatalogV2(null); state.basket = {}; state.consumption = []; persist(); toast('Data demo dikembalikan.'); go('scan');
     }
   });
   page.addEventListener('input', e => {

@@ -60,7 +60,7 @@
 
   const FIELD = {
     produk: ['id', 'merek', 'nama', 'varian', 'kategori', 'isi_bersih', 'visualGroup', 'barcode', 'nomor_bpom', 'lapis1',
-      'teks_bukan_label', 'lapis2', 'gizi', 'sumber', 'verifikasi', 'versi_label', 'riwayat_label', 'catatan_kualitas', 'situasi', 'usulan_kurator'],
+      'teks_bukan_label', 'lapis2', 'gizi', 'sumber', 'verifikasi', 'versi_label', 'riwayat_label', 'catatan_kualitas', 'situasi', 'usulan_kurator', 'asal_v04'],
     takaran: ['nilai', 'satuan', 'tercetak'],
     lapis1: ['bahasa', 'komposisi_tercetak', 'pernyataan_alergen', 'dapat_mengandung', 'peringatan_tercetak', 'nutri_level'],
     teks_bukan_label: ['komposisi', 'peringatan', 'alergen', 'dapat_mengandung', 'asal'],
@@ -549,6 +549,7 @@
         });
       }
     }
+    if (has(p, 'asal_v04') && !isObj(p.asal_v04)) c.g('asal_v04', 'harus objek (salinan mentah produk v0.4)');
     if (has(p, 'catatan_kualitas')) cekDaftarTeks(p.catatan_kualitas, 'catatan_kualitas', c);
     if (has(p, 'situasi')) {
       cekDaftarTeks(p.situasi, 'situasi', c);
