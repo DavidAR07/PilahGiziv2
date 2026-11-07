@@ -4,6 +4,7 @@ Format: tanggal · keputusan · alasan · status. Yang terbaru di atas.
 
 | Tanggal | Keputusan | Alasan | Status |
 |---|---|---|---|
+| 2026-11-07 | Cakupan v0.5.0 mengikuti `docs/ROADMAP.md`: CI GitHub Actions dan jejak hitung masuk v0.5.0; upload foto peserta di v0.6.0 | CHANGELOG v0.4.0 dan daftar v0.5.0 di CLAUDE.md tidak sama dengan roadmap | Ditetapkan |
 | 2026-11-07 | Data label dari web hanya untuk kasus uji, status "belum diverifikasi" | Open Food Facts & toko daring terbukti memuat kesalahan (natrium vs garam, basis per sachet, salah ketik) | Ditetapkan |
 | 2026-11-07 | Skema komposisi dua lapis (teks tercetak + struktur dikurasi) untuk v0.5.0 | Label asli memuat bahan majemuk, BTP, alergen, nilai `<1 g`, basis "setelah disajikan" yang tidak muat di skema lama | Ditetapkan |
 | 2026-11-07 | Fitur "nama lain gula" berbahasa netral, terhubung ke gula total | Nama lain gula legal; yang membingungkan adalah penamaan & pemecahan urutan. Hindari menuduh merek | Ditetapkan |

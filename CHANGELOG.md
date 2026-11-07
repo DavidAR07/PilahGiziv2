@@ -34,7 +34,7 @@
 - 30 produk asing: 1 diterima (3,3%).
 
 ### Belum
-- Upload foto opsional dari pengguna uji (rencana v0.5.0).
+- Upload foto opsional dari pengguna uji (rencana v0.6.0).
 - Galeri dari produk asli, latensi di ponsel target, fine-tuning.
 
 

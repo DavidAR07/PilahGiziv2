@@ -59,18 +59,23 @@ Deploy: push ke GitHub → Vercel men-deploy otomatis (paket Hobby, non-komersia
 - **v0.4.0 selesai**: scan ML di browser (embedding + kNN), Mode Peneliti (daftar foto referensi, evaluasi leave-one-kemasan-out, saran ambang dengan margin pengaman 0,03, ekspor `gallery.json`), siap Vercel, `PANDUAN.md` untuk pemula.
 - Hasil uji (DATA SINTETIS): 48 foto uji dari kemasan yang tidak didaftarkan → top-1 46/48, 32 diterima otomatis, **0 salah terima**; 1/30 produk asing lolos. Kinerja pada produk asli **belum diketahui**.
 - Data contoh label asli sudah dikumpulkan (`data/contoh_label_asli/`), dengan kesalahan sumber yang terdokumentasi.
+- v0.5.0 belum dimulai. Dokumen sudah diselaraskan dengan `docs/ROADMAP.md` (upload foto → v0.6.0; CI & jejak hitung → v0.5.0). Langkah berikutnya: (1) skema dua lapis.
 
 ## Berikutnya: v0.5.0 "Komposisi jujur"
-Detail di `docs/ROADMAP.md`. Ringkasnya:
-1. Skema dua lapis: lapis 1 = teks persis label (sumber kebenaran); lapis 2 = struktur dikurasi (bahan berurutan, bahan majemuk bertingkat, BTP golongan + nama jenis + INS, persen bahan, tanda alergen).
-2. Gizi dengan kualifier (`=`, `<`), basis (per sajian / per 100 / setelah disajikan), sajian "sekitar", %AKG tercetak, nutrien tambahan.
-3. Pemecah komposisi yang memahami `( )` dan `[ ]` bertingkat, `&`, persen, INS, dan kadar ("42mg/sachet"). Uji terhadap `lapis2_kunci_jawaban` di `data/contoh_label_asli/`.
-4. Kamus "nama lain" (gula, karbohidrat cepat cerna bukan gula, poliol, pemanis buatan, sumber natrium, lemak trans, turunan alergen) dengan pencocokan frasa terpanjang, sumber, dan status tinjauan.
-5. Kotak "Jenis gula yang ditemukan" di halaman produk, terhubung ke gula total.
-6. Form katalog baru + cek konsistensi (pindahkan logika `cek_konsistensi.js` ke modul murni + unit test).
-7. Migrasi data v0.4.0 → skema baru.
+Acuan yang berlaku: `docs/ROADMAP.md`. Upload foto peserta **bukan** bagian v0.5.0 (direncanakan v0.6.0). Urutan kerja yang disepakati David:
+1. Skema dua lapis: lapis 1 = teks persis label (sumber kebenaran); lapis 2 = struktur dikurasi (bahan berurutan, bahan majemuk bertingkat, BTP golongan + nama jenis + INS, persen bahan, tanda alergen, peringatan sesuai label). Gizi dengan kualifier (`=`, `<`), basis (per sajian / per 100 / setelah disajikan), sajian "sekitar", %AKG tercetak, nutrien tambahan.
+2. Pemecah komposisi yang memahami `( )` dan `[ ]` bertingkat, `&`, persen, INS, dan kadar ("42mg/sachet"). Uji terhadap `lapis2_kunci_jawaban` di `data/contoh_label_asli/`.
+3. Cek konsistensi: pindahkan logika `cek_konsistensi.js` ke modul murni + unit test.
+4. Kamus "nama lain" (gula, karbohidrat cepat cerna bukan gula, poliol, pemanis buatan, sumber natrium, lemak trans, turunan alergen) dengan pencocokan frasa terpanjang dan sumber. Belum ada peninjau gizi → **semua entri berstatus "belum ditinjau"**.
+5. Migrasi data v0.4.0 → skema baru.
+6. UI: form katalog baru; kotak "Jenis gula yang ditemukan" di halaman produk (terhubung ke gula total); jejak hitung di bawah angka besar ("16 g × 2 sajian = 32 g").
+7. CI GitHub Actions (unit + browser test).
 
-Gate v0.5.0: 10 label asli tersimpan tanpa kehilangan informasi; pemecah benar ≥ 90% bahan; semua cek konsistensi lolos atau punya catatan.
+Data uji: data web di `data/contoh_label_asli/` boleh dipakai sebagai kasus uji skema dan pemecah. Situasi yang belum punya contoh asli (maltodekstrin, nilai `<1 g`, sajian "sekitar", basis "setelah disajikan") → kasus uji sintetis di file test yang jelas ditandai **FIKTIF**, terpisah dari `data/contoh_label_asli/`.
+
+Gate v0.5.0: 10 label asli tersimpan tanpa kehilangan informasi; pemecah benar ≥ 90% bahan; semua cek konsistensi lolos atau punya catatan. Bagian "10 label asli" **baru lolos setelah David mencocokkan 10 label dengan foto kemasan fisik** — jangan tandai lolos sebelum itu.
+
+Cara kerja: satu langkah per waktu → jalankan semua test → ringkas perubahan → berhenti menunggu konfirmasi David. Jangan commit/push (David commit sendiri lewat GitHub Desktop).
 
 ## Keputusan terbuka (tanyakan ke David sebelum diasumsikan)
 - Tujuan utama: lomba/skripsi atau produk? (menentukan urutan fine-tuning vs uji pengguna)
