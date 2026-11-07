@@ -1,0 +1,79 @@
+{
+  "format": "pilahgizi-katalog",
+  "versi_skema": 2,
+  "versi_katalog": "fiktif-2026-11-07",
+  "PERHATIAN": "FIKTIF. Seluruh produk, komposisi, dan angka di file ini adalah DATA REKAAN untuk unit test skema. Bukan produk nyata, bukan data label, dan tidak boleh dipakai untuk katalog atau keputusan gizi.",
+  "produk": [
+    {
+      "id": "fiktif-minuman-serbuk-cokelat-300g",
+      "merek": "FIKTIF",
+      "nama": "Minuman Serbuk Cokelat",
+      "varian": "Cokelat",
+      "kategori": "Minuman",
+      "isi_bersih": { "nilai": 300, "satuan": "g" },
+      "lapis1": {
+        "bahasa": "id",
+        "komposisi_tercetak": "Gula, maltodekstrin, bubuk kakao 8%, susu bubuk min. 5% (mengandung laktosa), garam, pengemulsi lesitin kedelai, perisa identik alami vanila.",
+        "pernyataan_alergen": "Mengandung susu dan kedelai.",
+        "dapat_mengandung": null,
+        "peringatan_tercetak": [],
+        "nutri_level": null
+      },
+      "lapis2": {
+        "komposisi": [
+          { "tercetak": "Gula", "jenis": "bahan", "kelompok_kamus": ["gula"] },
+          { "tercetak": "maltodekstrin", "jenis": "bahan", "kelompok_kamus": ["karbohidrat_cepat_cerna"] },
+          { "tercetak": "bubuk kakao", "jenis": "bahan", "persen": { "nilai": 8, "kualifier": "=" } },
+          { "tercetak": "susu bubuk", "jenis": "majemuk", "persen": { "nilai": 5, "kualifier": ">=" }, "alergen": ["susu"], "isi": [
+            { "tercetak": "laktosa", "jenis": "bahan", "kelompok_kamus": ["gula"], "alergen": ["susu"] }
+          ] },
+          { "tercetak": "garam", "jenis": "bahan", "kelompok_kamus": ["natrium"] },
+          { "tercetak": "pengemulsi lesitin kedelai", "jenis": "BTP", "golongan": "pengemulsi", "nama_jenis": "lesitin kedelai", "alergen": ["kedelai"] },
+          { "tercetak": "perisa identik alami vanila", "jenis": "BTP", "golongan": "perisa" }
+        ],
+        "alergen": { "mengandung": ["susu", "kedelai"], "dapat_mengandung": null },
+        "tag_peringatan": []
+      },
+      "gizi": [
+        {
+          "kolom_tercetak": "Per sajian (setelah disajikan)",
+          "basis": "per_sajian",
+          "kondisi": "setelah_disajikan",
+          "penyajian_tercetak": "1 sachet (30 g) dilarutkan dalam 200 ml air",
+          "takaran_saji": { "nilai": 30, "satuan": "g", "tercetak": "1 sachet (30 g)" },
+          "sajian_per_kemasan": { "nilai": 10, "kira_kira": true },
+          "nilai": {
+            "energy": { "nilai": 120, "satuan": "kkal", "kualifier": "=" },
+            "fat": { "nilai": 1, "satuan": "g", "kualifier": "<", "akg": { "nilai": 1, "kualifier": "<" } },
+            "satFat": { "nilai": 0, "satuan": "g", "kualifier": "=" },
+            "protein": { "nilai": 1, "satuan": "g", "kualifier": "<" },
+            "carbs": { "nilai": 28, "satuan": "g", "kualifier": "=", "akg": { "nilai": 9, "kualifier": "=" } },
+            "sugar": { "nilai": 18, "satuan": "g", "kualifier": "=" },
+            "sodium": { "nilai": 95, "satuan": "mg", "kualifier": "=", "akg": { "nilai": 6, "kualifier": "=" } }
+          },
+          "acuan_akg_tercetak": "*Persen AKG berdasarkan kebutuhan energi 2150 kkal.",
+          "acuan_akg_kkal": 2150
+        },
+        {
+          "kolom_tercetak": "Per 100 g (bubuk)",
+          "basis": "per_100g",
+          "kondisi": "sebagaimana_dijual",
+          "takaran_saji": null,
+          "sajian_per_kemasan": null,
+          "nilai": {
+            "energy": { "nilai": 400, "satuan": "kkal", "kualifier": "=" },
+            "fat": { "nilai": 3, "satuan": "g", "kualifier": "<" },
+            "satFat": { "nilai": 0, "satuan": "g", "kualifier": "=" },
+            "protein": { "nilai": 3, "satuan": "g", "kualifier": "<" },
+            "carbs": { "nilai": 93, "satuan": "g", "kualifier": "=" },
+            "sugar": { "nilai": 60, "satuan": "g", "kualifier": "=" },
+            "sodium": { "nilai": 317, "satuan": "mg", "kualifier": "=" }
+          }
+        }
+      ],
+      "sumber": [{ "jenis": "fiktif", "url": null, "diakses": "2026-11-07", "keterangan": "kasus uji sintetis" }],
+      "verifikasi": { "status": "fiktif", "oleh": null, "tanggal": null, "metode": null },
+      "versi_label": { "kode": "fiktif-1", "diamati": "2026-11-07", "catatan": null }
+    }
+  ]
+}

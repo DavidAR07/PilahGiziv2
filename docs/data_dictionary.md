@@ -1,17 +1,17 @@
 # Kamus data — skema katalog PilahGizi v2 (v0.5.0)
 
-Status: **RANCANGAN, menunggu persetujuan David** (2026-11-07). Belum ada kode yang memakai skema ini.
+Status: **disetujui David 2026-11-07 dengan koreksi**. Validator: `catalog-schema.js` (+ `tests/catalog-schema.test.js`). Contoh terkonversi: `data/contoh_label_asli/contoh_label_asli.v2.json`. Kasus FIKTIF: `tests/fixtures/katalog_fiktif.json`.
 
 Prinsip yang dipegang skema ini (brief §2, §6):
-- **Lapis 1 = teks persis label** dan menjadi sumber kebenaran. Lapis 2 = struktur hasil kurasi, boleh salah, selalu bisa dicek ulang ke lapis 1.
+- **Lapis 1 = teks persis label** dan menjadi sumber kebenaran. Lapis 2 = struktur hasil kurasi, boleh salah, dan selalu bisa dicek ulang ke lapis 1.
 - **Data kosong = `null`, tidak pernah `0`.** `0` hanya boleh bila label mencetak "0".
 - Nilai bertanda `<` (mis. "<1 g") disimpan sebagai batas atas, bukan dibulatkan menjadi angka pasti.
 - Teks yang **bukan dari label** (artikel, deskripsi toko) tidak boleh masuk lapis 1.
-- Validator mengembalikan dua tingkat masalah: **galat** (data tidak boleh dipakai) dan **peringatan** (boleh dipakai, perlu dicek).
+- Validator mengembalikan tiga tingkat per field: **galat** (data tidak boleh dipakai), **peringatan** (boleh dipakai, perlu dicek), dan **info** (keterangan yang wajar untuk jenis data itu, mis. data web).
 
 Konvensi nama: nama field berbahasa Indonesia `snake_case`, mengikuti `data/contoh_label_asli/`. Pengecualian: kunci nutrien (`energy`, `sugar`, …) dan `visualGroup` tetap seperti v0.4.0 karena dipakai `nutrition.js` dan `app.js`.
 
-Notasi kolom **Wajib**: W = field harus ada; O = boleh tidak ada. Kolom **Null**: apakah nilai `null` diizinkan dan artinya.
+Notasi kolom **Wajib**: W = field harus ada; O = boleh tidak ada. Kolom **Null**: apakah nilai `null` diizinkan dan artinya. Field yang tidak dikenal di objek mana pun → peringatan (menangkap salah ketik).
 
 ---
 
@@ -19,83 +19,83 @@ Notasi kolom **Wajib**: W = field harus ada; O = boleh tidak ada. Kolom **Null**
 
 | Field | Tipe | Wajib | Null | Contoh | Aturan |
 |---|---|---|---|---|---|
-| `format` | string | W | tidak | `"pilahgizi-katalog"` | Harus persis. Galat bila lain. |
-| `versi_skema` | integer | W | tidak | `2` | v0.4.0 dianggap versi 1 (tanpa field ini). Galat bila bukan 2. |
-| `versi_katalog` | string | W | tidak | `"2026-11-07.1"` | Dinaikkan setiap katalog berubah. Disalin ke catatan konsumsi (brief §6.3, §7.4). |
-| `produk` | array<Produk> | W | tidak | `[…]` | `id` unik di seluruh array (galat bila ganda). |
+| `format` | string | W | tidak | `"pilahgizi-katalog"` | `pilahgizi-katalog` (katalog produksi) atau `pilahgizi-contoh-label-asli` (data uji). Lain → galat. |
+| `versi_skema` | integer | W | tidak | `2` | v0.4.0 dianggap versi 1 (tanpa field ini). Bukan 2 → galat. |
+| `versi_katalog` | string | W untuk `pilahgizi-katalog` | tidak | `"2026-11-07.1"` | Dinaikkan setiap katalog berubah. Disalin ke catatan konsumsi (brief §6.3, §7.4). |
+| `produk` | array<Produk> | W | tidak | `[…]` | `id` unik (id ganda → galat). `visualGroup` yang hanya dipakai satu produk → peringatan. |
 
 ## 2. Produk — identitas
 
 | Field | Tipe | Wajib | Null | Contoh | Aturan |
 |---|---|---|---|---|---|
-| `id` | string | W | tidak | `"real-koala-march-strawberry-37g"` | Pola `^[a-z0-9]+(-[a-z0-9]+)*$`. Unik. Satu `id` = satu kombinasi merek+nama+varian+isi bersih. |
+| `id` | string | W | tidak | `"real-koala-march-strawberry-37g"` | Pola `^[a-z0-9]+(-[a-z0-9]+)*$`. Satu `id` = satu kombinasi merek + nama + varian + isi bersih. |
 | `merek` | string | W | tidak | `"Lotte"` | Tidak kosong. |
 | `nama` | string | W | tidak | `"Koala March"` | Tidak kosong. |
-| `varian` | string | W | ya = label tidak menyebut varian | `"Strawberry"` | Jangan menulis teks pengganti seperti "(tidak disebut)"; pakai `null`. |
-| `kategori` | string | W | tidak | `"Makanan"` | Daftar dikenal: `Makanan`, `Minuman`. Nilai lain → peringatan (bukan galat), agar kategori baru bisa ditambah dengan sadar. |
-| `isi_bersih` | Takaran | W | ya = belum diketahui | `{ "nilai": 37, "satuan": "g" }` | `nilai` > 0; `satuan` ∈ `g`, `ml`. `null` → peringatan: perhitungan per kemasan tidak bisa dilakukan. |
-| `visualGroup` | string | O | ya = tidak punya kembaran visual | `"ultra-milk-coklat"` | Pola sama dengan `id`. Produk dengan nilai sama dianggap tidak bisa dibedakan secara visual → pengguna wajib memilih ukuran (brief §4 tahap 5). Peringatan bila hanya satu produk memakai grup itu. |
-| `barcode` | string | O | ya | `"089686010947"` | Hanya digit, panjang 8, 12, 13, atau 14. Lain → peringatan. Belum dipakai untuk pengenalan (keputusan barcode masih terbuka). |
-| `nomor_bpom` | string | O | ya | `"MD 468310053014"` | Disimpan seperti tercetak. Pola `^(MD|ML|SP|PIRT|P-IRT)\b` → bila tidak cocok, peringatan. |
+| `varian` | string | W | ya = label tidak menyebut varian | `"Strawberry"` | Teks pengganti seperti `"(tidak disebut)"` atau `"-"` → peringatan; pakai `null`. |
+| `kategori` | string | W | tidak | `"Makanan"` | Dikenal: `Makanan`, `Minuman`. Lain → peringatan. |
+| `isi_bersih` | Takaran | W | ya = belum diketahui | `{ "nilai": 37, "satuan": "g" }` | `null` → peringatan (per kemasan tidak bisa dihitung). |
+| `visualGroup` | string | O | ya | `"ultra-milk-coklat"` | Pola sama dengan `id`. Produk satu grup tidak bisa dibedakan secara visual → pengguna wajib memilih ukuran (brief §4 tahap 5). |
+| `barcode` | string | O | ya | `"089686010947"` | Bukan 8/12/13/14 digit → peringatan. Belum dipakai untuk pengenalan (keputusan barcode masih terbuka). |
+| `nomor_bpom` | string | O | ya | `"MD 468310053014"` | Seperti tercetak. Tidak diawali `MD`/`ML`/`SP`/`PIRT` → peringatan. |
+| `usulan_kurator` | array<string> | O | — | `["varian"]` | Lihat §9. |
 
-**Takaran** (dipakai `isi_bersih` dan `gizi.takaran_saji`): `{ nilai: number > 0, satuan: "g" | "ml", tercetak?: string|null }`. `tercetak` menyimpan ukuran rumah tangga seperti `"1 bungkus (85 g)"`. Galat bila `nilai` ≤ 0 atau satuan lain. Isi bersih tidak memakai kualifier; field `kualifier: "="` di data contoh dibuang.
+**Takaran** (dipakai `isi_bersih` dan `takaran_saji`): `{ nilai: number > 0, satuan: "g" | "ml", tercetak?: string|null }`. `tercetak` menyimpan ukuran rumah tangga seperti `"1 bungkus (85 g)"`. Nilai ≤ 0 atau satuan lain → galat.
 
 ## 3. Lapis 1 — teks persis label (`lapis1`)
 
-Wajib ada sebagai objek. Semua teks disalin **kata per kata**, termasuk huruf besar, tanda baca, dan salah ketik di label.
+Wajib ada sebagai objek. Semua teks disalin **kata per kata**, termasuk huruf besar, tanda baca, dan salah ketik di label. String kosong `""` di field teks mana pun → galat (pakai `null`).
 
 | Field | Tipe | Wajib | Null | Contoh | Aturan |
 |---|---|---|---|---|---|
-| `bahasa` | string | W | tidak | `"id"` | Kode ISO 639-1 (`id`, `en`, …). Bukan `id` → peringatan "label versi ekspor/asing". |
-| `komposisi_tercetak` | string | W | ya = teks label belum ada | `"Tepung terigu, Campuran krim stroberi 60% (…)"` | String kosong `""` → galat (pakai `null`). Kurung `( )` dan `[ ]` harus seimbang → bila tidak, peringatan. |
+| `bahasa` | string | W | tidak | `"id"` | Kode dua huruf. Bukan `id` → peringatan "label versi ekspor/asing". |
+| `komposisi_tercetak` | string | W | ya = teks label belum ada | `"Tepung terigu, Campuran krim stroberi 60% (…)"` | Kurung `( )`/`[ ]` tidak seimbang → peringatan. |
 | `pernyataan_alergen` | string | W | ya = belum diketahui | `"Mengandung alergen berupa gandum (gluten), susu, dan kedelai;"` | Teks persis. |
 | `dapat_mengandung` | string | W | ya = belum diketahui | `"dapat mengandung jejak kacang pohon, telur, dan jelai (barley)."` | Teks persis. |
-| `peringatan_tercetak` | array<string> | W | ya = belum diketahui | `["Mengandung pemanis buatan aspartam. …"]` | `[]` = **label sudah dicek dan tidak memuat peringatan**. `null` = belum dicek. Tiap elemen tidak kosong. |
-| `nutri_level` | string | O | ya = tidak tercetak | `"B"` | ∈ `A`–`D`. Hanya bila logo tercetak di label; tidak pernah dihitung sendiri (aturan inti 6). |
+| `peringatan_tercetak` | array<string> | W | ya = belum dicek | `["Mengandung pemanis buatan aspartam. …"]` | `[]` = **label sudah dicek dan tidak memuat peringatan**. `null` = belum dicek. |
+| `nutri_level` | string | O | ya = tidak tercetak | `"B"` | `A`–`D`, hanya bila logo tercetak. Tidak pernah dihitung sendiri (aturan inti 6). |
 
 ## 4. Teks bukan dari label (`teks_bukan_label`)
 
-Opsional. Untuk teks dari artikel atau deskripsi toko yang **tidak boleh** diperlakukan sebagai label. Tidak dipakai pemecah, kamus, maupun UI pengguna.
+Opsional. Teks dari artikel atau deskripsi toko yang **tidak boleh** diperlakukan sebagai label. Tidak dipakai pemecah, kamus, maupun UI pengguna.
 
-| Field | Tipe | Wajib | Null | Contoh | Aturan |
-|---|---|---|---|---|---|
-| `komposisi` | string | O | ya | `"Oat, Ekstrak Malt, Telur, …"` | — |
-| `peringatan` | string | O | ya | `"Perhatian: tidak cocok untuk penderita fenilketonurik, efek laktasi, …"` | — |
-| `asal` | string | W bila objek ada | tidak | `"deskripsi toko daring"` | Menjelaskan dari mana teks berasal. |
+| Field | Tipe | Wajib | Null | Contoh |
+|---|---|---|---|---|
+| `komposisi`, `peringatan`, `alergen`, `dapat_mengandung` | string | O | ya | `"gluten, peanuts, soybeans (versi sumber)"` |
+| `asal` | string | W bila objek ada | tidak | `"toko daring (deskripsi penjual)"` |
 
 ## 5. Lapis 2 — struktur dikurasi (`lapis2`)
 
-Objek atau `null` (= belum dikurasi). Bila `lapis1.komposisi_tercetak` `null`, maka `lapis2.komposisi` harus `null` (galat bila tidak: struktur tanpa teks sumber).
+Objek atau `null` (= belum dikurasi).
 
 | Field | Tipe | Wajib | Null | Contoh | Aturan |
 |---|---|---|---|---|---|
-| `komposisi` | array<Bahan> | W | ya = belum dipecah | lihat §5.1 | Urutan array = urutan di label. |
-| `alergen` | objek | W | ya = belum dikurasi | `{ "mengandung": ["gluten","susu","kedelai"], "dapat_mengandung": ["kacang_pohon","telur","gluten"] }` | Kode dari §5.3. Tiap daftar boleh `null` bila teks lapis 1-nya `null`. |
-| `tag_peringatan` | array<string> | W | ya = belum dikurasi | `["pemanis_buatan","fenilalanin","laksatif_poliol"]` | Kode dari §5.4. Galat bila ada tag tetapi `lapis1.peringatan_tercetak` kosong/`null` (tag harus bersumber dari teks label). |
+| `komposisi` | array<Bahan> | W | ya = belum dipecah | lihat §5.1 | Urutan array = urutan di label. Array kosong → galat. Ada struktur tetapi `lapis1.komposisi_tercetak` `null` → galat. |
+| `alergen` | objek | W | ya = belum dikurasi | `{ "mengandung": ["gluten","susu","kedelai"], "dapat_mengandung": ["kacang_pohon","telur","gluten"] }` | Kode §5.3. Daftar berisi kode padahal teks lapis 1 padanannya `null` → galat. |
+| `tag_peringatan` | array<string> | W | ya = belum dikurasi | `["pemanis_buatan","fenilalanin","laksatif_poliol"]` | Kode §5.4 (lain → galat). Ada tag padahal `lapis1.peringatan_tercetak` kosong/`null` → galat: tag harus bersumber dari teks label. |
+| `usulan_kurator` | array<string> | O | — | | Lihat §9. |
 
 ### 5.1 Bahan (simpul bertingkat)
 
 | Field | Tipe | Wajib | Null | Contoh | Aturan |
 |---|---|---|---|---|---|
-| `tercetak` | string | W | tidak | `"Campuran krim stroberi"` | Potongan teks dari lapis 1 tanpa isi kurung dan tanpa persen. Harus ditemukan di `komposisi_tercetak` (perbandingan dengan spasi dinormalkan, peka huruf besar) → bila tidak, peringatan. |
-| `jenis` | string | W | tidak | `"majemuk"` | ∈ `bahan`, `majemuk`, `komponen`, `BTP`, `BTP_kelompok` (lihat §5.2). |
-| `isi` | array<Bahan> | lihat aturan | tidak | `[…]` | **Wajib dan tidak kosong** untuk `majemuk`, `komponen`, `BTP_kelompok`. **Dilarang** untuk `bahan`. Untuk `BTP` hanya boleh bila label memang merinci (jarang) → peringatan. |
-| `persen` | number | O | ya | `60` | 0 < persen ≤ 100, seperti tercetak (QUID). Jumlah persen pada satu tingkat > 100 → galat. |
-| `golongan` | string | lihat aturan | ya | `"pengembang"` | **Wajib** untuk `BTP_kelompok`. Untuk `BTP` wajib kecuali berada langsung di dalam `BTP_kelompok` (mewarisi golongan induk). Huruf kecil. Golongan di luar daftar §5.5 → peringatan. |
-| `nama_jenis` | string | O | ya | `"aspartam"` | Nama jenis BTP, huruf kecil, diambil dari teks label. Bukan nama hasil tebakan dari INS. |
+| `tercetak` | string | W | tidak | `"Campuran krim stroberi"` | Potongan teks lapis 1 tanpa isi kurung dan tanpa persen. Tidak ditemukan di `komposisi_tercetak` (spasi dinormalkan, peka huruf besar) → peringatan. |
+| `jenis` | string | W | tidak | `"majemuk"` | `bahan`, `majemuk`, `komponen`, `BTP`, `BTP_kelompok` (§5.2). Lain → galat. |
+| `isi` | array<Bahan> | lihat aturan | tidak | `[…]` | **Wajib, tidak kosong** untuk `majemuk`, `komponen`, `BTP_kelompok`. **Dilarang** untuk `bahan` (galat). Pada `BTP` → peringatan. |
+| `persen` | objek | O | ya | `{ "nilai": 5, "kualifier": ">=" }` | `nilai` 0 < x ≤ 100. `kualifier`: `=` (tercetak "8%") atau `>=` (tercetak "min. 5%"). Jumlah `nilai` pada satu tingkat > 100 → galat. |
+| `golongan` | string | lihat aturan | ya | `"pengembang"` | **Wajib** untuk `BTP_kelompok`, dan untuk `BTP` yang tidak berada langsung di dalam `BTP_kelompok` (galat). Huruf kecil. Di luar daftar §5.5 → **peringatan**. |
+| `nama_jenis` | string | O | ya | `"aspartam"` | Nama jenis BTP dari teks label, huruf kecil. Bukan tebakan dari INS. |
 | `ins` | string | O | ya | `"500(i)"` | Pola `^\d{3,4}[a-z]?(\((i|ii|iii|iv|v|vi)\))?$`. Tidak cocok → galat. |
-| `kadar` | objek | O | ya | `{ "tercetak": "42mg/sachet", "nilai": 42, "satuan": "mg", "per": "sachet" }` | `tercetak` wajib (teks persis). `nilai` ≥ 0, `satuan` ∈ `mg`, `g`, `µg`, `%`; `per` teks bebas atau `null`. |
-| `alergen` | array<string> | O | ya | `["gluten"]` | Kode §5.3. Menandai bahan sebagai sumber alergen. |
-| `kelompok_kamus` | array<string> | O | ya | `["gula"]` | Kode §5.6. Selalu array, walau satu nilai. |
-| `catatan` | string | O | ya | `"natrium karbonat"` | Catatan kurator, **bukan teks label**. Tidak pernah ditampilkan sebagai kutipan label. |
-
-Field lain pada simpul → peringatan "field tidak dikenal" (menangkap salah ketik).
+| `kadar` | objek | O | ya | `{ "tercetak": "42mg/sachet", "nilai": 42, "satuan": "mg", "per": "sachet" }` | `tercetak` wajib (teks persis). `nilai` ≥ 0; `satuan`: `mg`, `g`, `µg`, `%`; `per`: teks atau `null`. |
+| `alergen` | array<string> | O | ya | `["gluten"]` | Kode §5.3. Kode di luar daftar → **peringatan**. |
+| `kelompok_kamus` | array<string> | O | ya | `["gula"]` | Kode §5.6 (lain → galat). Selalu array; string tunggal → galat. |
+| `catatan` | string | O | ya | `"natrium karbonat"` | Catatan kurator, **bukan teks label**. |
+| `usulan_kurator` | array<string> | O | — | `["alergen"]` | Lihat §9. |
 
 ### 5.2 Arti `jenis`
 
 | Nilai | Arti | Contoh tercetak |
 |---|---|---|
-| `komponen` | Bagian produk dengan komposisi sendiri (label menulis `NAMA:` atau `NAMA (…)` untuk bagian kemasan) | `NOODLE: …`, `SEASONING POWDER: …` |
+| `komponen` | Bagian produk dengan komposisi sendiri | `NOODLE: …`, `SEASONING POWDER: …` |
 | `majemuk` | Bahan yang tersusun dari beberapa bahan, dirinci dalam kurung | `Campuran krim stroberi 60% (minyak nabati, gula, …)` |
 | `bahan` | Bahan tunggal | `Garam` |
 | `BTP_kelompok` | Golongan BTP diikuti beberapa jenis/INS dalam kurung | `Pengembang (amonium bikarbonat, natrium bikarbonat)` |
@@ -103,62 +103,119 @@ Field lain pada simpul → peringatan "field tidak dikenal" (menangkap salah ket
 
 ### 5.3 Kode alergen
 
-`gluten`, `krustasea`, `telur`, `ikan`, `kacang_tanah`, `kedelai`, `susu`, `kacang_pohon`, `sulfit`, `wijen`, `seledri`, `mustard`, `lupin`, `moluska`.
+**Kelompok BPOM**, menurut **PerBPOM 31/2018 Pasal 49 ayat (3)** sebagaimana diubah **PerBPOM 20/2021** (angka 12; Berita Negara RI 2021 No. 884). Dicek David ke teks resmi, 2026-11-07.
 
-Delapan kelompok pertama + sulfit mengikuti daftar alergen pada pelabelan pangan olahan BPOM; empat terakhir muncul di label ekspor (contoh Indomie 85 g). **Daftar ini perlu dicocokkan ulang dengan teks Peraturan BPOM tentang label pangan olahan sebelum dipakai di UI**; saya belum memeriksa teks peraturannya langsung. Kode di luar daftar → galat. "Jelai (barley)" dipetakan ke `gluten`.
+| Kode | Teks peraturan |
+|---|---|
+| `gluten` | a. serealia mengandung gluten, yaitu gandum, rye, barley, oats, spelt atau strain hibrida |
+| `telur` | b. telur |
+| `ikan` | c. ikan |
+| `krustase` | c. krustase (udang, lobster, kepiting) |
+| `moluska` | c. moluska (tiram, kerang, bekicot, atau siput laut) |
+| `kacang_tanah` | d. kacang tanah (peanut) |
+| `kedelai` | d. kedelai |
+| `susu` | e. susu (termasuk laktosa) |
+| `kacang_pohon` | f. kacang pohon (tree nuts) |
+| `sulfit` | g. sulfit, paling sedikit 10 mg/kg dihitung sebagai SO₂ untuk produk siap konsumsi |
+
+**Di luar daftar BPOM**, muncul di label ekspor (contoh Indomie 85 g): `wijen`, `seledri`, `mustard`, `lupin`.
+
+Aturan validator:
+- Kode di luar kedua daftar → **peringatan**, bukan galat.
+- "Jelai (barley)" dipetakan ke `gluten`, dan "laktosa" ke `susu`, sesuai teks peraturan.
+
+Terkait: PerBPOM 31/2018 Pasal 51 (diubah PerBPOM 20/2021) mewajibkan bahan alergen dicetak tebal di daftar bahan. Cetak tebal tidak disimpan di skema ini.
+
+Catatan: PerBPOM 6/2024 (perubahan kedua) belum diperiksa untuk Pasal 49 (Lampiran D).
 
 ### 5.4 Kode tag peringatan
+
+Dasar: **PerBPOM 31/2018 Pasal 9 ayat (4)** sebagaimana diubah **PerBPOM 20/2021** (angka 3). Dicek David ke teks resmi, 2026-11-07. Ayat ini menyebut jenis peringatan pada label:
+- (a) pemanis buatan dan poliol;
+- (b) bersinggungan dengan bahan bersumber babi;
+- (c) alergen;
+- (d) minuman beralkohol;
+- (e) produk susu.
+
+Alergen disimpan terpisah (§5.3). Teks peringatan wajibnya sendiri belum dicek per jenis.
 
 | Kode | Dipakai bila label memuat peringatan tentang… |
 |---|---|
 | `pemanis_buatan` | kandungan pemanis buatan |
 | `fenilalanin` | fenilalanin / tidak cocok untuk penderita fenilketonuria |
-| `laksatif_poliol` | efek laksatif/pencahar bila dikonsumsi berlebihan |
+| `laksatif_poliol` | efek laksatif bila dikonsumsi berlebihan (poliol) |
 | `alkohol` | kandungan alkohol |
+| `babi` | proses bersinggungan/fasilitas bersama dengan bahan bersumber babi |
+| `produk_susu` | peringatan khusus produk susu |
 | `kafein` | kandungan kafein |
 | `tidak_untuk_bayi` | tidak untuk bayi / anak usia tertentu |
-| `lainnya` | peringatan lain (wajib ada `catatan_kualitas` yang menjelaskan) |
+| `lainnya` | peringatan lain (perlu penjelasan di `catatan_kualitas`, bila tidak → peringatan) |
 
-Tag hanya menyatakan **jenis** peringatan. Teks yang ditampilkan ke pengguna selalu dari `lapis1.peringatan_tercetak`.
+Tag hanya menyatakan **jenis**. Teks yang ditampilkan ke pengguna selalu dari `lapis1.peringatan_tercetak`.
 
-### 5.5 Golongan BTP yang dikenal (untuk peringatan, bukan galat)
+### 5.5 Golongan BTP yang dikenal
 
-`antibuih`, `antikempal`, `antioksidan`, `bahan pengkarbonasi`, `bahan pelapis`, `garam pengemulsi`, `gas untuk kemasan`, `humektan`, `pembawa`, `pembentuk gel`, `pembuih`, `pemanis`, `pemanis alami`, `pemanis buatan`, `pengatur keasaman`, `pengawet`, `pengembang`, `pengemulsi`, `pengental`, `pengeras`, `penguat rasa`, `peningkat volume`, `penstabil`, `peretensi warna`, `perisa`, `perlakuan tepung`, `pewarna`, `pewarna alami`, `pewarna sintetis`, `propelan`, `sekuestran`.
+> **BELUM DICEK KE PerBPOM 31/2018 jo. 20/2021** (maupun peraturan BTP).
 
-Disusun dari ingatan atas golongan BTP pada peraturan BPOM tentang bahan tambahan pangan; **harus dicek ke teks peraturan** sebelum dianggap final. Karena itu golongan di luar daftar hanya menghasilkan peringatan.
+Temuan per 2026-11-07:
+- PerBPOM 20/2021 **tidak memuat daftar golongan BTP**. Ia hanya menyebut "nama golongan BTP" dan "nama jenis BTP" sebagai keterangan wajib pada label BTP eceran (Pasal 21).
+- Daftar golongan ada di peraturan BTP tersendiri: **PerBPOM 11/2019**. Ada indikasi peraturan itu telah diganti/diubah (disebut PerBPOM 22/2023), tetapi teksnya belum saya buka.
+- Sumber sekunder tidak sepakat soal jumlah golongan (26 atau 27; perisa diatur terpisah di PerBPOM 13/2020).
+
+Daftar sementara (disusun dari ingatan, bukan dari teks peraturan): `antibuih`, `antikempal`, `antioksidan`, `bahan pengkarbonasi`, `bahan pelapis`, `garam pengemulsi`, `gas untuk kemasan`, `humektan`, `pembawa`, `pembentuk gel`, `pembuih`, `pemanis`, `pemanis alami`, `pemanis buatan`, `pengatur keasaman`, `pengawet`, `pengembang`, `pengemulsi`, `pengental`, `pengeras`, `penguat rasa`, `peningkat volume`, `penstabil`, `peretensi warna`, `perisa`, `perlakuan tepung`, `pewarna`, `pewarna alami`, `pewarna sintetis`, `propelan`, `sekuestran`.
+
+Golongan di luar daftar → **peringatan**.
+
+**Tugas terbuka:**
+- Unduh teks peraturan BTP yang berlaku dari JDIH BPOM.
+- Cocokkan daftar ini dengan teks tersebut.
+- Cantumkan pasal/lampirannya di sini.
 
 ### 5.6 Kode `kelompok_kamus`
 
-`gula`, `karbohidrat_cepat_cerna` (bukan gula, mis. maltodekstrin), `poliol`, `pemanis_buatan`, `natrium`, `lemak_trans`. Kode lain → galat. Isinya akan diusulkan otomatis oleh kamus "nama lain" (langkah 4) dan dikonfirmasi kurator; nilai di lapis 2 adalah hasil kurasi.
+`gula`, `karbohidrat_cepat_cerna` (bukan gula, mis. maltodekstrin), `poliol`, `pemanis_buatan`, `natrium`, `lemak_trans`. Kode lain → galat (daftar milik PilahGizi, bukan dari peraturan). Kamus "nama lain" (langkah 4) akan mengusulkan kode; nilai di lapis 2 adalah hasil kurasi.
 
 ## 6. Gizi (`gizi`)
 
-Objek atau `null` (= tabel gizi belum ada). Satu objek = satu kolom tabel informasi nilai gizi.
+**Array tabel** (satu elemen per kolom tabel informasi nilai gizi), atau `null` (= tabel gizi belum ada). Array kosong → galat. Objek tunggal (bentuk lama) → galat.
+
+Contoh dua kolom: "Per sajian (setelah disajikan)" dan "Per 100 g (bubuk)" → dua elemen.
+
+### 6.1 Tabel gizi
 
 | Field | Tipe | Wajib | Null | Contoh | Aturan |
 |---|---|---|---|---|---|
-| `basis` | string | W | tidak | `"per_sajian"` | ∈ `per_sajian`, `per_100g`, `per_100ml`, `tidak_jelas`. `tidak_jelas` → peringatan, dan mesin hitung **tidak boleh** memakai nilai ini. `per_100g` dengan `isi_bersih.satuan` = `ml` (atau sebaliknya) → peringatan. |
-| `kondisi` | string | W | tidak | `"setelah_disajikan"` | ∈ `sebagaimana_dijual`, `setelah_disajikan`, `tidak_disebut`. `setelah_disajikan` mewajibkan `penyajian_tercetak`. `tidak_disebut` pada produk yang perlu diseduh/dimasak → peringatan (tidak dapat dicek otomatis, jadi validator memberi peringatan untuk semua `tidak_disebut`). |
-| `penyajian_tercetak` | string | O | ya | `"1 sachet (30 g) dilarutkan dalam 200 ml air"` | Teks persis. |
-| `takaran_saji` | Takaran | W | ya = tidak tercetak | `{ "nilai": 35, "satuan": "g", "tercetak": "1 sachet (35 g)" }` | Wajib bukan `null` bila `basis` = `per_sajian` (galat). Satuan beda dengan `isi_bersih` → peringatan (per kemasan tidak bisa dihitung). |
-| `sajian_per_kemasan` | objek | W | ya = tidak tercetak | `{ "nilai": 10, "kira_kira": true }` | `nilai` > 0. `kira_kira: true` bila label menulis "sekitar". Bila `isi_bersih ÷ takaran_saji` berbeda > 5% dari `nilai` dan `kira_kira` false → peringatan. |
-| `nilai` | objek<KunciNutrien, NilaiGizi \| null> | W | tidak (boleh `{}`) | lihat §6.1 | Kunci tidak ada atau `null` = label tidak mencantumkan. Kunci di luar §6.2 → galat (pakai `nutrien_tambahan`). |
-| `nutrien_tambahan` | array<NutrienTambahan> | O | ya | `[{ "nama_tercetak": "Vitamin A", "nilai": null, "satuan": null, "kualifier": null, "akg": { "nilai": 55, "kualifier": "=" } }]` | Untuk vitamin, mineral, dan nutrien lain di luar §6.2. |
-| `acuan_akg_tercetak` | string | O | ya | `"% AKG berdasarkan kebutuhan energi 2150 kkal."` | Teks persis catatan kaki AKG. |
-| `acuan_akg_kkal` | number | O | ya | `2150` | Wajib bila ada `akg` di salah satu nilai (peringatan bila hilang). |
+| `kolom_tercetak` | string | O | ya | `"Per 100 g (bubuk)"` | Judul kolom persis. |
+| `basis` | string | W | tidak | `"per_sajian"` | `per_sajian`, `per_100g`, `per_100ml`, `tidak_jelas`. `tidak_jelas` → peringatan, dan mesin hitung **tidak boleh** memakai tabel ini. `per_100g` pada isi bersih ml (atau sebaliknya) → peringatan. |
+| `kondisi` | string | W | tidak | `"setelah_disajikan"` | `sebagaimana_dijual`, `setelah_disajikan`, `tidak_disebut`. `tidak_disebut` → **info** bila tidak ada sumber `foto_kemasan` (data web: memang tidak bisa diketahui), **peringatan** bila label sudah dilihat dari foto kemasan. |
+| `penyajian_tercetak` | string | O | ya | `"1 sachet (30 g) dilarutkan dalam 200 ml air"` | **Wajib** bila `setelah_disajikan` (galat). |
+| `takaran_saji` | Takaran | W | ya | `{ "nilai": 30, "satuan": "g", "tercetak": "1 sachet (30 g)" }` | `null` dengan basis `per_sajian` → galat. Satuan beda dengan isi bersih → peringatan. |
+| `sajian_per_kemasan` | objek | W | ya | `{ "nilai": 10, "kira_kira": true }` | `nilai` > 0. `kira_kira: true` bila label menulis "sekitar". `isi_bersih ÷ takaran_saji` beda > 5% dari `nilai` dan `kira_kira` false → peringatan. |
+| `nilai` | objek<KunciNutrien, NilaiGizi \| null> | W | tidak (boleh `{}`) | §6.2 | Kunci tidak ada atau `null` = label tidak mencantumkan. Kunci di luar §6.3 → galat. |
+| `nutrien_tambahan` | array | O | ya | `[{ "nama_tercetak": "Vitamin A", "nilai": null, "satuan": null, "kualifier": null, "akg": { "nilai": 55, "kualifier": "=" } }]` | Untuk vitamin, mineral, dll. `nama_tercetak` wajib. Bila `nilai` diisi, `satuan` dan `kualifier` wajib. Tanpa nilai dan tanpa %AKG → peringatan. |
+| `acuan_akg_tercetak` | string | O | ya | `"% AKG berdasarkan kebutuhan energi 2150 kkal."` | Teks persis. |
+| `acuan_akg_kkal` | number | O | ya | `2150` | Ada %AKG tetapi kosong → peringatan. |
+| `usulan_kurator` | array<string> | O | — | `["nutrien_tambahan"]` | Lihat §9. |
 
-### 6.1 NilaiGizi
+Aturan antar-tabel:
+- Pasangan `basis` + `kondisi` yang sama di dua tabel → galat.
+- Takaran saji yang berbeda antar tabel `per_sajian` → peringatan.
+
+### 6.2 NilaiGizi
 
 | Field | Tipe | Wajib | Null | Contoh | Aturan |
 |---|---|---|---|---|---|
-| `nilai` | number | W | tidak | `1` | ≥ 0. Bila label tidak mencetak angka, seluruh NilaiGizi = `null`, bukan `nilai: null`. |
-| `satuan` | string | W | tidak | `"g"` | Harus sama dengan satuan baku kunci (§6.2). Lain → galat. |
-| `kualifier` | string | W | tidak | `"<"` | ∈ `=`, `<`. `<` berarti "kurang dari `nilai`" (mis. "<1 g" → `{ nilai: 1, kualifier: "<" }`). `<` dengan `nilai` 0 → galat. |
-| `akg` | objek | O | ya | `{ "nilai": 16, "kualifier": "=" }` | %AKG seperti tercetak. `nilai` ≥ 0; `kualifier` ∈ `=`, `<`. |
+| `nilai` | number | W | tidak | `1` | ≥ 0. Bila label tidak mencetak angka, seluruh NilaiGizi = `null`. |
+| `satuan` | string | W | tidak | `"g"` | Harus sama dengan satuan baku kunci (§6.3). Lain → galat. |
+| `kualifier` | string | W | tidak | `"<"` | `=` atau `<`. `<` = "kurang dari `nilai`". `<` dengan `nilai` 0 → galat. |
+| `akg` | objek | O | ya | `{ "nilai": 16, "kualifier": "=" }` | %AKG seperti tercetak. `kualifier` `=` atau `<`. |
 
-Aturan hitung untuk `<` (diterapkan nanti di `nutrition.js`, bukan di skema): hasil kali tetap bertanda `<` (2 sajian × "<1 g" = "<2 g"); tidak pernah ditampilkan sebagai angka pasti; perbandingan yang melibatkan `<` berstatus "tidak dapat dibandingkan" kecuali kedua sisi jelas terpisah.
+**Aturan hitung untuk `<`** (diterapkan nanti di `nutrition.js`, bukan di validator):
+1. Hasil kali tetap bertanda `<`: 2 sajian × "<1 g" = "<2 g". Tidak pernah ditampilkan sebagai angka pasti.
+2. **Perbandingan yang melibatkan nilai `<` (di salah satu atau kedua sisi) berhasil "tidak bisa dipastikan"**, bukan "lebih rendah" atau "lebih tinggi". Begitu pula untuk persentase turun, alternatif, dan tanda ✓ di tabel Bandingkan.
+3. Total keranjang/harian yang menjumlahkan nilai `<` ditampilkan bertanda `<`. Contoh: 5 g + "<1 g" = "<6 g" (disetujui David 2026-11-07).
 
-### 6.2 Kunci nutrien dan satuan baku
+### 6.3 Kunci nutrien dan satuan baku
 
 | Kunci | Nama di label | Satuan |
 |---|---|---|
@@ -180,62 +237,201 @@ Aturan hitung untuk `<` (diterapkan nanti di `nutrition.js`, bukan di skema): ha
 
 | Field | Tipe | Wajib | Null | Contoh | Aturan |
 |---|---|---|---|---|---|
-| `sumber` | array<Sumber> | W | tidak | `[…]` | Minimal 1 (galat bila kosong). |
-| `sumber[].jenis` | string | W | tidak | `"toko_daring"` | ∈ `foto_kemasan`, `situs_produsen`, `openfoodfacts`, `toko_daring`, `artikel`, `fiktif`, `lainnya`. |
-| `sumber[].url` | string | O | ya | `"https://…"` | Harus `https://` bila diisi (peringatan bila `http://`). |
-| `sumber[].berkas` | string | O | ya | `"bukti/real-koala-…-label.jpg"` | Rujukan foto label. Foto tidak di-commit ke repo publik. |
-| `sumber[].diakses` | string (tanggal) | W | tidak | `"2026-11-07"` | Format `YYYY-MM-DD`. |
+| `sumber` | array<Sumber> | W | tidak | `[…]` | Minimal 1. |
+| `sumber[].jenis` | string | W | tidak | `"toko_daring"` | `foto_kemasan`, `situs_produsen`, `openfoodfacts`, `toko_daring`, `artikel`, `fiktif`, `lainnya`. |
+| `sumber[].url` | string | O | ya | `"https://…"` | URL http(s). `http://` → peringatan. |
+| `sumber[].berkas` | string | O | ya | `"data/raw/bukti/…-label.jpg"` | Rujukan foto label. Foto disimpan di `data/raw/`, tidak di-commit. |
+| `sumber[].diakses` | string | W | tidak | `"2026-11-07"` | `YYYY-MM-DD`. |
 | `sumber[].keterangan` | string | O | ya | `"data kontribusi publik"` | — |
-| `verifikasi.status` | string | W | tidak | `"belum_diverifikasi"` | ∈ `belum_diverifikasi`, `terverifikasi`, `fiktif`. |
-| `verifikasi.oleh` | string | lihat aturan | ya | `"David"` | Wajib bila `terverifikasi`. |
-| `verifikasi.tanggal` | string (tanggal) | lihat aturan | ya | `"2026-11-20"` | Wajib bila `terverifikasi`. |
-| `verifikasi.metode` | string | lihat aturan | ya | `"dicocokkan_foto_kemasan_fisik"` | Wajib bila `terverifikasi`. `terverifikasi` tanpa satu pun `sumber.jenis = foto_kemasan` → **galat**. `fiktif` mewajibkan semua sumber berjenis `fiktif`, dan sebaliknya. |
-| `versi_label` | objek | W | tidak | `{ "kode": "2026-11-web", "diamati": "2026-11-07", "catatan": null }` | `kode` unik per produk; `diamati` = tanggal label dilihat. Bila label berubah, entri lama dipindah ke `riwayat_label` (tidak dihapus, brief §6.3). |
-| `riwayat_label` | array | O | ya | `[{ versi_label, lapis1, lapis2, gizi }]` | Disiapkan untuk v0.6+. Validator v0.5.0 hanya memeriksa bahwa tiap elemen punya `versi_label.kode` yang berbeda. |
-| `catatan_kualitas` | array<string> | O | ya | `["Takaran saji 35 g, padahal …"]` | Catatan kurator tentang data yang meragukan. |
-| `situasi` | array<string> | O | ya | `["S01","S02"]` | Hanya untuk data uji (`S01`–`S16`, lihat `data/contoh_label_asli/README.md`). |
+| `verifikasi.status` | string | W | tidak | `"belum_diverifikasi"` | `belum_diverifikasi`, `terverifikasi`, `fiktif`. |
+| `verifikasi.oleh` / `.tanggal` / `.metode` | string | W bila terverifikasi | ya | `"David"` / `"2026-11-20"` / `"dicocokkan_foto_kemasan_fisik"` | Lihat aturan verifikasi di bawah tabel. |
+| `versi_label` | objek | W | tidak | `{ "kode": "2026-11-web", "diamati": "2026-11-07", "catatan": null }` | `kode` tidak kosong; `diamati` = tanggal label dilihat. Bila label berubah, entri lama dipindah ke `riwayat_label` (brief §6.3). |
+| `riwayat_label` | array | O | ya | `[{ versi_label, lapis1, lapis2, gizi }]` | Disiapkan untuk v0.6+. Kode versi ganda (termasuk dengan versi sekarang) → galat. |
+| `catatan_kualitas` | array<string> | O | ya | `["Takaran saji 35 g, padahal …"]` | Catatan kurator. |
+| `situasi` | array<string> | O | ya | `["S01","S02"]` | Hanya data uji. Bukan `Snn` → peringatan. |
 
-## 8. Cek silang (galat/peringatan antar-field)
+Aturan verifikasi (semua pelanggaran → galat):
+- `terverifikasi` mewajibkan `oleh`, `tanggal`, `metode`, dan minimal satu sumber berjenis `foto_kemasan`. Ini menjaga syarat gate: label baru lolos setelah dicocokkan dengan kemasan fisik.
+- Status `fiktif` ⇔ semua sumber berjenis `fiktif`.
 
-Cek angka seperti energi vs makronutrien, gula ≤ karbohidrat, natrium vs garam, dan %AKG vs nilai **bukan bagian validator skema**. Cek itu dipindah ke modul cek konsistensi (langkah 3). Validator skema hanya memeriksa bentuk, tipe, nilai yang diizinkan, dan aturan antar-field di tabel di atas.
+## 8. Batas validator skema
+
+Cek angka (energi vs makronutrien, gula ≤ karbohidrat, natrium vs garam, %AKG vs nilai, persen sajian) **bukan bagian validator skema**. Cek itu ada di modul cek konsistensi (langkah 3). Validator skema memeriksa bentuk, tipe, nilai yang diizinkan, dan aturan antar-field di dokumen ini.
+
+## 9. `usulan_kurator`
+
+Boleh ada di produk, `lapis2`, `lapis2.alergen`, simpul Bahan, dan tabel gizi. Isinya nama field **di objek yang sama** yang nilainya diusulkan (otomatis atau oleh asisten) dan belum diperiksa David.
+- Setiap `usulan_kurator` → peringatan.
+- Menunjuk field yang tidak ada → galat.
+- Setelah diperiksa, kurator menghapus nama field dari daftar (atau seluruh `usulan_kurator`).
+
+## 10. Pemecah komposisi (`ingredient-parser.js`, langkah 2)
+
+Status: **RANCANGAN, menunggu persetujuan David** (2026-11-07). Belum ada kode.
+
+### 10.1 Tugas dan batas
+
+- Masukan: `lapis1.komposisi_tercetak`, satu string, tidak diubah.
+- Keluaran: `{ komposisi: Bahan[] | null, peringatan: Peringatan[] }`. Ini **usulan** `lapis2.komposisi`. Bila disalin ke katalog, `lapis2.usulan_kurator` berisi `"komposisi"` sampai David memeriksanya.
+- Prinsip: **pemecah tidak menebak diam-diam.** Setiap keputusan yang tidak pasti menghasilkan peringatan. Bila struktur tidak bisa dibaca sama sekali (mis. kurung tidak seimbang), `komposisi: null` + peringatan. Teks tidak dipecah sembarangan.
+- Pemecah **hanya membaca struktur teks**: kurung, pemisah, angka, pola INS/persen/kadar, huruf besar. Ia tidak memakai daftar golongan BTP, kamus bahan, nama produk, atau merek.
+- Pemecah **tidak mengisi** `kelompok_kamus` (langkah 4), `golongan`, `nama_jenis`, `catatan`, dan **tidak mengusulkan alergen**. Usulan alergen datang dari kamus (langkah 4), selalu dengan `usulan_kurator`.
+- Modul murni (UMD), deterministik, tanpa I/O.
+
+### 10.2 Simpul keluaran
+
+Setiap simpul memakai field Bahan (§5.1). Ada tiga field opsional baru yang perlu ditambahkan ke skema dan validator di Bagian B:
+
+| Field | Tipe | Isi |
+|---|---|---|
+| `posisi` | `{ awal, akhir }` | Indeks karakter `tercetak` di teks asli (0-based, `akhir` eksklusif). Wajib berlaku `teks.slice(awal, akhir) === tercetak`; validator memberi **galat** bila tidak. |
+| `segmen` | `{ awal, akhir }` | Rentang seluruh elemen: nama + persen + kadar + kurung. Dipakai untuk menyorot di form katalog. |
+| `keterangan_tercetak` | string | Isi kurung yang berupa keterangan, bukan bahan (mis. `"ADI: 50mg/kg berat badan/hari"`). Teks persis. |
+
+Peringatan: `{ kode, pesan, posisi: { awal, akhir } }`. Kode dari §10.4.
+
+**Konvensi `tercetak`:** hanya **nama** elemen, tanpa persen, kadar, dan kurung yang sudah diurai menjadi struktur. Contoh: `antioxidant (319)` → `tercetak: "antioxidant"`, `ins: "319"`. Pengecualian: elemen yang seluruhnya kode INS (mis. `500(i)`) memakai kode itu sebagai `tercetak`.
+
+### 10.3 Aturan
+
+**A. Kurung.**
+- `( )` dan `[ ]` diperlakukan sama dan boleh bertingkat. Pasangan harus cocok jenisnya.
+- Pengecualian INS: `(` yang menempel langsung pada angka dan berisi angka romawi `i`–`vi` (mis. `500(i)`) adalah bagian kode INS, bukan kurung isi.
+- Kurung tidak seimbang → `komposisi: null` + `KURUNG_TIDAK_SEIMBANG`.
+
+**B. Judul komponen** (hanya tingkat teratas).
+- Pola: 1–4 kata huruf (boleh tanda hubung) diikuti `:`, di awal teks atau setelah titik tingkat teratas. Contoh: `NOODLE:`, `SEASONING POWDER:`.
+- Elemen setelahnya menjadi `isi` komponen sampai judul berikutnya atau titik penutup. `tercetak` = judul tanpa `:`.
+- Judul bukan huruf kapital semua (mis. `Seasoning powder:`) tetap dikenali → `JUDUL_BUKAN_KAPITAL`.
+- Bila teks sudah punya ≥ 1 komponen, elemen tingkat teratas setelah titik yang namanya seluruhnya huruf kapital dan punya kurung isi (mis. `FRIED ONION (contain antioxidant (319))`) → `komponen` + `KOMPONEN_TANPA_TITIK_DUA`.
+- `:` di dalam kurung tidak pernah dianggap judul (lihat aturan G).
+
+**C. Pemisah** (berlaku di setiap tingkat, hanya di luar kurung yang lebih dalam).
+- `,` dan `;` adalah pemisah. Pengecualian: koma di antara dua digit adalah desimal (`0,5%`).
+- ` & ` adalah pemisah.
+- Kata ` dan ` / ` and ` (tidak peka huruf besar) adalah pemisah. Bila daftar itu tidak punya `,`/`;` sama sekali (mis. `Vegetable oil and onion`), ini rawan karena bisa saja satu nama bahan → `DAN_SATU_SATUNYA_PEMISAH`.
+- `.` di akhir daftar (sebelum judul berikutnya atau akhir teks) adalah penutup, tidak masuk elemen. Titik di tingkat teratas yang bukan penutup komponen dan tidak diikuti judul → pemisah + `TITIK_DI_TENGAH`. Titik di dalam angka (`3.95`) dan pada `min.` bukan pemisah.
+- Elemen kosong (`a,,b`, koma di akhir) dibuang → `ELEMEN_KOSONG`.
+
+**D. Pemisah hilang.**
+- Bila setelah kurung penutup atau token persen/kadar masih ada kata baru tanpa pemisah (mis. `Madu (0.2%) Antioksidan (Vitamin C)`), elemen dipisah di situ → `PEMISAH_HILANG`.
+- Ini satu-satunya pemisahan tanpa tanda baca, dan selalu diberi peringatan.
+
+**E. Persen.**
+- Bentuk dikenal: `60%`, `(3.95%)`, `0,5%`, `min. 5%`, `minimal 5%`, `min 5%`, `≥ 5%`.
+- Desimal titik dan koma diterima.
+- `min`/`minimal`/`≥` → `kualifier: ">="`; lainnya `"="`.
+- Persen boleh berdiri setelah nama atau menjadi satu-satunya isi kurung.
+- Bentuk lain (`maks. 2%`, `<2%`, `kurang dari 2%`) → `persen` tidak diisi, teksnya tetap di elemen → `PERSEN_TIDAK_DIKENAL`.
+- Dua persen pada satu elemen → yang pertama dipakai → `PERSEN_GANDA`.
+
+**F. INS.**
+- Kode: `\d{3,4}[a-z]?` dengan akhiran romawi opsional `(i)`–`(vi)`. Boleh diawali `ins`/`INS` (dengan atau tanpa spasi).
+- Kurung yang isinya **tepat satu** kode (`(621)`, `(ins500)`) → `ins` milik elemen itu; elemen menjadi `BTP`.
+- Kurung berisi beberapa elemen (`(500(i), 501(i))`, `(621, 631, 627)`) → `isi`. Tiap kode menjadi simpul `BTP` dengan `tercetak` = teks kode.
+- `E322` dan sejenisnya tidak diubah menjadi INS → elemen biasa + `KODE_E`.
+
+**G. Kadar dan keterangan.**
+- Kadar: `angka + satuan (mg|g|µg|mcg) + "/" + per` setelah nama, mis. `42mg/sachet` → `kadar: { tercetak: "42mg/sachet", nilai: 42, satuan: "mg", per: "sachet" }`. Kadar tidak pernah menjadi bahan. Tanpa `/` tidak dianggap kadar (bisa bagian nama).
+- Kurung yang diawali `Kata:` (mis. `(ADI: 50mg/kg berat badan/hari)`) → `keterangan_tercetak`, bukan isi → `KETERANGAN_DALAM_KURUNG` (supaya kurator melihatnya).
+
+**H. Pola "Golongan (nama jenis)" — struktur saja.**
+- Nama yang diikuti kurung isi menjadi simpul **berisi** dengan `isi`. Awalan `contain`/`contains`/`mengandung` di dalam kurung dibuang dari isi (mis. `(contain antioxidant (319))` → isi `antioxidant`).
+- Simpul berisi menjadi `BTP_kelompok` hanya bila **semua** anaknya `BTP` (berdasarkan INS). Selain itu `majemuk`.
+- Pemecah tidak bisa membedakan `Pengatur Keasaman (Asam Sitrat, …)` (BTP_kelompok) dari bahan majemuk tanpa daftar golongan. Karena itu metrik (§10.5) hanya membandingkan **kelas struktur**.
+- Daun: ada `ins` → `BTP`; selain itu `bahan`.
+- Kurung isi dengan **tepat satu** elemen non-INS (mis. `(palm)`, `(Vitamin C)`, `(mengandung laktosa)`) tetap menjadi `isi` → `ISI_SATU_ELEMEN`, karena bisa jadi keterangan atau nama jenis.
+- Lebih dari satu kurung isi pada satu elemen → digabung → `KURUNG_GANDA`.
+
+**I. Teks kotor yang tidak diperbaiki.**
+- Kata terpecah (`monosodium, glutamate`): pemecah menghasilkan dua elemen, karena mendeteksinya butuh kamus. Di langkah 4, kamus memeriksa pasangan elemen bersebelahan yang bila digabung cocok dengan frasa kamus → peringatan "mungkin kata terpecah". Pemecah sendiri tidak menggabung.
+- Salah ketik, huruf besar/kecil, dan spasi ganda dibiarkan seperti tercetak.
+
+### 10.4 Kode peringatan pemecah
+
+`KURUNG_TIDAK_SEIMBANG`, `JUDUL_BUKAN_KAPITAL`, `KOMPONEN_TANPA_TITIK_DUA`, `DAN_SATU_SATUNYA_PEMISAH`, `TITIK_DI_TENGAH`, `ELEMEN_KOSONG`, `PEMISAH_HILANG`, `PERSEN_TIDAK_DIKENAL`, `PERSEN_GANDA`, `KODE_E`, `KETERANGAN_DALAM_KURUNG`, `ISI_SATU_ELEMEN`, `KURUNG_GANDA`.
+
+### 10.5 Metrik evaluasi
+
+**Set evaluasi:**
+- Produk yang punya `lapis1.komposisi_tercetak` **dan** `lapis2.komposisi` di `contoh_label_asli.v2.json`: 10 produk web, ± 130 simpul setelah koreksi §10.6.
+- Kasus FIKTIF dilaporkan **terpisah** (8 simpul).
+- Indomie 80 g punya teks tetapi tidak punya kunci: dipecah dan ditampilkan, tidak diberi skor.
+
+**Penyelarasan:**
+- Di setiap daftar saudara (mulai dari akar), simpul kunci dan simpul pemecah diselaraskan dengan LCS (longest common subsequence). Kuncinya `tercetak` dengan spasi dinormalkan dan peka huruf besar.
+- Anak dari pasangan yang selaras diselaraskan secara rekursif.
+- Anak dari simpul kunci yang tidak punya pasangan otomatis dihitung salah.
+
+**Simpul kunci "benar"** bila punya pasangan dan semua field berikut sama:
+
+| Field | Cara membandingkan |
+|---|---|
+| `tercetak` | sama setelah normalisasi spasi (lewat penyelarasan) |
+| kelas struktur | `komponen` / `berisi` (`majemuk`, `BTP_kelompok`) / `tunggal` (`bahan`, `BTP`) |
+| `persen` | `nilai` dan `kualifier` sama, atau keduanya kosong |
+| `ins` | sama persis, atau keduanya kosong |
+| `kadar` | `tercetak`, `nilai`, `satuan`, `per` sama, atau keduanya kosong |
+
+**Tidak dibandingkan:**
+- `bahan` vs `BTP` dan `majemuk` vs `BTP_kelompok`: butuh daftar golongan/kamus.
+- `golongan`, `nama_jenis`, `kelompok_kamus`, `alergen`, `catatan`, `keterangan_tercetak`, `usulan_kurator`.
+
+**Skor yang dilaporkan:**
+1. **Akurasi per bahan (micro)** = simpul kunci benar ÷ semua simpul kunci, untuk set web. **Ini angka gate "pemecah benar ≥ 90% bahan".**
+2. **Akurasi per produk** = benar ÷ simpul kunci produk itu, ditambah rata-ratanya (macro). Macro dilaporkan karena Indomie 85 g sendiri ± 40% dari semua simpul.
+3. **Presisi** = simpul pemecah yang berpasangan dan benar ÷ semua simpul pemecah. Menangkap pemecahan berlebih.
+4. **Validitas posisi** = simpul dengan `teks.slice(awal, akhir) === tercetak`. **Harus 100%**; bila tidak, itu bug.
+5. Jumlah peringatan per kode.
+6. **Daftar kesalahan** per simpul: jalur, alasan (`tidak ditemukan`, `kelas`, `persen`, `ins`, `kadar`), dan simpul tambahan dari pemecah.
+
+**Batasan metrik:**
+- Aturan §10.3 disusun setelah melihat ke-10 teks ini, jadi skor pada set ini **lebih tinggi daripada kinerja pada label baru**.
+- Usul: 10 label yang nanti David cocokkan dengan kemasan fisik dipakai sebagai **set uji tertahan**. Pemecah dibekukan dulu, dijalankan sekali, lalu hasilnya dilaporkan apa adanya, termasuk bila gagal. Setelah itu baru boleh ada perbaikan, dengan versi baru dan skor baru.
+- Kunci jawaban berasal dari data web yang belum diverifikasi.
+
+### 10.6 Koreksi konvensi kunci jawaban yang diusulkan
+
+Kunci di v2 belum seragam terhadap konvensi §10.2/§10.3. Contoh: `Antioksidan (Vitamin C)` menjadi satu BTP, sedangkan `Antioksidan (Asam Askorbat)` menjadi kelompok. Usulan perbaikan (menunggu persetujuan):
+
+| # | Produk | Kunci sekarang | Menjadi |
+|---:|---|---|---|
+| K1 | Indomie 85 g | `antioxidant (319)` (2×: NOODLE, FRIED ONION) | `antioxidant`, `ins: "319"` |
+| K2 | Indomie 85 g | `colouring (102)` | `colouring`, `ins: "102"` |
+| K3 | Indomie 85 g | `flavor enhancer (621)` (SEASONING POWDER) | `flavor enhancer`, `ins: "621"` |
+| K4 | Oreo | `sodium bicarbonate (ins500)`, `ammonium bicarbonate (ins503)`, `soy lecithin (ins322)` | nama tanpa kurung, `ins` tetap |
+| K5 | Oreo | `non-hydrogenated vegetable oil (palm)` (bahan) | `majemuk` `non-hydrogenated vegetable oil` + isi `palm` |
+| K6 | NU Green Tea | `Antioksidan (Vitamin C)` (BTP) | `BTP_kelompok` `Antioksidan` + isi BTP `Vitamin C` (sama dengan pola Fruit Tea) |
+| K7 | Luwak | `Sodium Caseinate (contain milk protein)` (bahan) | `majemuk` `Sodium Caseinate` + isi `milk protein` (sama dengan pola "contain" di Indomie) |
+| K8 | Tropicana Slim | `pemanis aspartam` tanpa keterangan | + `keterangan_tercetak: "ADI: 50mg/kg berat badan/hari"` |
+
+Cara menerapkan: tabel koreksi eksplisit (id produk + jalur simpul) di `tools/konversi_contoh_v2.js`, supaya v2 tetap bisa dibuat ulang dan setiap perubahan kunci tercatat. Ini koreksi **data kunci jawaban**, bukan aturan pemecah. Pemecah tetap dilarang memakai aturan khusus produk.
 
 ---
 
 ## Lampiran A — Contoh pemetaan
 
-### A.1 Indomie Mi Goreng 85 g (`real-indomie-mi-goreng-85g`)
-Lapis 2 dipotong: hanya komponen pertama dan satu majemuk bertingkat yang ditampilkan.
+Hasil lengkap ke-16 entri ada di `data/contoh_label_asli/contoh_label_asli.v2.json`. Berkas itu dibuat ulang dengan `node tools/konversi_contoh_v2.js`. Potongan di bawah menunjukkan bagian yang paling penting.
 
+### A.1 Indomie Mi Goreng 85 g (`real-indomie-mi-goreng-85g`) — potongan
 ```json
 {
-  "id": "real-indomie-mi-goreng-85g",
-  "merek": "Indomie", "nama": "Mi Goreng", "varian": "Original", "kategori": "Makanan",
-  "isi_bersih": { "nilai": 85, "satuan": "g" },
-  "visualGroup": null,
-  "barcode": "089686010947",
-  "nomor_bpom": null,
   "lapis1": {
     "bahasa": "en",
-    "komposisi_tercetak": "NOODLE: Wheat flour, vegetable oil, tapioca starch, acidity regulator (500(i), 501(i)), stabilizer (452(i), 412), antioxidant (319) and colouring (102). SEASONING POWDER: … FRIED ONION (contain antioxidant (319)).",
+    "komposisi_tercetak": "NOODLE: Wheat flour, vegetable oil, tapioca starch, acidity regulator (500(i), 501(i)), … FRIED ONION (contain antioxidant (319)).",
     "pernyataan_alergen": "CONTAINS: Gluten, egg, dairy, soybean, sulphite, celery and sesame.",
     "dapat_mengandung": "May Contain: Peanuts, crustacean, fish, tree nuts and mustard.",
-    "peringatan_tercetak": null,
-    "nutri_level": null
+    "peringatan_tercetak": null
   },
   "lapis2": {
     "komposisi": [
       { "tercetak": "NOODLE", "jenis": "komponen", "isi": [
-        { "tercetak": "Wheat flour", "jenis": "bahan", "alergen": ["gluten"] },
-        { "tercetak": "vegetable oil", "jenis": "bahan" },
-        { "tercetak": "tapioca starch", "jenis": "bahan" },
+        { "tercetak": "Wheat flour", "jenis": "bahan", "alergen": ["gluten"], "usulan_kurator": ["alergen"] },
         { "tercetak": "acidity regulator", "jenis": "BTP_kelompok", "golongan": "pengatur keasaman", "isi": [
           { "tercetak": "500(i)", "jenis": "BTP", "ins": "500(i)", "catatan": "natrium karbonat" },
-          { "tercetak": "501(i)", "jenis": "BTP", "ins": "501(i)", "catatan": "kalium karbonat" } ] },
-        { "tercetak": "antioxidant (319)", "jenis": "BTP", "golongan": "antioksidan", "ins": "319", "catatan": "TBHQ" }
+          { "tercetak": "501(i)", "jenis": "BTP", "ins": "501(i)", "catatan": "kalium karbonat" } ] }
       ] },
       { "tercetak": "SEASONING POWDER", "jenis": "komponen", "isi": [
-        { "tercetak": "Sugar", "jenis": "bahan", "kelompok_kamus": ["gula"] },
-        { "tercetak": "flavor enhancer (621)", "jenis": "BTP", "golongan": "penguat rasa", "ins": "621", "kelompok_kamus": ["natrium"] },
         { "tercetak": "synthetic chicken flavor", "jenis": "majemuk", "isi": [
           { "tercetak": "flavor enhancer", "jenis": "BTP_kelompok", "golongan": "penguat rasa", "isi": [
             { "tercetak": "631", "jenis": "BTP", "ins": "631", "kelompok_kamus": ["natrium"] },
@@ -244,205 +440,114 @@ Lapis 2 dipotong: hanya komponen pertama dan satu majemuk bertingkat yang ditamp
     ],
     "alergen": {
       "mengandung": ["gluten", "telur", "susu", "kedelai", "sulfit", "seledri", "wijen"],
-      "dapat_mengandung": ["kacang_tanah", "krustasea", "ikan", "kacang_pohon", "mustard"]
+      "dapat_mengandung": ["kacang_tanah", "krustase", "ikan", "kacang_pohon", "mustard"],
+      "usulan_kurator": ["mengandung", "dapat_mengandung"]
     },
     "tag_peringatan": null
   },
-  "gizi": {
-    "basis": "per_sajian", "kondisi": "tidak_disebut", "penyajian_tercetak": null,
-    "takaran_saji": { "nilai": 85, "satuan": "g", "tercetak": null },
+  "gizi": [{
+    "basis": "per_sajian", "kondisi": "tidak_disebut",
+    "takaran_saji": { "nilai": 85, "satuan": "g" },
     "sajian_per_kemasan": { "nilai": 1, "kira_kira": false },
-    "nilai": {
-      "energy":  { "nilai": 400, "satuan": "kkal", "kualifier": "=" },
-      "fat":     { "nilai": 16,  "satuan": "g",    "kualifier": "=" },
-      "satFat":  { "nilai": 8,   "satuan": "g",    "kualifier": "=" },
-      "carbs":   { "nilai": 55,  "satuan": "g",    "kualifier": "=" },
-      "sugar":   { "nilai": 6,   "satuan": "g",    "kualifier": "=" },
-      "fiber":   { "nilai": 3,   "satuan": "g",    "kualifier": "=" },
-      "protein": { "nilai": 7,   "satuan": "g",    "kualifier": "=" },
-      "salt":    { "nilai": 2.172, "satuan": "g",  "kualifier": "=" },
-      "sodium":  { "nilai": 338, "satuan": "mg",   "kualifier": "=" }
-    }
-  },
-  "sumber": [{ "jenis": "openfoodfacts", "url": "https://world.openfoodfacts.org/product/0089686010947/indomie-mi-goreng-fried-noodle-85g", "diakses": "2026-11-07", "keterangan": "data kontribusi publik" }],
-  "verifikasi": { "status": "belum_diverifikasi", "oleh": null, "tanggal": null, "metode": null },
-  "versi_label": { "kode": "2026-11-web", "diamati": "2026-11-07", "catatan": "label ekspor berbahasa Inggris" },
-  "catatan_kualitas": ["Garam 2,172 g/sajian tidak cocok dengan natrium 338 mg …"],
-  "situasi": ["S01","S02","S03","S05","S08","S11","S12"]
+    "nilai": { "energy": { "nilai": 400, "satuan": "kkal", "kualifier": "=" }, "salt": { "nilai": 2.172, "satuan": "g", "kualifier": "=" }, "sodium": { "nilai": 338, "satuan": "mg", "kualifier": "=" } }
+  }]
 }
 ```
-Validator skema yang diharapkan: 0 galat; peringatan: `bahasa` ≠ `id`, `kondisi` = `tidak_disebut`. Selisih garam vs natrium ditangkap cek konsistensi (langkah 3), bukan validator skema.
+Hasil validator: 0 galat, 7 peringatan:
+- bahasa `en`;
+- 5 usulan kurator alergen;
+- kondisi `tidak_disebut`.
 
-### A.2 Lotte Koala March Strawberry 37 g (`real-koala-march-strawberry-37g`)
+Selisih garam vs natrium ditangkap cek konsistensi, bukan validator skema.
+
+### A.2 Lotte Koala March Strawberry 37 g — potongan lapis 2
 ```json
-{
-  "id": "real-koala-march-strawberry-37g",
-  "merek": "Lotte", "nama": "Koala March", "varian": "Strawberry", "kategori": "Makanan",
-  "isi_bersih": { "nilai": 37, "satuan": "g" },
-  "lapis1": {
-    "bahasa": "id",
-    "komposisi_tercetak": "Tepung terigu, Campuran krim stroberi 60% (minyak nabati, gula, laktosa, susu bubuk skim, bubuk stroberi), Pati jagung, Lemak reroti, Gula, Gula inversi, Kalsium karbonat, Pengembang (amonium bikarbonat, natrium bikarbonat), Garam, Perisa sintetik stroberi, Pewarna alami.",
-    "pernyataan_alergen": "Mengandung alergen berupa gandum (gluten), susu, dan kedelai;",
-    "dapat_mengandung": "dapat mengandung jejak kacang pohon, telur, dan jelai (barley).",
-    "peringatan_tercetak": null
-  },
-  "lapis2": {
-    "komposisi": [
-      { "tercetak": "Tepung terigu", "jenis": "bahan", "alergen": ["gluten"] },
-      { "tercetak": "Campuran krim stroberi", "jenis": "majemuk", "persen": 60, "isi": [
-        { "tercetak": "minyak nabati", "jenis": "bahan" },
-        { "tercetak": "gula", "jenis": "bahan", "kelompok_kamus": ["gula"] },
-        { "tercetak": "laktosa", "jenis": "bahan", "kelompok_kamus": ["gula"], "alergen": ["susu"], "catatan": "gula susu" },
-        { "tercetak": "susu bubuk skim", "jenis": "bahan", "alergen": ["susu"] },
-        { "tercetak": "bubuk stroberi", "jenis": "bahan" } ] },
-      { "tercetak": "Pati jagung", "jenis": "bahan" },
-      { "tercetak": "Lemak reroti", "jenis": "bahan", "catatan": "shortening; jenis lemak tidak dirinci" },
-      { "tercetak": "Gula", "jenis": "bahan", "kelompok_kamus": ["gula"] },
-      { "tercetak": "Gula inversi", "jenis": "bahan", "kelompok_kamus": ["gula"] },
-      { "tercetak": "Kalsium karbonat", "jenis": "bahan" },
-      { "tercetak": "Pengembang", "jenis": "BTP_kelompok", "golongan": "pengembang", "isi": [
-        { "tercetak": "amonium bikarbonat", "jenis": "BTP", "nama_jenis": "amonium bikarbonat" },
-        { "tercetak": "natrium bikarbonat", "jenis": "BTP", "nama_jenis": "natrium bikarbonat", "kelompok_kamus": ["natrium"] } ] },
-      { "tercetak": "Garam", "jenis": "bahan", "kelompok_kamus": ["natrium"] },
-      { "tercetak": "Perisa sintetik stroberi", "jenis": "BTP", "golongan": "perisa" },
-      { "tercetak": "Pewarna alami", "jenis": "BTP", "golongan": "pewarna alami" }
-    ],
-    "alergen": { "mengandung": ["gluten", "susu", "kedelai"], "dapat_mengandung": ["kacang_pohon", "telur", "gluten"] },
-    "tag_peringatan": null
-  },
-  "gizi": null,
-  "sumber": [{ "jenis": "toko_daring", "url": "https://www.k24klik.com/p/koala-march-strawberry-37g-45884", "diakses": "2026-11-07", "keterangan": "deskripsi penjual" }],
-  "verifikasi": { "status": "belum_diverifikasi", "oleh": null, "tanggal": null, "metode": null },
-  "versi_label": { "kode": "2026-11-web", "diamati": "2026-11-07", "catatan": null },
-  "catatan_kualitas": ["Gula muncul empat kali …", "'Kedelai' ada di pernyataan alergen tapi tidak terlihat di komposisi …"]
-}
+[
+  { "tercetak": "Tepung terigu", "jenis": "bahan", "alergen": ["gluten"], "usulan_kurator": ["alergen"] },
+  { "tercetak": "Campuran krim stroberi", "jenis": "majemuk", "persen": { "nilai": 60, "kualifier": "=" }, "isi": [
+    { "tercetak": "gula", "jenis": "bahan", "kelompok_kamus": ["gula"] },
+    { "tercetak": "laktosa", "jenis": "bahan", "kelompok_kamus": ["gula"], "alergen": ["susu"], "catatan": "gula susu", "usulan_kurator": ["alergen"] } ] },
+  { "tercetak": "Pengembang", "jenis": "BTP_kelompok", "golongan": "pengembang", "isi": [
+    { "tercetak": "amonium bikarbonat", "jenis": "BTP" },
+    { "tercetak": "natrium bikarbonat", "jenis": "BTP", "kelompok_kamus": ["natrium"] } ] }
+]
 ```
-Validator skema yang diharapkan: 0 galat, 0 peringatan. `gizi: null` sah (tabel gizi belum ada); UI menampilkan "data gizi belum tersedia", bukan nol.
+`gizi: null` sah (tabel gizi belum ada); UI menampilkan "data gizi belum tersedia", bukan nol. Hasil validator: 0 galat, 4 peringatan (semuanya usulan kurator alergen).
 
-### A.3 Energen Sereal Instan (`real-energen-sachet`)
+### A.3 Energen Sereal Instan — potongan
 ```json
 {
-  "id": "real-energen-sachet",
-  "merek": "Energen", "nama": "Sereal Instan", "varian": null, "kategori": "Minuman",
+  "varian": null,
   "isi_bersih": null,
   "lapis1": { "bahasa": "id", "komposisi_tercetak": null, "pernyataan_alergen": null, "dapat_mengandung": null, "peringatan_tercetak": null },
-  "teks_bukan_label": {
-    "komposisi": "Oat, Ekstrak Malt, Telur, Premiks Vitamin, Susu Bubuk, Kalsium Karbonat, Jagung, Garam, Krimer, Gula, Terigu",
-    "asal": "artikel kesehatan; urutan BUKAN urutan label"
-  },
+  "teks_bukan_label": { "komposisi": "Oat, Ekstrak Malt, Telur, … (daftar dari artikel, urutan BUKAN urutan label)", "asal": "artikel kesehatan" },
   "lapis2": null,
-  "gizi": {
-    "basis": "per_sajian", "kondisi": "tidak_disebut", "penyajian_tercetak": null,
-    "takaran_saji": { "nilai": 35, "satuan": "g", "tercetak": null },
-    "sajian_per_kemasan": null,
+  "gizi": [{
+    "basis": "per_sajian", "kondisi": "tidak_disebut",
+    "takaran_saji": { "nilai": 35, "satuan": "g" }, "sajian_per_kemasan": null,
     "nilai": {
-      "energy":        { "nilai": 150, "satuan": "kkal", "kualifier": "=" },
-      "energyFromFat": { "nilai": 30,  "satuan": "kkal", "kualifier": "=" },
-      "fat":           { "nilai": 3.5, "satuan": "g",  "kualifier": "=", "akg": { "nilai": 5,  "kualifier": "=" } },
-      "cholesterol":   { "nilai": 0,   "satuan": "mg", "kualifier": "=" },
-      "satFat":        { "nilai": 3,   "satuan": "g",  "kualifier": "=", "akg": { "nilai": 16, "kualifier": "=" } },
-      "protein":       { "nilai": 2,   "satuan": "g",  "kualifier": "=", "akg": { "nilai": 3,  "kualifier": "=" } },
-      "carbs":         { "nilai": 28,  "satuan": "g",  "kualifier": "=", "akg": { "nilai": 9,  "kualifier": "=" } },
-      "fiber":         { "nilai": 2,   "satuan": "g",  "kualifier": "=", "akg": { "nilai": 6,  "kualifier": "=" } },
-      "sugar":         { "nilai": 16,  "satuan": "g",  "kualifier": "=" },
-      "sodium":        { "nilai": 210, "satuan": "mg", "kualifier": "=", "akg": { "nilai": 14, "kualifier": "=" } }
+      "satFat": { "nilai": 3, "satuan": "g", "kualifier": "=", "akg": { "nilai": 16, "kualifier": "=" } },
+      "sodium": { "nilai": 210, "satuan": "mg", "kualifier": "=", "akg": { "nilai": 14, "kualifier": "=" } }
     },
-    "nutrien_tambahan": [
-      { "nama_tercetak": "Vitamin A", "nilai": null, "satuan": null, "kualifier": null, "akg": { "nilai": 55, "kualifier": "=" } },
-      { "nama_tercetak": "Kalsium",   "nilai": null, "satuan": null, "kualifier": null, "akg": { "nilai": 10, "kualifier": "=" } }
-    ],
+    "nutrien_tambahan": [{ "nama_tercetak": "Vitamin A", "nilai": null, "satuan": null, "kualifier": null, "akg": { "nilai": 55, "kualifier": "=" } }],
+    "usulan_kurator": ["nutrien_tambahan"],
     "acuan_akg_tercetak": "% AKG berdasarkan kebutuhan energi 2150 kkal.",
     "acuan_akg_kkal": 2150
-  },
-  "sumber": [{ "jenis": "artikel", "url": "https://www.alodokter.com/energen", "diakses": "2026-11-07", "keterangan": "artikel kesehatan" }],
-  "verifikasi": { "status": "belum_diverifikasi", "oleh": null, "tanggal": null, "metode": null },
-  "versi_label": { "kode": "2026-11-web", "diamati": "2026-11-07", "catatan": "varian tidak diketahui" },
-  "catatan_kualitas": ["Takaran saji 35 g, padahal varian di toko tercatat 29 g atau 40 g per sachet …", "Basis nilai (kering vs setelah diseduh 150 ml) tidak disebut: tidak boleh ditebak."]
+  }]
 }
 ```
-(`nutrien_tambahan` dipotong: 14 vitamin/mineral lain ditulis dengan pola yang sama.)
-Validator skema yang diharapkan: 0 galat; peringatan: `isi_bersih` null, `kondisi` = `tidak_disebut`.
+`nama_tercetak` vitamin dibuat dari kunci lama (`vitA` → "Vitamin A"), jadi ditandai usulan. Hasil validator: 0 galat, 3 peringatan:
+- isi bersih `null`;
+- usulan `nutrien_tambahan`;
+- kondisi `tidak_disebut`.
 
-### A.4 FIKTIF — minuman serbuk dengan nilai `<1 g` dan basis "setelah disajikan"
-**Data rekaan untuk unit test. Bukan produk nyata. Akan disimpan di file test, bukan di `data/contoh_label_asli/`.**
-```json
-{
-  "id": "fiktif-minuman-serbuk-cokelat-300g",
-  "merek": "FIKTIF", "nama": "Minuman Serbuk Cokelat", "varian": "Cokelat", "kategori": "Minuman",
-  "isi_bersih": { "nilai": 300, "satuan": "g" },
-  "lapis1": {
-    "bahasa": "id",
-    "komposisi_tercetak": "Gula, maltodekstrin, bubuk kakao 8%, susu bubuk (mengandung laktosa), garam, pengemulsi lesitin kedelai, perisa identik alami vanila.",
-    "pernyataan_alergen": "Mengandung susu dan kedelai.",
-    "dapat_mengandung": null,
-    "peringatan_tercetak": []
-  },
-  "lapis2": {
-    "komposisi": [
-      { "tercetak": "Gula", "jenis": "bahan", "kelompok_kamus": ["gula"] },
-      { "tercetak": "maltodekstrin", "jenis": "bahan", "kelompok_kamus": ["karbohidrat_cepat_cerna"] },
-      { "tercetak": "bubuk kakao", "jenis": "bahan", "persen": 8 },
-      { "tercetak": "susu bubuk", "jenis": "majemuk", "alergen": ["susu"], "isi": [
-        { "tercetak": "laktosa", "jenis": "bahan", "kelompok_kamus": ["gula"], "alergen": ["susu"] } ] },
-      { "tercetak": "garam", "jenis": "bahan", "kelompok_kamus": ["natrium"] },
-      { "tercetak": "pengemulsi lesitin kedelai", "jenis": "BTP", "golongan": "pengemulsi", "nama_jenis": "lesitin kedelai", "alergen": ["kedelai"] },
-      { "tercetak": "perisa identik alami vanila", "jenis": "BTP", "golongan": "perisa" }
-    ],
-    "alergen": { "mengandung": ["susu", "kedelai"], "dapat_mengandung": null },
-    "tag_peringatan": []
-  },
-  "gizi": {
-    "basis": "per_sajian", "kondisi": "setelah_disajikan",
-    "penyajian_tercetak": "1 sachet (30 g) dilarutkan dalam 200 ml air",
-    "takaran_saji": { "nilai": 30, "satuan": "g", "tercetak": "1 sachet (30 g)" },
-    "sajian_per_kemasan": { "nilai": 10, "kira_kira": true },
-    "nilai": {
-      "energy":  { "nilai": 120, "satuan": "kkal", "kualifier": "=" },
-      "fat":     { "nilai": 1,   "satuan": "g",    "kualifier": "<", "akg": { "nilai": 1, "kualifier": "<" } },
-      "satFat":  { "nilai": 0,   "satuan": "g",    "kualifier": "=" },
-      "protein": { "nilai": 1,   "satuan": "g",    "kualifier": "<" },
-      "carbs":   { "nilai": 28,  "satuan": "g",    "kualifier": "=", "akg": { "nilai": 9, "kualifier": "=" } },
-      "sugar":   { "nilai": 18,  "satuan": "g",    "kualifier": "=" },
-      "sodium":  { "nilai": 95,  "satuan": "mg",   "kualifier": "=", "akg": { "nilai": 6, "kualifier": "=" } }
-    },
-    "acuan_akg_tercetak": "*Persen AKG berdasarkan kebutuhan energi 2150 kkal.",
-    "acuan_akg_kkal": 2150
-  },
-  "sumber": [{ "jenis": "fiktif", "url": null, "diakses": "2026-11-07", "keterangan": "kasus uji sintetis" }],
-  "verifikasi": { "status": "fiktif", "oleh": null, "tanggal": null, "metode": null },
-  "versi_label": { "kode": "fiktif-1", "diamati": "2026-11-07", "catatan": null }
-}
-```
-Yang diuji kasus ini: `<` pada nilai dan %AKG; `0` tercetak tetap 0; `kondisi: setelah_disajikan` + `penyajian_tercetak`; `sajian_per_kemasan.kira_kira: true` (300 ÷ 30 = 10, cocok); `peringatan_tercetak: []` (sudah dicek, tidak ada) vs `null`; maltodekstrin sebagai `karbohidrat_cepat_cerna`. Validator skema yang diharapkan: 0 galat, 0 peringatan. Varian rusak (mis. `<` dengan nilai 0, `setelah_disajikan` tanpa `penyajian_tercetak`) dibuat di test untuk memastikan galat muncul.
+### A.4 FIKTIF — minuman serbuk (`tests/fixtures/katalog_fiktif.json`)
+**Data rekaan untuk unit test, bukan produk nyata.** Yang dicakup kasus ini:
+- maltodekstrin sebagai `karbohidrat_cepat_cerna`;
+- "susu bubuk min. 5%" → `persen: { nilai: 5, kualifier: ">=" }`;
+- dua tabel gizi:
+  - per sajian `setelah_disajikan` + `penyajian_tercetak`, dengan "<1 g" pada lemak dan protein, "<1%" AKG, lemak jenuh "0 g" tercetak, dan "sekitar 10 sajian" (`kira_kira: true`);
+  - per 100 g `sebagaimana_dijual`;
+- `peringatan_tercetak: []` (sudah dicek, tidak ada).
+
+Hasil validator: 0 galat, 0 peringatan. Varian rusak dibuat di `tests/catalog-schema.test.js`.
 
 ---
 
-## Lampiran B — Perubahan nama/bentuk dari `data/contoh_label_asli/contoh_label_asli.json`
+## Lampiran B — Perubahan dari `contoh_label_asli.json` (v0.1) ke `.v2.json`
 
-| # | Sekarang | Menjadi | Catatan |
+File lama tidak diubah (masih dipakai `cek_konsistensi.js`). Konversi: `tools/konversi_contoh_v2.js`.
+
+| # | Lama | Baru | Catatan |
 |---:|---|---|---|
-| 1 | `lapis2_kunci_jawaban` (array) | `lapis2.komposisi` | Di test tetap diperlakukan sebagai kunci jawaban pemecah. |
-| 2 | — | `lapis2.alergen`, `lapis2.tag_peringatan` | Baru; diisi dari teks lapis 1. |
-| 3 | `alergen: true` (10 simpul) | `alergen: ["gluten"]` dst. | Perlu dikurasi per simpul: `true` tidak menyebut alergen yang mana. |
-| 4 | `kelompok_kamus: "gula"` | `kelompok_kamus: ["gula"]` | Selalu array. |
-| 5 | `kadar: "42 mg/sachet"` | `kadar: { tercetak, nilai, satuan, per }` | 1 simpul (Tropicana Slim). |
-| 6 | `nama_jenis` campuran huruf (`Aspartam`, `aspartam`) | huruf kecil | 5 simpul. |
-| 7 | `gizi.basis` teks bebas (`"per sajian"`, `"per 100 ml"`, `"TIDAK JELAS"`, `"per sajian (kering atau diseduh TIDAK DISEBUT)"`) | `gizi.basis` (kode) + `gizi.kondisi` + `gizi.penyajian_tercetak` | Mis. Energen → `per_sajian` + `tidak_disebut`; Luwak → `tidak_jelas`. |
-| 8 | `gizi.akg_tercetak` (objek terpisah) + `gizi.catatan_akg` | `nilai.<kunci>.akg` + `nutrien_tambahan[].akg` + `acuan_akg_tercetak` + `acuan_akg_kkal` | Satu tempat per nutrien. |
-| 9 | `salt_off`, `addedSugar_off` | `salt`, `addedSugar` | Asal OFF sudah tercatat di `sumber`; akhiran `_off` dibuang. |
-| 10 | `takaran_saji.kualifier`, `isi_bersih.kualifier` | dihapus | Selalu `"="` di data; takaran tidak memakai `<`. |
-| 11 | `sumber[].jenis` teks bebas (`"openfoodfacts (data kontribusi publik)"`) | kode + `keterangan` | `openfoodfacts`, `toko_daring`, `artikel`. |
-| 12 | `varian: "(tidak disebut)"` | `varian: null` | 1 entri (Energen). |
-| 13 | `lapis1.komposisi_versi_sumber`, `lapis1.peringatan_versi_toko` | `teks_bukan_label.{komposisi, peringatan, asal}` | Dikeluarkan dari lapis 1 karena bukan teks label (4 entri). |
-| 14 | `lapis1.peringatan_tercetak: []` (16 entri) | `null` | Belum ada yang dicek ke kemasan, jadi "tidak ada peringatan" belum diketahui. |
-| 15 | `status_semua` (akar berkas) | `verifikasi` per produk + `versi_label` | Semua `belum_diverifikasi`. |
-| 16 | Akar: `format: "pilahgizi-contoh-label-asli"`, `versi: "0.1"` | tetap, ditambah `versi_skema: 2` | Berkas contoh bukan katalog produksi, jadi `format`-nya sengaja berbeda; validator menerima keduanya untuk entri produk. |
+| 1 | `lapis2_kunci_jawaban` | `lapis2.komposisi` | Di test tetap dipakai sebagai kunci jawaban pemecah. |
+| 2 | — | `lapis2.alergen` | Kode dari teks `pernyataan_alergen`/`dapat_mengandung`, ditandai `usulan_kurator`. |
+| 3 | `alergen: true` (10 simpul) | `alergen: ["gluten"]` dst. + `usulan_kurator: ["alergen"]` | Usulan dari kata kunci (terigu/wheat → gluten, laktosa/caseinate → susu, soy → kedelai, sesame → wijen). |
+| 4 | `kelompok_kamus: "gula"` | `["gula"]` | Selalu array. |
+| 5 | `persen: 60` | `persen: { nilai: 60, kualifier: "=" }` | 4 simpul. |
+| 6 | `kadar: "42 mg/sachet"` | `{ tercetak: "42mg/sachet", nilai: 42, satuan: "mg", per: "sachet" }` | `tercetak` disamakan dengan teks label (tanpa spasi). |
+| 7 | `nama_jenis`, `golongan` campuran huruf | huruf kecil | |
+| 8 | `gizi` objek + `basis` teks bebas | `gizi: [tabel]` + `basis` kode + `kondisi: "tidak_disebut"` | Kondisi tidak ditebak. Luwak → `tidak_jelas`. |
+| 9 | `gizi.akg_tercetak` + `catatan_akg` | `nilai.<kunci>.akg`, `nutrien_tambahan[].akg` (usulan), `acuan_akg_tercetak`, `acuan_akg_kkal` | |
+| 10 | `salt_off`, `addedSugar_off` | `salt`, `addedSugar` | Asal OFF tercatat di `sumber`. |
+| 11 | `kualifier` pada `isi_bersih`/`takaran_saji` | dihapus | |
+| 12 | `sumber[].jenis` teks bebas | kode + `keterangan` | |
+| 13 | `varian` `"(tidak disebut)"`, `"(versi 80 g)"`, `"-"` | `null` + baris di `catatan_kualitas` | Energen, Indomie 80 g, Aqua. |
+| 14 | `komposisi_versi_sumber`, `peringatan_versi_toko`, alergen bertanda "(versi sumber)" | `teks_bukan_label` | Oreo: teks alergen dari OFF dikeluarkan dari lapis 1. |
+| 15 | `peringatan_tercetak: []` | `null` | Belum ada yang dicek ke kemasan. |
+| 16 | `status_semua` (akar) | `verifikasi` per produk + `versi_label` | Semua `belum_diverifikasi`. |
 
-Pemetaan katalog v0.4.0 (`brand`, `packageSize`, `nutrients`, `ingredients`, `status`, …) ke skema ini dikerjakan di langkah 5 (migrasi).
+Pemetaan katalog v0.4.0 (`brand`, `packageSize`, `nutrients`, …) dikerjakan di langkah 5 (migrasi).
 
-## Lampiran C — Hal yang belum ditangani skema ini
+## Lampiran C — Belum ditangani
 
-- Tabel gizi dengan **dua kolom** (per 100 g dan per sajian sekaligus): saat ini hanya satu kolom per produk. Bila ditemukan di label asli, perlu `gizi` berbentuk array.
-- Persen bahan dengan kualifier ("min. 5%"): `persen` hanya angka.
-- Bukti per nilai (potongan foto per angka): direncanakan v0.6.
 - Status verifikasi per bagian (komposisi vs gizi): saat ini satu status per produk.
+- Bukti per nilai (potongan foto per angka): direncanakan v0.6.
+- Cetak tebal alergen di daftar bahan (PerBPOM 31/2018 Pasal 51): tidak disimpan.
+- Persen bahan dengan kualifier selain `=`/`>=` (mis. "kurang dari 2%"): belum ada contoh.
+
+## Lampiran D — Tugas terbuka
+
+1. Cek PerBPOM 6/2024 (perubahan kedua PerBPOM 31/2018): apakah Pasal 49 (alergen) atau Pasal 9 (peringatan) berubah.
+2. Buka teks peraturan BTP yang berlaku (PerBPOM 11/2019 atau penggantinya) dan cocokkan daftar golongan §5.5.
+3. David memeriksa semua field bertanda `usulan_kurator` di `contoh_label_asli.v2.json`.

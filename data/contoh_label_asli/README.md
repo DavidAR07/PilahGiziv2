@@ -8,6 +8,7 @@ Dikumpulkan 2026-11-07 dari web. **Status: BELUM DIVERIFIKASI terhadap kemasan f
 | `contoh_label_asli.json` | 16 entri produk: teks komposisi dari sumber (lapis 1), struktur hasil pecahan yang dibuat manual sebagai **kunci jawaban** untuk menguji pemecah v0.5.0 (lapis 2), data gizi + kualifier + basis, tag situasi, catatan kualitas |
 | `cek_konsistensi.js` | Rancangan cek konsistensi untuk form katalog v0.5.0. Dari folder utama repo: `node data/contoh_label_asli/cek_konsistensi.js data/contoh_label_asli/contoh_label_asli.json` |
 | `hasil_cek.txt` | Keluaran cek pada data ini: 2 galat, 4 peringatan |
+| `contoh_label_asli.v2.json` | Data yang sama dalam skema katalog v2 (`docs/data_dictionary.md`), dibuat ulang dengan `node tools/konversi_contoh_v2.js`. Kode alergen dan nama nutrien tambahan hasil konversi ditandai `usulan_kurator` (belum diperiksa). **Jangan edit file lama**: masih dipakai `cek_konsistensi.js` |
 
 ## Matriks cakupan situasi
 | Kode | Situasi | Jumlah | Produk |
@@ -32,7 +33,7 @@ Dikumpulkan 2026-11-07 dari web. **Status: BELUM DIVERIFIKASI terhadap kemasan f
 **Belum tercakup:** maltodekstrin, nilai bertanda `<1 g`, sajian per kemasan "sekitar", basis "setelah disajikan" yang tertulis eksplisit, lemak terhidrogenasi sebagian. Contohnya perlu dicari dari foto kemasan langsung.
 
 ## Cara memakai
-1. **Kasus uji pemecah komposisi (v0.5.0):** masukkan `lapis1.komposisi_tercetak`, bandingkan hasilnya dengan `lapis2_kunci_jawaban`.
+1. **Kasus uji pemecah komposisi (v0.5.0):** masukkan `lapis1.komposisi_tercetak`, bandingkan hasilnya dengan `lapis2.komposisi` di `contoh_label_asli.v2.json` (di file lama: `lapis2_kunci_jawaban`).
 2. **Kasus uji kamus "nama lain":** `kelompok_kamus` di kunci jawaban menandai gula, natrium, poliol, dan pemanis buatan.
 3. **Kasus uji cek konsistensi:** entri dengan `catatan_kualitas` berisi kesalahan sumber yang harus tertangkap.
 4. **Sebelum masuk katalog:** foto label asli, cocokkan setiap kata dan angka, ganti status menjadi terverifikasi.

@@ -1,7 +1,26 @@
 # Rencana Uji PilahGizi v0.4.0
 
 ## Otomatis
-- `node --test tests/nutrition.test.js tests/recognition.test.js`: 28 unit test.
+- `node --test tests/`: 62 unit test (nutrition 15, recognition 13, catalog-schema 34).
+- `node tools/validasi_katalog.js data/contoh_label_asli/contoh_label_asli.v2.json tests/fixtures/katalog_fiktif.json`: harus 0 galat. Per 2026-11-07: contoh v2 16 produk · 0 galat · 28 peringatan; FIKTIF 1 produk · 0 · 0.
+- Skema v2 (catalog-schema) menguji:
+  - data kosong (`""` ditolak, `null` diterima);
+  - kualifier `<`;
+  - kunci & satuan nutrien;
+  - `setelah_disajikan` wajib teks penyajian;
+  - gizi multi-tabel (kosong / ganda / bentuk lama ditolak);
+  - persen `=`/`>=` dan jumlah ≤ 100;
+  - isi bahan majemuk;
+  - golongan BTP di dalam/luar kelompok;
+  - format INS;
+  - alergen/golongan tak dikenal = peringatan;
+  - `kelompok_kamus`, kadar;
+  - tag peringatan harus bersumber dari lapis 1;
+  - `usulan_kurator`;
+  - verifikasi wajib foto kemasan;
+  - status fiktif;
+  - id ganda, `visualGroup` tunggal;
+  - masukan bukan objek.
 - Uji browser (Chromium, 1280 px dan 390 px) untuk skenario 1–18: lolos saat paket dibuat.
 - Uji ML end-to-end dengan CSP aktif: daftar 112 foto lewat UI → evaluasi → ekspor galeri → scan 48 foto uji + 30 produk asing di konteks browser baru. Hasil: 0 salah terima, 1/30 produk asing diterima.
 

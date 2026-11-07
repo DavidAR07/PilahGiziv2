@@ -1,5 +1,26 @@
 # Changelog
 
+## v0.5.0 — dalam pengerjaan · "Komposisi jujur"
+
+### Langkah 1: skema katalog dua lapis (selesai, belum dipakai UI)
+- `docs/data_dictionary.md`: kamus data skema katalog v2. Isinya:
+  - lapis 1 (teks persis label) dan lapis 2 (struktur dikurasi);
+  - bahan bertingkat, BTP golongan/nama jenis/INS, persen `=`/`>=`, kadar terstruktur;
+  - kode alergen, tag jenis peringatan;
+  - gizi sebagai daftar tabel (basis + kondisi), kualifier `<`, %AKG, nutrien tambahan;
+  - sumber, verifikasi, versi label.
+- Daftar alergen dicocokkan dengan PerBPOM 31/2018 Pasal 49 ayat (3) jo. PerBPOM 20/2021. Perubahan PerBPOM 6/2024 dan daftar golongan BTP belum dicek (tugas terbuka).
+- `catalog-schema.js`: validator murni (UMD) yang mengembalikan galat dan peringatan per field. Ditambah 34 unit test (`tests/catalog-schema.test.js`). Total 62 unit test.
+- `tests/fixtures/katalog_fiktif.json`: kasus uji **FIKTIF** (maltodekstrin, "min. 5%", "<1 g", "setelah disajikan", "sekitar 10 sajian", dua kolom gizi).
+- `data/contoh_label_asli/contoh_label_asli.v2.json`: 16 contoh label dikonversi ke skema v2 dengan `tools/konversi_contoh_v2.js`.
+  - Hasil validasi: 0 galat, 28 peringatan.
+  - Kode alergen hasil konversi ditandai `usulan_kurator`.
+  - File lama tidak diubah.
+- `tools/validasi_katalog.js`: ringkasan galat/peringatan per produk.
+- `.gitignore` baru: foto mentah (`data/raw/`), foto pengguna, dataset, bobot model, berkas sistem. `.DS_Store` tidak lagi dilacak.
+- Belum ada perubahan pada UI, `app.js`, dan `nutrition.js`.
+
+
 ## v0.4.0 — 7 November 2026 · scan berbasis ML
 
 ### Baru
