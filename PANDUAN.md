@@ -6,6 +6,7 @@ Panduan ini terdiri dari empat bagian. Kerjakan berurutan:
 - **B.** Online di Vercel supaya bisa dibuka lewat link (± 15 menit)
 - **C.** Mengganti galeri demo dengan foto produk asli
 - **D.** Masalah umum
+- **E.** Bekerja bersama Claude di terminal
 
 ---
 
@@ -131,6 +132,14 @@ Kemasan harus memenuhi sebagian besar bingkai.
 | Dua varian sering tertukar | Tambah foto kedua varian dari lebih banyak kemasan fisik. Kalau tetap tertukar, itu batas model tanpa fine-tuning (lihat `models/MODEL_CARD.md`). |
 | Aplikasi online tidak berubah setelah update | Buka ulang tab atau tarik layar ke bawah untuk refresh. Service worker baru aktif setelah halaman dimuat ulang. |
 | Ekspor galeri gagal / "Penyimpanan browser penuh" | Terlalu banyak foto di satu perangkat. Ekspor dulu, hapus produk yang sudah selesai, lalu lanjutkan. |
+
+## E. Bekerja bersama Claude di terminal
+
+Claude tidak membawa ingatan percakapan ke sesi baru. Semua konteks proyek ada di file:
+- `CLAUDE.md` — dibaca otomatis setiap sesi (aturan, struktur, status, langkah berikutnya)
+- `docs/PROJECT_BRIEF.md`, `docs/ROADMAP.md`, `docs/decision_log.md`
+
+Setiap selesai satu pekerjaan, minta Claude memperbarui bagian **Status** di `CLAUDE.md` dan menambah baris di `decision_log.md`, supaya sesi berikutnya tetap nyambung.
 
 ## Menjalankan unit test (opsional, butuh Node.js)
 ```

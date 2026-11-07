@@ -44,6 +44,9 @@ node --test tests/nutrition.test.js tests/recognition.test.js
 | `tools/` | Skrip ekspor model dan pembuat gambar demo (Python) |
 | `data/…json` | Katalog uji 8 produk (format impor) |
 | `tests/` | Unit test |
+| `CLAUDE.md` | Konteks proyek untuk Claude Code (dibaca otomatis) |
+| `docs/` | Brief, roadmap, decision log |
+| `data/contoh_label_asli/` | 16 contoh label asli dari web (belum diverifikasi) + cek konsistensi |
 
 ## Alur utama
 

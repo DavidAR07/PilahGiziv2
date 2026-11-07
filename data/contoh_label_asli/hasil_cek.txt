@@ -1,0 +1,95 @@
+
+■ Indomie Mi Goreng Original (real-indomie-mi-goreng-85g)
+  [OK] Energi 400 kkal vs 4×karbo + 4×protein + 9×lemak = 392 kkal (selisih 2%).
+  [OK] Gula ≤ karbohidrat: 6 vs 55.
+  [OK] Lemak jenuh ≤ lemak total: 8 vs 16.
+  [OK] Serat ≤ karbohidrat: 3 vs 55.
+  [GALAT] Natrium 338 mg vs garam 2.172 g × 400 = 869 mg (selisih 61%).
+  → Jenis gula di komposisi (3): Sugar (urutan 2.1); Sugar (urutan 4.1); sugar (urutan 5.3)
+  → Sumber natrium (11): salt (urutan 2.2); flavor enhancer (621) (urutan 2.3); 631 (urutan 2.6.1.1); 627 (urutan 2.6.1.2); salt (urutan 4.5); salt (urutan 5.4); 621 (urutan 5.7.1); 631 (urutan 5.7.2); 627 (urutan 5.7.3); 211 (urutan 5.9.1); 223 (urutan 5.9.2)
+
+■ Indomie Mie Goreng (versi 80 g) (real-indomie-mi-goreng-80g-export)
+  [OK] Energi 380 kkal vs 4×karbo + 4×protein + 9×lemak = 377 kkal (selisih 1%).
+  [OK] Gula ≤ karbohidrat: 8 vs 49.
+  [OK] Lemak jenuh ≤ lemak total: 8.96 vs 17.
+  [OK] Serat ≤ karbohidrat: 4 vs 49.
+  [OK] Natrium 1040 mg vs garam 2.6 g × 400 = 1040 mg (selisih 0%).
+
+■ NÜ (ABC) Green Tea Rasa Madu (real-nu-green-tea-madu-450ml)
+  [OK] Energi 80 kkal vs 4×karbo + 4×protein + 9×lemak = 76 kkal (selisih 5%).
+  [OK] Gula ≤ karbohidrat: 18 vs 19.
+  [OK] Lemak jenuh ≤ lemak total: 0 vs 0.
+  [PERINGATAN] Takaran saji 200 g untuk minuman bersatuan ml.
+  → Jenis gula di komposisi (2): Gula (urutan 2); Madu (urutan 4)
+
+■ Luwak White Koffie Original (real-white-koffie-luwak-20g)
+  [PERINGATAN] Basis nilai tidak jelas: "TIDAK JELAS".
+  [PERINGATAN] Energi 90 kkal vs 4×karbo + 4×protein + 9×lemak = 70 kkal (selisih 29%).
+  [OK] Gula ≤ karbohidrat: 12 vs 12.
+  [OK] Lemak jenuh ≤ lemak total: 2 vs 2.
+  [OK] Serat ≤ karbohidrat: 1 vs 12.
+  → Jenis gula di komposisi (2): Glucose Syrup (urutan 1.1); sugar (urutan 2)
+  → Sumber natrium (1): Sodium Caseinate (contain milk protein) (urutan 1.3)
+
+■ Oreo Biskuit Sandwich Original (real-oreo-123g)
+  [OK] Energi 130 kkal vs 4×karbo + 4×protein + 9×lemak = 138 kkal (selisih 6%).
+  [OK] Gula ≤ karbohidrat: 11 vs 20.
+  [OK] Lemak jenuh ≤ lemak total: 2.5 vs 6.
+  [OK] Serat ≤ karbohidrat: 1 vs 20.
+  [GALAT] Gula tambahan tercatat 0 g padahal ada bahan kelompok gula di komposisi.
+  → Jenis gula di komposisi (2): sugar (urutan 2); fructose syrup (urutan 5)
+  → Sumber natrium (2): sodium bicarbonate (ins500) (urutan 6); salt (urutan 9)
+
+■ Fruit Tea (Sosro) Fruit Tea Freeze (real-fruit-tea-freeze-200ml)
+  [INFO] Tidak ada data gizi (null). Lengkapi dari foto label.
+  → Jenis gula di komposisi (3): Gula (urutan 2); Sirup Jagung Tinggi Fruktosa (urutan 3); Konsentrat Buah Apel (urutan 6)
+  → Sumber natrium (1): Natrium Sitrat (urutan 5.2)
+
+■ Sosro Teh Botol Original (real-teh-botol-kotak-200ml)
+  [INFO] Tidak ada data gizi (null). Lengkapi dari foto label.
+  → Jenis gula di komposisi (1): Gula (urutan 2)
+
+■ Sosro Teh Botol Less Sugar (real-teh-botol-less-sugar-250ml)
+  [INFO] Tidak ada data gizi (null). Lengkapi dari foto label.
+  → Jenis gula di komposisi (1): Gula (urutan 2)
+
+■ Lotte Koala March Strawberry (real-koala-march-strawberry-37g)
+  [INFO] Tidak ada data gizi (null). Lengkapi dari foto label.
+  → Jenis gula di komposisi (4): gula (urutan 2.2); laktosa (urutan 2.3); Gula (urutan 5); Gula inversi (urutan 6)
+  → Sumber natrium (2): natrium bikarbonat (urutan 8.2); Garam (urutan 9)
+
+■ Lotte Xylitol Gum Fresh Mint (real-lotte-xylitol-fresh-mint-60g)
+  [INFO] Tidak ada data gizi (null). Lengkapi dari foto label.
+  → Poliol/pemanis buatan: Xylitol (urutan 1); Maltitol (urutan 2); Pemanis Buatan Aspartam (urutan 7)
+
+■ Tropicana Slim Sweetener Classic (real-tropicana-slim-classic-sachet)
+  [INFO] Tidak ada data gizi (null). Lengkapi dari foto label.
+  → Poliol/pemanis buatan: Sorbitol (urutan 1); pemanis aspartam (urutan 2)
+
+■ Energen Sereal Instan (tidak disebut) (real-energen-sachet)
+  [PERINGATAN] Basis nilai tidak jelas: "per sajian (kering atau diseduh TIDAK DISEBUT)".
+  [OK] Energi 150 kkal vs 4×karbo + 4×protein + 9×lemak = 152 kkal (selisih 1%).
+  [OK] Gula ≤ karbohidrat: 16 vs 28.
+  [OK] Lemak jenuh ≤ lemak total: 3 vs 3.5.
+  [OK] Serat ≤ karbohidrat: 2 vs 28.
+  [OK] Energi dari lemak 30 vs 9×lemak = 32 kkal.
+  [OK] %AKG fat: tercetak 5%, hitung 5.2% (acuan 67).
+  [OK] %AKG satFat: tercetak 16%, hitung 15.0% (acuan 20).
+  [OK] %AKG protein: tercetak 3%, hitung 3.3% (acuan 60).
+  [OK] %AKG carbs: tercetak 9%, hitung 8.6% (acuan 325).
+  [OK] %AKG fiber: tercetak 6%, hitung 6.7% (acuan 30).
+  [OK] %AKG sodium: tercetak 14%, hitung 14.0% (acuan 1500).
+
+■ Ultra Milk Susu UHT Coklat (real-ultra-milk-coklat-125ml)
+  [INFO] Tidak ada data gizi (null). Lengkapi dari foto label.
+
+■ Ultra Milk Susu UHT Coklat (real-ultra-milk-coklat-200ml)
+  [INFO] Tidak ada data gizi (null). Lengkapi dari foto label.
+
+■ Ultra Milk Susu UHT Coklat (real-ultra-milk-coklat-250ml)
+  [INFO] Tidak ada data gizi (null). Lengkapi dari foto label.
+
+■ Aqua Air Mineral - (real-aqua-600ml)
+  [INFO] Tidak ada data gizi (null). Lengkapi dari foto label.
+
+Ringkasan: 16 produk · 2 galat · 4 peringatan

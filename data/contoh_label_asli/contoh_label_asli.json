@@ -1,0 +1,1670 @@
+{
+  "format": "pilahgizi-contoh-label-asli",
+  "versi": "0.1",
+  "dikumpulkan": "2026-11-07",
+  "status_semua": "BELUM DIVERIFIKASI terhadap kemasan fisik",
+  "peringatan": [
+    "Teks diambil dari halaman web lewat alat pembaca web, bukan difoto langsung dari kemasan. Bisa ada kesalahan transkripsi.",
+    "Data Open Food Facts adalah kontribusi publik dan bisa usang atau salah; beberapa kesalahan sudah ditemukan (lihat catatan_kualitas).",
+    "Teks peringatan dan alergen dari toko daring bisa ditulis ulang oleh penjual.",
+    "Jangan dipakai sebagai katalog produksi. Gunakan sebagai kasus uji untuk skema, pemecah komposisi, kamus, dan cek konsistensi v0.5.0."
+  ],
+  "kamus_situasi": {
+    "S01": "Gula muncul dengan beberapa nama (nama lain gula)",
+    "S02": "Bahan majemuk bertingkat (kurung, kurung siku, kurung di dalam kurung)",
+    "S03": "BTP ditulis dengan golongan + nama jenis atau nomor INS",
+    "S04": "Persen bahan utama / komponen (QUID)",
+    "S05": "Pernyataan alergen dan 'dapat mengandung'",
+    "S06": "Pemanis buatan dan/atau poliol + peringatan",
+    "S07": "Gula alami dari susu (laktosa) atau turunan susu",
+    "S08": "Sumber natrium selain garam (MSG, natrium benzoat, natrium bikarbonat, dll.)",
+    "S09": "Tabel gizi lengkap dengan %AKG dan energi dari lemak",
+    "S10": "Basis nilai gizi ambigu (kering vs diseduh, per 100 g vs per sachet)",
+    "S11": "Kesalahan data di sumber (angka tidak konsisten, salah ketik)",
+    "S12": "Label versi ekspor / bahasa Inggris / ukuran berbeda dari pasar Indonesia",
+    "S13": "Komposisi sangat sederhana atau data tidak tersedia",
+    "S14": "Varian ukuran dengan desain kemasan sama (visualGroup)",
+    "S15": "Jenis lemak disebut (minyak sawit, lemak reroti, non-hidrogenasi)",
+    "S16": "Klaim 'less sugar' tanpa pemanis buatan (gula lebih sedikit, bukan diganti)"
+  },
+  "produk": [
+    {
+      "id": "real-indomie-mi-goreng-85g",
+      "merek": "Indomie",
+      "nama": "Mi Goreng",
+      "varian": "Original",
+      "kategori": "Makanan",
+      "isi_bersih": {
+        "nilai": 85,
+        "satuan": "g",
+        "kualifier": "="
+      },
+      "barcode": "089686010947",
+      "sumber": [
+        {
+          "url": "https://world.openfoodfacts.org/product/0089686010947/indomie-mi-goreng-fried-noodle-85g",
+          "jenis": "openfoodfacts (data kontribusi publik)",
+          "diakses": "2026-11-07"
+        }
+      ],
+      "lapis1": {
+        "bahasa": "en",
+        "komposisi_tercetak": "NOODLE: Wheat flour, vegetable oil, tapioca starch, acidity regulator (500(i), 501(i)), stabilizer (452(i), 412), antioxidant (319) and colouring (102). SEASONING POWDER: Sugar, salt, flavor enhancer (621), garlic powder, onion powder, synthetic chicken flavor (contain flavor enhancer (631, 627)), pepper powder. SEASONING OIL: Vegetable oil and onion. SWEET SOY SAUCE: Sugar, water, soybean, wheat, salt, sesame oil. CHILI SAUCE: Chili, water, sugar, salt, thickener, acidity regulator, flavor enhancer (621, 631, 627), synthetic flavor, preservatives (211, 223). FRIED ONION (contain antioxidant (319)).",
+        "pernyataan_alergen": "CONTAINS: Gluten, egg, dairy, soybean, sulphite, celery and sesame.",
+        "dapat_mengandung": "May Contain: Peanuts, crustacean, fish, tree nuts and mustard.",
+        "peringatan_tercetak": []
+      },
+      "lapis2_kunci_jawaban": [
+        {
+          "tercetak": "NOODLE",
+          "jenis": "komponen",
+          "isi": [
+            {
+              "tercetak": "Wheat flour",
+              "jenis": "bahan",
+              "alergen": true
+            },
+            {
+              "tercetak": "vegetable oil",
+              "jenis": "bahan"
+            },
+            {
+              "tercetak": "tapioca starch",
+              "jenis": "bahan"
+            },
+            {
+              "tercetak": "acidity regulator",
+              "jenis": "BTP_kelompok",
+              "golongan": "pengatur keasaman",
+              "isi": [
+                {
+                  "tercetak": "500(i)",
+                  "jenis": "BTP",
+                  "ins": "500(i)",
+                  "catatan": "natrium karbonat"
+                },
+                {
+                  "tercetak": "501(i)",
+                  "jenis": "BTP",
+                  "ins": "501(i)",
+                  "catatan": "kalium karbonat"
+                }
+              ]
+            },
+            {
+              "tercetak": "stabilizer",
+              "jenis": "BTP_kelompok",
+              "golongan": "penstabil",
+              "isi": [
+                {
+                  "tercetak": "452(i)",
+                  "jenis": "BTP",
+                  "ins": "452(i)",
+                  "catatan": "natrium polifosfat"
+                },
+                {
+                  "tercetak": "412",
+                  "jenis": "BTP",
+                  "ins": "412",
+                  "catatan": "gom guar"
+                }
+              ]
+            },
+            {
+              "tercetak": "antioxidant (319)",
+              "jenis": "BTP",
+              "golongan": "antioksidan",
+              "ins": "319",
+              "catatan": "TBHQ"
+            },
+            {
+              "tercetak": "colouring (102)",
+              "jenis": "BTP",
+              "golongan": "pewarna",
+              "ins": "102",
+              "catatan": "tartrazin"
+            }
+          ]
+        },
+        {
+          "tercetak": "SEASONING POWDER",
+          "jenis": "komponen",
+          "isi": [
+            {
+              "tercetak": "Sugar",
+              "jenis": "bahan",
+              "kelompok_kamus": "gula"
+            },
+            {
+              "tercetak": "salt",
+              "jenis": "bahan",
+              "kelompok_kamus": "natrium"
+            },
+            {
+              "tercetak": "flavor enhancer (621)",
+              "jenis": "BTP",
+              "golongan": "penguat rasa",
+              "ins": "621",
+              "kelompok_kamus": "natrium",
+              "catatan": "mononatrium glutamat"
+            },
+            {
+              "tercetak": "garlic powder",
+              "jenis": "bahan"
+            },
+            {
+              "tercetak": "onion powder",
+              "jenis": "bahan"
+            },
+            {
+              "tercetak": "synthetic chicken flavor",
+              "jenis": "majemuk",
+              "isi": [
+                {
+                  "tercetak": "flavor enhancer",
+                  "jenis": "BTP_kelompok",
+                  "golongan": "penguat rasa",
+                  "isi": [
+                    {
+                      "tercetak": "631",
+                      "jenis": "BTP",
+                      "ins": "631",
+                      "kelompok_kamus": "natrium"
+                    },
+                    {
+                      "tercetak": "627",
+                      "jenis": "BTP",
+                      "ins": "627",
+                      "kelompok_kamus": "natrium"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "tercetak": "pepper powder",
+              "jenis": "bahan"
+            }
+          ]
+        },
+        {
+          "tercetak": "SEASONING OIL",
+          "jenis": "komponen",
+          "isi": [
+            {
+              "tercetak": "Vegetable oil",
+              "jenis": "bahan"
+            },
+            {
+              "tercetak": "onion",
+              "jenis": "bahan"
+            }
+          ]
+        },
+        {
+          "tercetak": "SWEET SOY SAUCE",
+          "jenis": "komponen",
+          "isi": [
+            {
+              "tercetak": "Sugar",
+              "jenis": "bahan",
+              "kelompok_kamus": "gula"
+            },
+            {
+              "tercetak": "water",
+              "jenis": "bahan"
+            },
+            {
+              "tercetak": "soybean",
+              "jenis": "bahan",
+              "alergen": true
+            },
+            {
+              "tercetak": "wheat",
+              "jenis": "bahan",
+              "alergen": true
+            },
+            {
+              "tercetak": "salt",
+              "jenis": "bahan",
+              "kelompok_kamus": "natrium"
+            },
+            {
+              "tercetak": "sesame oil",
+              "jenis": "bahan",
+              "alergen": true
+            }
+          ]
+        },
+        {
+          "tercetak": "CHILI SAUCE",
+          "jenis": "komponen",
+          "isi": [
+            {
+              "tercetak": "Chili",
+              "jenis": "bahan"
+            },
+            {
+              "tercetak": "water",
+              "jenis": "bahan"
+            },
+            {
+              "tercetak": "sugar",
+              "jenis": "bahan",
+              "kelompok_kamus": "gula"
+            },
+            {
+              "tercetak": "salt",
+              "jenis": "bahan",
+              "kelompok_kamus": "natrium"
+            },
+            {
+              "tercetak": "thickener",
+              "jenis": "BTP",
+              "golongan": "pengental"
+            },
+            {
+              "tercetak": "acidity regulator",
+              "jenis": "BTP",
+              "golongan": "pengatur keasaman"
+            },
+            {
+              "tercetak": "flavor enhancer",
+              "jenis": "BTP_kelompok",
+              "golongan": "penguat rasa",
+              "isi": [
+                {
+                  "tercetak": "621",
+                  "jenis": "BTP",
+                  "ins": "621",
+                  "kelompok_kamus": "natrium"
+                },
+                {
+                  "tercetak": "631",
+                  "jenis": "BTP",
+                  "ins": "631",
+                  "kelompok_kamus": "natrium"
+                },
+                {
+                  "tercetak": "627",
+                  "jenis": "BTP",
+                  "ins": "627",
+                  "kelompok_kamus": "natrium"
+                }
+              ]
+            },
+            {
+              "tercetak": "synthetic flavor",
+              "jenis": "BTP",
+              "golongan": "perisa"
+            },
+            {
+              "tercetak": "preservatives",
+              "jenis": "BTP_kelompok",
+              "golongan": "pengawet",
+              "isi": [
+                {
+                  "tercetak": "211",
+                  "jenis": "BTP",
+                  "ins": "211",
+                  "kelompok_kamus": "natrium",
+                  "catatan": "natrium benzoat"
+                },
+                {
+                  "tercetak": "223",
+                  "jenis": "BTP",
+                  "ins": "223",
+                  "kelompok_kamus": "natrium",
+                  "catatan": "natrium metabisulfit"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "tercetak": "FRIED ONION",
+          "jenis": "komponen",
+          "isi": [
+            {
+              "tercetak": "antioxidant (319)",
+              "jenis": "BTP",
+              "golongan": "antioksidan",
+              "ins": "319"
+            }
+          ]
+        }
+      ],
+      "gizi": {
+        "basis": "per sajian",
+        "takaran_saji": {
+          "nilai": 85,
+          "satuan": "g",
+          "kualifier": "="
+        },
+        "sajian_per_kemasan": {
+          "nilai": 1,
+          "kira_kira": false
+        },
+        "nilai": {
+          "energy": {
+            "nilai": 400,
+            "satuan": "kkal",
+            "kualifier": "="
+          },
+          "fat": {
+            "nilai": 16,
+            "satuan": "g",
+            "kualifier": "="
+          },
+          "satFat": {
+            "nilai": 8,
+            "satuan": "g",
+            "kualifier": "="
+          },
+          "carbs": {
+            "nilai": 55,
+            "satuan": "g",
+            "kualifier": "="
+          },
+          "sugar": {
+            "nilai": 6,
+            "satuan": "g",
+            "kualifier": "="
+          },
+          "fiber": {
+            "nilai": 3,
+            "satuan": "g",
+            "kualifier": "="
+          },
+          "protein": {
+            "nilai": 7,
+            "satuan": "g",
+            "kualifier": "="
+          },
+          "salt_off": {
+            "nilai": 2.172,
+            "satuan": "g",
+            "kualifier": "="
+          },
+          "sodium": {
+            "nilai": 338,
+            "satuan": "mg",
+            "kualifier": "="
+          }
+        },
+        "akg_tercetak": null
+      },
+      "situasi": [
+        "S01",
+        "S02",
+        "S03",
+        "S05",
+        "S08",
+        "S11",
+        "S12"
+      ],
+      "catatan_kualitas": [
+        "Teks berbahasa Inggris (label bilingual/ekspor), bukan teks Indonesia.",
+        "Garam 2,172 g/sajian tidak cocok dengan natrium 338 mg (seharusnya ≈ 869 mg bila garam = natrium × 2,5). Salah satu angka di sumber keliru.",
+        "Catatan INS (natrium karbonat, TBHQ, dll.) di lapis 2 adalah penjelasan kurasi, bukan teks label."
+      ]
+    },
+    {
+      "id": "real-indomie-mi-goreng-80g-export",
+      "merek": "Indomie",
+      "nama": "Mie Goreng",
+      "varian": "(versi 80 g)",
+      "kategori": "Makanan",
+      "isi_bersih": {
+        "nilai": 80,
+        "satuan": "g",
+        "kualifier": "="
+      },
+      "barcode": "0089686120714",
+      "sumber": [
+        {
+          "url": "https://id.openfoodfacts.org/produk/0089686120714/indomie-mie-goreng",
+          "jenis": "openfoodfacts (data kontribusi publik)",
+          "diakses": "2026-11-07"
+        }
+      ],
+      "lapis1": {
+        "bahasa": "en",
+        "komposisi_tercetak": "wheat flour, edible vegetable oil (palm), salt, acidity regulators (potassium carbonate, sodium carbonate, sodium polyphosphate), thickener (guar gum), colouring (riboflavin), antioxidant (TBHQ). Seasoning powder: sugar, salt, monosodium, glutamate, garlic powder, artificial beef flavour powder, onion powder, yeast extract, caramel. Seasoning Oil: edible vegetable oil (palm), onion, chili powder. sweet soy sauce.",
+        "pernyataan_alergen": "Contains: Wheat (Gluten), soybean.",
+        "dapat_mengandung": null,
+        "peringatan_tercetak": []
+      },
+      "lapis2_kunci_jawaban": null,
+      "gizi": {
+        "basis": "per sajian",
+        "takaran_saji": {
+          "nilai": 80,
+          "satuan": "g",
+          "kualifier": "="
+        },
+        "sajian_per_kemasan": {
+          "nilai": 1,
+          "kira_kira": false
+        },
+        "nilai": {
+          "energy": {
+            "nilai": 380,
+            "satuan": "kkal",
+            "kualifier": "="
+          },
+          "fat": {
+            "nilai": 17,
+            "satuan": "g",
+            "kualifier": "="
+          },
+          "satFat": {
+            "nilai": 8.96,
+            "satuan": "g",
+            "kualifier": "="
+          },
+          "carbs": {
+            "nilai": 49,
+            "satuan": "g",
+            "kualifier": "="
+          },
+          "sugar": {
+            "nilai": 8,
+            "satuan": "g",
+            "kualifier": "="
+          },
+          "fiber": {
+            "nilai": 4,
+            "satuan": "g",
+            "kualifier": "="
+          },
+          "protein": {
+            "nilai": 7,
+            "satuan": "g",
+            "kualifier": "="
+          },
+          "salt_off": {
+            "nilai": 2.6,
+            "satuan": "g",
+            "kualifier": "="
+          },
+          "sodium": {
+            "nilai": 1040,
+            "satuan": "mg",
+            "kualifier": "="
+          }
+        },
+        "akg_tercetak": null
+      },
+      "situasi": [
+        "S11",
+        "S12",
+        "S15"
+      ],
+      "catatan_kualitas": [
+        "'monosodium, glutamate' terpecah oleh koma: contoh teks kotor yang akan salah dibaca pemecah sederhana.",
+        "Rasa 'artificial beef flavour' berbeda dengan versi 85 g (ayam): resep ekspor berbeda.",
+        "'sweet soy sauce' tanpa rincian isi.",
+        "Lemak jenuh 8,96 g (dua desimal) bukan format label Indonesia: kemungkinan hasil konversi kontributor."
+      ]
+    },
+    {
+      "id": "real-nu-green-tea-madu-450ml",
+      "merek": "NÜ (ABC)",
+      "nama": "Green Tea",
+      "varian": "Rasa Madu",
+      "kategori": "Minuman",
+      "isi_bersih": {
+        "nilai": 450,
+        "satuan": "ml",
+        "kualifier": "="
+      },
+      "barcode": "8992388101023",
+      "sumber": [
+        {
+          "url": "https://world.openfoodfacts.org/product/8992388101023/nu-green-tea-rasa-madu-abc",
+          "jenis": "openfoodfacts (data kontribusi publik)",
+          "diakses": "2026-11-07"
+        }
+      ],
+      "lapis1": {
+        "bahasa": "id",
+        "komposisi_tercetak": "Air, Gula, Daun Teh Hijau (3.95%), Madu (0.2%) Antioksidan (Vitamin C), Perisa Sintetik Madu.",
+        "pernyataan_alergen": null,
+        "dapat_mengandung": null,
+        "peringatan_tercetak": []
+      },
+      "lapis2_kunci_jawaban": [
+        {
+          "tercetak": "Air",
+          "jenis": "bahan"
+        },
+        {
+          "tercetak": "Gula",
+          "jenis": "bahan",
+          "kelompok_kamus": "gula"
+        },
+        {
+          "tercetak": "Daun Teh Hijau",
+          "jenis": "bahan",
+          "persen": 3.95
+        },
+        {
+          "tercetak": "Madu",
+          "jenis": "bahan",
+          "persen": 0.2,
+          "kelompok_kamus": "gula"
+        },
+        {
+          "tercetak": "Antioksidan (Vitamin C)",
+          "jenis": "BTP",
+          "golongan": "antioksidan",
+          "nama_jenis": "Vitamin C"
+        },
+        {
+          "tercetak": "Perisa Sintetik Madu",
+          "jenis": "BTP",
+          "golongan": "perisa"
+        }
+      ],
+      "gizi": {
+        "basis": "per 100 ml",
+        "takaran_saji": {
+          "nilai": 200,
+          "satuan": "g",
+          "kualifier": "="
+        },
+        "sajian_per_kemasan": null,
+        "nilai": {
+          "energy": {
+            "nilai": 80,
+            "satuan": "kkal",
+            "kualifier": "="
+          },
+          "fat": {
+            "nilai": 0,
+            "satuan": "g",
+            "kualifier": "="
+          },
+          "satFat": {
+            "nilai": 0,
+            "satuan": "g",
+            "kualifier": "="
+          },
+          "carbs": {
+            "nilai": 19,
+            "satuan": "g",
+            "kualifier": "="
+          },
+          "sugar": {
+            "nilai": 18,
+            "satuan": "g",
+            "kualifier": "="
+          },
+          "protein": {
+            "nilai": 0,
+            "satuan": "g",
+            "kualifier": "="
+          },
+          "sodium": {
+            "nilai": 4,
+            "satuan": "mg",
+            "kualifier": "="
+          }
+        },
+        "akg_tercetak": null
+      },
+      "situasi": [
+        "S01",
+        "S03",
+        "S04"
+      ],
+      "catatan_kualitas": [
+        "Data ditambahkan 2018; label bisa sudah berubah.",
+        "Takaran saji tercatat '200 g' untuk minuman (seharusnya ml) dan tidak cocok dengan isi 450 ml tanpa keterangan sajian per kemasan.",
+        "Koma hilang antara 'Madu (0.2%)' dan 'Antioksidan' di teks sumber.",
+        "Isi bersih 450 ml dari judul halaman sumber; cek di kemasan."
+      ]
+    },
+    {
+      "id": "real-white-koffie-luwak-20g",
+      "merek": "Luwak",
+      "nama": "White Koffie",
+      "varian": "Original",
+      "kategori": "Minuman",
+      "isi_bersih": {
+        "nilai": 20,
+        "satuan": "g",
+        "kualifier": "="
+      },
+      "barcode": "8994171101296",
+      "sumber": [
+        {
+          "url": "https://world.openfoodfacts.org/product/8994171101296/white-koffie-luwak",
+          "jenis": "openfoodfacts (data kontribusi publik)",
+          "diakses": "2026-11-07"
+        }
+      ],
+      "lapis1": {
+        "bahasa": "en",
+        "komposisi_tercetak": "Krimer [Glucose Syrup, Vegetable Oil, Sodium Caseinate (contain milk protein), Emulsifier, Stabilizer, Anti-caking agent, colour], sugar & low acid coffee",
+        "pernyataan_alergen": "Allergens: milk",
+        "dapat_mengandung": null,
+        "peringatan_tercetak": []
+      },
+      "lapis2_kunci_jawaban": [
+        {
+          "tercetak": "Krimer",
+          "jenis": "majemuk",
+          "isi": [
+            {
+              "tercetak": "Glucose Syrup",
+              "jenis": "bahan",
+              "kelompok_kamus": "gula"
+            },
+            {
+              "tercetak": "Vegetable Oil",
+              "jenis": "bahan"
+            },
+            {
+              "tercetak": "Sodium Caseinate (contain milk protein)",
+              "jenis": "bahan",
+              "alergen": true,
+              "kelompok_kamus": "natrium",
+              "catatan": "turunan susu"
+            },
+            {
+              "tercetak": "Emulsifier",
+              "jenis": "BTP",
+              "golongan": "pengemulsi"
+            },
+            {
+              "tercetak": "Stabilizer",
+              "jenis": "BTP",
+              "golongan": "penstabil"
+            },
+            {
+              "tercetak": "Anti-caking agent",
+              "jenis": "BTP",
+              "golongan": "antikempal"
+            },
+            {
+              "tercetak": "colour",
+              "jenis": "BTP",
+              "golongan": "pewarna"
+            }
+          ]
+        },
+        {
+          "tercetak": "sugar",
+          "jenis": "bahan",
+          "kelompok_kamus": "gula"
+        },
+        {
+          "tercetak": "low acid coffee",
+          "jenis": "bahan"
+        }
+      ],
+      "gizi": {
+        "basis": "TIDAK JELAS",
+        "takaran_saji": null,
+        "sajian_per_kemasan": null,
+        "nilai": {
+          "energy": {
+            "nilai": 90,
+            "satuan": "kkal",
+            "kualifier": "="
+          },
+          "fat": {
+            "nilai": 2,
+            "satuan": "g",
+            "kualifier": "="
+          },
+          "satFat": {
+            "nilai": 2,
+            "satuan": "g",
+            "kualifier": "="
+          },
+          "carbs": {
+            "nilai": 12,
+            "satuan": "g",
+            "kualifier": "="
+          },
+          "sugar": {
+            "nilai": 12,
+            "satuan": "g",
+            "kualifier": "="
+          },
+          "fiber": {
+            "nilai": 1,
+            "satuan": "g",
+            "kualifier": "="
+          },
+          "protein": {
+            "nilai": 1,
+            "satuan": "g",
+            "kualifier": "="
+          },
+          "sodium": {
+            "nilai": 140,
+            "satuan": "mg",
+            "kualifier": "="
+          }
+        },
+        "akg_tercetak": null
+      },
+      "situasi": [
+        "S01",
+        "S02",
+        "S07",
+        "S08",
+        "S10",
+        "S11"
+      ],
+      "catatan_kualitas": [
+        "Nilai dicatat sebagai 'per 100 g', tapi 90 kkal/100 g mustahil untuk krimer+gula: hampir pasti nilai per sachet 20 g. Basis tidak boleh ditebak; status TIDAK JELAS.",
+        "Energi 90 kkal tidak cocok dengan 4×12 + 4×1 + 9×2 = 70 kkal.",
+        "Bahan majemuk memakai kurung siku [ ]: pemecah harus mendukung [ ] selain ( ).",
+        "'sugar & low acid coffee' memakai '&' sebagai pemisah."
+      ]
+    },
+    {
+      "id": "real-oreo-123g",
+      "merek": "Oreo",
+      "nama": "Biskuit Sandwich",
+      "varian": "Original",
+      "kategori": "Makanan",
+      "isi_bersih": {
+        "nilai": 123,
+        "satuan": "g",
+        "kualifier": "="
+      },
+      "barcode": "8992760221028",
+      "sumber": [
+        {
+          "url": "https://world.openfoodfacts.org/product/8992760221028/oreo",
+          "jenis": "openfoodfacts (data kontribusi publik)",
+          "diakses": "2026-11-07"
+        }
+      ],
+      "lapis1": {
+        "bahasa": "en",
+        "komposisi_tercetak": "wheat flour, sugar, non-hydrogenated vegetable oil (palm), cocoa powder, fructose syrup, sodium bicarbonate (ins500), ammonium bicarbonate (ins503), corn starch, salt, soy lecithin (ins322), vanilla flavor",
+        "pernyataan_alergen": "gluten, peanuts, soybeans (versi sumber)",
+        "dapat_mengandung": "milk, peanuts (versi sumber)",
+        "peringatan_tercetak": []
+      },
+      "lapis2_kunci_jawaban": [
+        {
+          "tercetak": "wheat flour",
+          "jenis": "bahan",
+          "alergen": true
+        },
+        {
+          "tercetak": "sugar",
+          "jenis": "bahan",
+          "kelompok_kamus": "gula"
+        },
+        {
+          "tercetak": "non-hydrogenated vegetable oil (palm)",
+          "jenis": "bahan",
+          "catatan": "sumber lemak sawit, bukan lemak trans"
+        },
+        {
+          "tercetak": "cocoa powder",
+          "jenis": "bahan"
+        },
+        {
+          "tercetak": "fructose syrup",
+          "jenis": "bahan",
+          "kelompok_kamus": "gula"
+        },
+        {
+          "tercetak": "sodium bicarbonate (ins500)",
+          "jenis": "BTP",
+          "golongan": "pengembang",
+          "ins": "500",
+          "kelompok_kamus": "natrium"
+        },
+        {
+          "tercetak": "ammonium bicarbonate (ins503)",
+          "jenis": "BTP",
+          "golongan": "pengembang",
+          "ins": "503"
+        },
+        {
+          "tercetak": "corn starch",
+          "jenis": "bahan"
+        },
+        {
+          "tercetak": "salt",
+          "jenis": "bahan",
+          "kelompok_kamus": "natrium"
+        },
+        {
+          "tercetak": "soy lecithin (ins322)",
+          "jenis": "BTP",
+          "golongan": "pengemulsi",
+          "ins": "322",
+          "alergen": true
+        },
+        {
+          "tercetak": "vanilla flavor",
+          "jenis": "BTP",
+          "golongan": "perisa"
+        }
+      ],
+      "gizi": {
+        "basis": "per sajian",
+        "takaran_saji": {
+          "nilai": 27.6,
+          "satuan": "g",
+          "kualifier": "="
+        },
+        "sajian_per_kemasan": null,
+        "nilai": {
+          "energy": {
+            "nilai": 130,
+            "satuan": "kkal",
+            "kualifier": "="
+          },
+          "fat": {
+            "nilai": 6,
+            "satuan": "g",
+            "kualifier": "="
+          },
+          "satFat": {
+            "nilai": 2.5,
+            "satuan": "g",
+            "kualifier": "="
+          },
+          "carbs": {
+            "nilai": 20,
+            "satuan": "g",
+            "kualifier": "="
+          },
+          "sugar": {
+            "nilai": 11,
+            "satuan": "g",
+            "kualifier": "="
+          },
+          "addedSugar_off": {
+            "nilai": 0,
+            "satuan": "g",
+            "kualifier": "="
+          },
+          "fiber": {
+            "nilai": 1,
+            "satuan": "g",
+            "kualifier": "="
+          },
+          "protein": {
+            "nilai": 1,
+            "satuan": "g",
+            "kualifier": "="
+          },
+          "sodium": {
+            "nilai": 140,
+            "satuan": "mg",
+            "kualifier": "="
+          }
+        },
+        "akg_tercetak": null
+      },
+      "situasi": [
+        "S01",
+        "S03",
+        "S05",
+        "S08",
+        "S11",
+        "S12",
+        "S15"
+      ],
+      "catatan_kualitas": [
+        "'Added sugars 0 g' padahal gula dan sirup fruktosa ada di komposisi: kesalahan kontributor.",
+        "Alergen 'peanuts' tidak terlihat di komposisi; pernyataan alergen bukan teks label, melainkan tag sumber.",
+        "Teks berbahasa Inggris; isi '123g g' di sumber."
+      ]
+    },
+    {
+      "id": "real-fruit-tea-freeze-200ml",
+      "merek": "Fruit Tea (Sosro)",
+      "nama": "Fruit Tea",
+      "varian": "Freeze",
+      "kategori": "Minuman",
+      "isi_bersih": {
+        "nilai": 200,
+        "satuan": "ml",
+        "kualifier": "="
+      },
+      "nomor_bpom": "MD 468310053014",
+      "sumber": [
+        {
+          "url": "https://www.k24klik.com/p/fruit-tea-freeze-200ml-46249",
+          "jenis": "toko daring (deskripsi penjual)",
+          "diakses": "2026-11-07"
+        }
+      ],
+      "lapis1": {
+        "bahasa": "id",
+        "komposisi_tercetak": "Air, Gula, Sirup Jagung Tinggi Fruktosa, Ekstrak Teh Hitam, Pengatur Keasaman (Asam Sitrat, Natrium Sitrat), Konsentrat Buah Apel, Perisa Sintetik (Anggur, Stroberi, Sensasi Dingin), Antioksidan (Asam Askorbat).",
+        "pernyataan_alergen": null,
+        "dapat_mengandung": null,
+        "peringatan_tercetak": [],
+        "peringatan_versi_toko": "Produk ini mengandung gula dan pemanis; konsumsi sebaiknya dibatasi bagi penderita diabetes melitus atau individu yang menjalani diet rendah kalori."
+      },
+      "lapis2_kunci_jawaban": [
+        {
+          "tercetak": "Air",
+          "jenis": "bahan"
+        },
+        {
+          "tercetak": "Gula",
+          "jenis": "bahan",
+          "kelompok_kamus": "gula"
+        },
+        {
+          "tercetak": "Sirup Jagung Tinggi Fruktosa",
+          "jenis": "bahan",
+          "kelompok_kamus": "gula"
+        },
+        {
+          "tercetak": "Ekstrak Teh Hitam",
+          "jenis": "bahan"
+        },
+        {
+          "tercetak": "Pengatur Keasaman",
+          "jenis": "BTP_kelompok",
+          "golongan": "pengatur keasaman",
+          "isi": [
+            {
+              "tercetak": "Asam Sitrat",
+              "jenis": "BTP"
+            },
+            {
+              "tercetak": "Natrium Sitrat",
+              "jenis": "BTP",
+              "kelompok_kamus": "natrium"
+            }
+          ]
+        },
+        {
+          "tercetak": "Konsentrat Buah Apel",
+          "jenis": "bahan",
+          "kelompok_kamus": "gula",
+          "catatan": "sumber gula bebas"
+        },
+        {
+          "tercetak": "Perisa Sintetik",
+          "jenis": "BTP_kelompok",
+          "golongan": "perisa",
+          "isi": [
+            {
+              "tercetak": "Anggur",
+              "jenis": "BTP"
+            },
+            {
+              "tercetak": "Stroberi",
+              "jenis": "BTP"
+            },
+            {
+              "tercetak": "Sensasi Dingin",
+              "jenis": "BTP"
+            }
+          ]
+        },
+        {
+          "tercetak": "Antioksidan",
+          "jenis": "BTP_kelompok",
+          "golongan": "antioksidan",
+          "isi": [
+            {
+              "tercetak": "Asam Askorbat",
+              "jenis": "BTP"
+            }
+          ]
+        }
+      ],
+      "gizi": null,
+      "situasi": [
+        "S01",
+        "S02",
+        "S03",
+        "S08"
+      ],
+      "catatan_kualitas": [
+        "Tiga sumber gula (gula, sirup jagung tinggi fruktosa, konsentrat buah apel): kasus utama fitur 'nama lain gula'.",
+        "Tabel gizi tidak tersedia di sumber: nilai gizi null, bukan 0.",
+        "Kalimat peringatan kemungkinan ditulis toko, bukan teks label; disimpan terpisah."
+      ]
+    },
+    {
+      "id": "real-teh-botol-kotak-200ml",
+      "merek": "Sosro",
+      "nama": "Teh Botol",
+      "varian": "Original",
+      "kategori": "Minuman",
+      "isi_bersih": {
+        "nilai": 200,
+        "satuan": "ml",
+        "kualifier": "="
+      },
+      "sumber": [
+        {
+          "url": "https://www.k24klik.com/p/sosro-teh-botol-200ml-kotak-46517",
+          "jenis": "toko daring (deskripsi penjual)",
+          "diakses": "2026-11-07"
+        }
+      ],
+      "lapis1": {
+        "bahasa": "id",
+        "komposisi_tercetak": "Air, Gula, Ekstrak Teh Melati (0.675%)",
+        "pernyataan_alergen": null,
+        "dapat_mengandung": null,
+        "peringatan_tercetak": []
+      },
+      "lapis2_kunci_jawaban": [
+        {
+          "tercetak": "Air",
+          "jenis": "bahan"
+        },
+        {
+          "tercetak": "Gula",
+          "jenis": "bahan",
+          "kelompok_kamus": "gula"
+        },
+        {
+          "tercetak": "Ekstrak Teh Melati",
+          "jenis": "bahan",
+          "persen": 0.675
+        }
+      ],
+      "gizi": null,
+      "situasi": [
+        "S04",
+        "S13"
+      ],
+      "catatan_kualitas": [
+        "Tabel gizi tidak tersedia di sumber.",
+        "Peringatan di halaman toko (soal diabetes/kafein) tidak diperlakukan sebagai teks label."
+      ]
+    },
+    {
+      "id": "real-teh-botol-less-sugar-250ml",
+      "merek": "Sosro",
+      "nama": "Teh Botol",
+      "varian": "Less Sugar",
+      "kategori": "Minuman",
+      "isi_bersih": {
+        "nilai": 250,
+        "satuan": "ml",
+        "kualifier": "="
+      },
+      "sumber": [
+        {
+          "url": "https://www.k24klik.com/p/sosro-teh-botol-less-sugar-250ml-kotak-46522",
+          "jenis": "toko daring (deskripsi penjual)",
+          "diakses": "2026-11-07"
+        }
+      ],
+      "lapis1": {
+        "bahasa": "id",
+        "komposisi_tercetak": "Air, Gula, Ekstrak Teh Melati.",
+        "pernyataan_alergen": null,
+        "dapat_mengandung": null,
+        "peringatan_tercetak": []
+      },
+      "lapis2_kunci_jawaban": [
+        {
+          "tercetak": "Air",
+          "jenis": "bahan"
+        },
+        {
+          "tercetak": "Gula",
+          "jenis": "bahan",
+          "kelompok_kamus": "gula"
+        },
+        {
+          "tercetak": "Ekstrak Teh Melati",
+          "jenis": "bahan"
+        }
+      ],
+      "gizi": null,
+      "situasi": [
+        "S13",
+        "S16"
+      ],
+      "catatan_kualitas": [
+        "Klaim 'less sugar' tapi komposisi tetap gula, tanpa pemanis buatan: kadar gula lebih rendah, bukan diganti.",
+        "Tabel gizi tidak tersedia di sumber.",
+        "Peringatan di halaman toko (soal diabetes/kafein) tidak diperlakukan sebagai teks label."
+      ]
+    },
+    {
+      "id": "real-koala-march-strawberry-37g",
+      "merek": "Lotte",
+      "nama": "Koala March",
+      "varian": "Strawberry",
+      "kategori": "Makanan",
+      "isi_bersih": {
+        "nilai": 37,
+        "satuan": "g",
+        "kualifier": "="
+      },
+      "sumber": [
+        {
+          "url": "https://www.k24klik.com/p/koala-march-strawberry-37g-45884",
+          "jenis": "toko daring (deskripsi penjual)",
+          "diakses": "2026-11-07"
+        }
+      ],
+      "lapis1": {
+        "bahasa": "id",
+        "komposisi_tercetak": "Tepung terigu, Campuran krim stroberi 60% (minyak nabati, gula, laktosa, susu bubuk skim, bubuk stroberi), Pati jagung, Lemak reroti, Gula, Gula inversi, Kalsium karbonat, Pengembang (amonium bikarbonat, natrium bikarbonat), Garam, Perisa sintetik stroberi, Pewarna alami.",
+        "pernyataan_alergen": "Mengandung alergen berupa gandum (gluten), susu, dan kedelai;",
+        "dapat_mengandung": "dapat mengandung jejak kacang pohon, telur, dan jelai (barley).",
+        "peringatan_tercetak": []
+      },
+      "lapis2_kunci_jawaban": [
+        {
+          "tercetak": "Tepung terigu",
+          "jenis": "bahan",
+          "alergen": true
+        },
+        {
+          "tercetak": "Campuran krim stroberi",
+          "jenis": "majemuk",
+          "persen": 60,
+          "isi": [
+            {
+              "tercetak": "minyak nabati",
+              "jenis": "bahan"
+            },
+            {
+              "tercetak": "gula",
+              "jenis": "bahan",
+              "kelompok_kamus": "gula"
+            },
+            {
+              "tercetak": "laktosa",
+              "jenis": "bahan",
+              "kelompok_kamus": "gula",
+              "alergen": true,
+              "catatan": "gula susu"
+            },
+            {
+              "tercetak": "susu bubuk skim",
+              "jenis": "bahan",
+              "alergen": true
+            },
+            {
+              "tercetak": "bubuk stroberi",
+              "jenis": "bahan"
+            }
+          ]
+        },
+        {
+          "tercetak": "Pati jagung",
+          "jenis": "bahan"
+        },
+        {
+          "tercetak": "Lemak reroti",
+          "jenis": "bahan",
+          "catatan": "shortening; jenis lemak tidak dirinci"
+        },
+        {
+          "tercetak": "Gula",
+          "jenis": "bahan",
+          "kelompok_kamus": "gula"
+        },
+        {
+          "tercetak": "Gula inversi",
+          "jenis": "bahan",
+          "kelompok_kamus": "gula"
+        },
+        {
+          "tercetak": "Kalsium karbonat",
+          "jenis": "bahan"
+        },
+        {
+          "tercetak": "Pengembang",
+          "jenis": "BTP_kelompok",
+          "golongan": "pengembang",
+          "isi": [
+            {
+              "tercetak": "amonium bikarbonat",
+              "jenis": "BTP"
+            },
+            {
+              "tercetak": "natrium bikarbonat",
+              "jenis": "BTP",
+              "kelompok_kamus": "natrium"
+            }
+          ]
+        },
+        {
+          "tercetak": "Garam",
+          "jenis": "bahan",
+          "kelompok_kamus": "natrium"
+        },
+        {
+          "tercetak": "Perisa sintetik stroberi",
+          "jenis": "BTP",
+          "golongan": "perisa"
+        },
+        {
+          "tercetak": "Pewarna alami",
+          "jenis": "BTP",
+          "golongan": "pewarna"
+        }
+      ],
+      "gizi": null,
+      "situasi": [
+        "S01",
+        "S02",
+        "S03",
+        "S04",
+        "S05",
+        "S07",
+        "S08",
+        "S15"
+      ],
+      "catatan_kualitas": [
+        "Gula muncul empat kali: gula & laktosa di dalam krim (bahan ke-2), lalu gula dan gula inversi di posisi ke-5 dan ke-6.",
+        "'Kedelai' ada di pernyataan alergen tapi tidak terlihat di komposisi (mungkin dari lesitin atau minyak): perlu dicek di kemasan.",
+        "Pernyataan alergen diambil dari halaman toko; kata-katanya mungkin tidak persis seperti label."
+      ]
+    },
+    {
+      "id": "real-lotte-xylitol-fresh-mint-60g",
+      "merek": "Lotte",
+      "nama": "Xylitol Gum",
+      "varian": "Fresh Mint",
+      "kategori": "Makanan",
+      "isi_bersih": {
+        "nilai": 60,
+        "satuan": "g",
+        "kualifier": "="
+      },
+      "sumber": [
+        {
+          "url": "https://www.k24klik.com/p/lotte-xylitol-gum-fresh-mint-60g-45891",
+          "jenis": "toko daring (deskripsi penjual)",
+          "diakses": "2026-11-07"
+        }
+      ],
+      "lapis1": {
+        "bahasa": "id",
+        "komposisi_tercetak": "Xylitol, Maltitol, Gum Base, Perisa Sintetik Fresh Mint, Pengental Gum Arab, Pelapis Syelak, Pemanis Buatan Aspartam.",
+        "pernyataan_alergen": null,
+        "dapat_mengandung": null,
+        "peringatan_tercetak": [],
+        "peringatan_versi_toko": "Produk ini mengandung pemanis buatan aspartam sehingga tidak disarankan bagi penderita fenilketonuria. Konsumsi secara berlebihan dapat menimbulkan efek laksatif atau pencahar."
+      },
+      "lapis2_kunci_jawaban": [
+        {
+          "tercetak": "Xylitol",
+          "jenis": "bahan",
+          "kelompok_kamus": "poliol"
+        },
+        {
+          "tercetak": "Maltitol",
+          "jenis": "bahan",
+          "kelompok_kamus": "poliol"
+        },
+        {
+          "tercetak": "Gum Base",
+          "jenis": "bahan"
+        },
+        {
+          "tercetak": "Perisa Sintetik Fresh Mint",
+          "jenis": "BTP",
+          "golongan": "perisa"
+        },
+        {
+          "tercetak": "Pengental Gum Arab",
+          "jenis": "BTP",
+          "golongan": "pengental",
+          "nama_jenis": "Gum Arab"
+        },
+        {
+          "tercetak": "Pelapis Syelak",
+          "jenis": "BTP",
+          "golongan": "bahan pelapis",
+          "nama_jenis": "Syelak"
+        },
+        {
+          "tercetak": "Pemanis Buatan Aspartam",
+          "jenis": "BTP",
+          "golongan": "pemanis buatan",
+          "nama_jenis": "Aspartam",
+          "kelompok_kamus": "pemanis_buatan"
+        }
+      ],
+      "gizi": null,
+      "situasi": [
+        "S03",
+        "S06"
+      ],
+      "catatan_kualitas": [
+        "Contoh BTP dengan golongan + nama jenis (format peraturan).",
+        "Label asli seharusnya memuat kalimat wajib pemanis buatan dan fenilalanin: cek kemasan; versi toko berbeda kata-katanya."
+      ]
+    },
+    {
+      "id": "real-tropicana-slim-classic-sachet",
+      "merek": "Tropicana Slim",
+      "nama": "Sweetener",
+      "varian": "Classic",
+      "kategori": "Makanan",
+      "isi_bersih": {
+        "nilai": 2.5,
+        "satuan": "g",
+        "kualifier": "="
+      },
+      "sumber": [
+        {
+          "url": "https://www.k24klik.com/p/tropicana-slim-sweetener-classic-100s-9332",
+          "jenis": "toko daring (deskripsi penjual)",
+          "diakses": "2026-11-07"
+        }
+      ],
+      "lapis1": {
+        "bahasa": "id",
+        "komposisi_tercetak": "Sorbitol, pemanis aspartam 42mg/sachet (ADI: 50mg/kg berat badan/hari), bubuk jagung",
+        "pernyataan_alergen": null,
+        "dapat_mengandung": null,
+        "peringatan_tercetak": [],
+        "peringatan_versi_toko": "Perhatian: tidak cocok untuk penderita fenilketonurik, efek laktasi, tidak cocok untuk bahan yang akan dipanaskan"
+      },
+      "lapis2_kunci_jawaban": [
+        {
+          "tercetak": "Sorbitol",
+          "jenis": "bahan",
+          "kelompok_kamus": "poliol"
+        },
+        {
+          "tercetak": "pemanis aspartam",
+          "jenis": "BTP",
+          "golongan": "pemanis buatan",
+          "nama_jenis": "aspartam",
+          "kelompok_kamus": "pemanis_buatan",
+          "kadar": "42 mg/sachet",
+          "catatan": "ADI 50 mg/kg berat badan/hari"
+        },
+        {
+          "tercetak": "bubuk jagung",
+          "jenis": "bahan"
+        }
+      ],
+      "gizi": null,
+      "situasi": [
+        "S06",
+        "S11"
+      ],
+      "catatan_kualitas": [
+        "'efek laktasi' hampir pasti salah ketik dari 'efek laksatif' (khas poliol): contoh teks sumber yang tidak boleh dipakai tanpa cek kemasan.",
+        "Kadar pemanis dan ADI tercetak di komposisi: pemecah harus menangkap 'kadar' tanpa memecahnya sebagai bahan."
+      ]
+    },
+    {
+      "id": "real-energen-sachet",
+      "merek": "Energen",
+      "nama": "Sereal Instan",
+      "varian": "(tidak disebut)",
+      "kategori": "Minuman",
+      "isi_bersih": null,
+      "sumber": [
+        {
+          "url": "https://www.alodokter.com/energen",
+          "jenis": "artikel kesehatan",
+          "diakses": "2026-11-07"
+        }
+      ],
+      "lapis1": {
+        "bahasa": "id",
+        "komposisi_tercetak": null,
+        "komposisi_versi_sumber": "Oat, Ekstrak Malt, Telur, Premiks Vitamin, Susu Bubuk, Kalsium Karbonat, Jagung, Garam, Krimer, Gula, Terigu (daftar dari artikel, urutan BUKAN urutan label)",
+        "pernyataan_alergen": null,
+        "dapat_mengandung": null,
+        "peringatan_tercetak": []
+      },
+      "lapis2_kunci_jawaban": null,
+      "gizi": {
+        "basis": "per sajian (kering atau diseduh TIDAK DISEBUT)",
+        "takaran_saji": {
+          "nilai": 35,
+          "satuan": "g",
+          "kualifier": "="
+        },
+        "sajian_per_kemasan": null,
+        "nilai": {
+          "energy": {
+            "nilai": 150,
+            "satuan": "kkal",
+            "kualifier": "="
+          },
+          "energyFromFat": {
+            "nilai": 30,
+            "satuan": "kkal",
+            "kualifier": "="
+          },
+          "fat": {
+            "nilai": 3.5,
+            "satuan": "g",
+            "kualifier": "="
+          },
+          "cholesterol": {
+            "nilai": 0,
+            "satuan": "mg",
+            "kualifier": "="
+          },
+          "satFat": {
+            "nilai": 3,
+            "satuan": "g",
+            "kualifier": "="
+          },
+          "protein": {
+            "nilai": 2,
+            "satuan": "g",
+            "kualifier": "="
+          },
+          "carbs": {
+            "nilai": 28,
+            "satuan": "g",
+            "kualifier": "="
+          },
+          "fiber": {
+            "nilai": 2,
+            "satuan": "g",
+            "kualifier": "="
+          },
+          "sugar": {
+            "nilai": 16,
+            "satuan": "g",
+            "kualifier": "="
+          },
+          "sodium": {
+            "nilai": 210,
+            "satuan": "mg",
+            "kualifier": "="
+          }
+        },
+        "akg_tercetak": {
+          "fat": 5,
+          "satFat": 16,
+          "protein": 3,
+          "carbs": 9,
+          "fiber": 6,
+          "sodium": 14,
+          "vitA": 55,
+          "vitC": 10,
+          "vitB1": 15,
+          "vitB2": 20,
+          "vitB6": 25,
+          "folat": 30,
+          "vitB12": 35,
+          "vitD": 10,
+          "vitE": 15,
+          "kalsium": 10
+        },
+        "catatan_akg": "% AKG berdasarkan kebutuhan energi 2150 kkal."
+      },
+      "situasi": [
+        "S09",
+        "S10"
+      ],
+      "catatan_kualitas": [
+        "Takaran saji 35 g, padahal varian di toko tercatat 29 g atau 40 g per sachet: tabel ini belum tentu untuk varian/ukuran yang dijual sekarang.",
+        "Komposisi di artikel bukan teks label (urutan diubah, varian tidak jelas): lapis 1 dibiarkan null.",
+        "Basis nilai (kering vs setelah diseduh 150 ml) tidak disebut: tidak boleh ditebak."
+      ]
+    },
+    {
+      "id": "real-ultra-milk-coklat-125ml",
+      "merek": "Ultra Milk",
+      "nama": "Susu UHT",
+      "varian": "Coklat",
+      "kategori": "Minuman",
+      "isi_bersih": {
+        "nilai": 125,
+        "satuan": "ml",
+        "kualifier": "="
+      },
+      "visualGroup": "ultra-milk-coklat",
+      "sumber": [
+        {
+          "url": "https://www.k24klik.com/p/ultra-milk-coklat-125ml-2372",
+          "jenis": "toko daring (deskripsi penjual)",
+          "diakses": "2026-11-07"
+        }
+      ],
+      "lapis1": {
+        "bahasa": "id",
+        "komposisi_tercetak": null,
+        "pernyataan_alergen": null,
+        "dapat_mengandung": null,
+        "peringatan_tercetak": []
+      },
+      "lapis2_kunci_jawaban": null,
+      "gizi": null,
+      "situasi": [
+        "S13",
+        "S14"
+      ],
+      "catatan_kualitas": [
+        "Kolom 'komposisi' di toko berisi daftar NAMA nutrien, bukan bahan: tidak dipakai.",
+        "Contoh tiga ukuran dengan desain sama: ML hanya mengenali kelompok visual, pengguna memilih ukuran."
+      ]
+    },
+    {
+      "id": "real-ultra-milk-coklat-200ml",
+      "merek": "Ultra Milk",
+      "nama": "Susu UHT",
+      "varian": "Coklat",
+      "kategori": "Minuman",
+      "isi_bersih": {
+        "nilai": 200,
+        "satuan": "ml",
+        "kualifier": "="
+      },
+      "visualGroup": "ultra-milk-coklat",
+      "nomor_bpom": "MD 400810013129",
+      "sumber": [
+        {
+          "url": "https://www.k24klik.com/p/ultra-milk-coklat-200ml-2373",
+          "jenis": "toko daring (deskripsi penjual)",
+          "diakses": "2026-11-07"
+        }
+      ],
+      "lapis1": {
+        "bahasa": "id",
+        "komposisi_tercetak": null,
+        "pernyataan_alergen": null,
+        "dapat_mengandung": null,
+        "peringatan_tercetak": []
+      },
+      "lapis2_kunci_jawaban": null,
+      "gizi": null,
+      "situasi": [
+        "S13",
+        "S14"
+      ],
+      "catatan_kualitas": [
+        "Kolom 'komposisi' di toko berisi daftar NAMA nutrien, bukan bahan: tidak dipakai.",
+        "Contoh tiga ukuran dengan desain sama: ML hanya mengenali kelompok visual, pengguna memilih ukuran."
+      ]
+    },
+    {
+      "id": "real-ultra-milk-coklat-250ml",
+      "merek": "Ultra Milk",
+      "nama": "Susu UHT",
+      "varian": "Coklat",
+      "kategori": "Minuman",
+      "isi_bersih": {
+        "nilai": 250,
+        "satuan": "ml",
+        "kualifier": "="
+      },
+      "visualGroup": "ultra-milk-coklat",
+      "sumber": [
+        {
+          "url": "https://www.k24klik.com/p/susu-ultra-coklat-250-ml-2374",
+          "jenis": "toko daring (deskripsi penjual)",
+          "diakses": "2026-11-07"
+        }
+      ],
+      "lapis1": {
+        "bahasa": "id",
+        "komposisi_tercetak": null,
+        "pernyataan_alergen": null,
+        "dapat_mengandung": null,
+        "peringatan_tercetak": []
+      },
+      "lapis2_kunci_jawaban": null,
+      "gizi": null,
+      "situasi": [
+        "S13",
+        "S14"
+      ],
+      "catatan_kualitas": [
+        "Kolom 'komposisi' di toko berisi daftar NAMA nutrien, bukan bahan: tidak dipakai.",
+        "Contoh tiga ukuran dengan desain sama: ML hanya mengenali kelompok visual, pengguna memilih ukuran."
+      ]
+    },
+    {
+      "id": "real-aqua-600ml",
+      "merek": "Aqua",
+      "nama": "Air Mineral",
+      "varian": "-",
+      "kategori": "Minuman",
+      "isi_bersih": {
+        "nilai": 600,
+        "satuan": "ml",
+        "kualifier": "="
+      },
+      "sumber": [
+        {
+          "url": "https://www.k24klik.com/p/aqua-air-mineral-600ml-33274",
+          "jenis": "toko daring (deskripsi penjual)",
+          "diakses": "2026-11-07"
+        }
+      ],
+      "lapis1": {
+        "bahasa": "id",
+        "komposisi_tercetak": null,
+        "pernyataan_alergen": null,
+        "dapat_mengandung": null,
+        "peringatan_tercetak": []
+      },
+      "lapis2_kunci_jawaban": null,
+      "gizi": null,
+      "situasi": [
+        "S13"
+      ],
+      "catatan_kualitas": [
+        "Sumber tidak mencantumkan komposisi maupun gizi: semua null. Contoh produk yang harus dilengkapi dari foto kemasan."
+      ]
+    }
+  ]
+}

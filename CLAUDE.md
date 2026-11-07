@@ -1,0 +1,88 @@
+# CLAUDE.md — konteks proyek PilahGizi
+
+File ini dibaca otomatis oleh Claude Code di awal setiap sesi. Isinya ringkasan keadaan proyek, aturan yang tidak boleh dilanggar, dan keputusan yang sudah diambil. **Perbarui bagian "Status saat ini" setiap kali satu versi selesai.**
+
+Pemilik: David Akbar Ramadhan. Bahasa kerja: **Indonesia** (kode, komentar, UI, dan dokumen berbahasa Indonesia; nama variabel boleh Inggris).
+
+## Apa ini
+PilahGizi adalah web app (statis, tanpa build step) yang mengenali kemasan makanan/minuman dari foto, lalu menampilkan informasi gizi dari katalog yang dikurasi, dihitung berdasarkan porsi yang benar-benar dikonsumsi. Brief lengkap: `docs/PROJECT_BRIEF.md`. Roadmap: `docs/ROADMAP.md`. Keputusan: `docs/decision_log.md`.
+
+## Aturan inti (dari brief §2 — jangan dilanggar)
+1. ML **hanya** mengenali identitas visual kemasan. Tidak pernah menebak kandungan gizi.
+2. Nilai gizi hanya dari katalog yang bersumber jelas. **Data kosong = `null`, tidak pernah 0.** Jangan mengarang angka.
+3. Identitas produk **wajib dikonfirmasi pengguna**. Pilihan manual selalu menang atas model.
+4. Perhitungan gizi deterministik (`nutrition.js`). Tidak memakai LLM untuk menghitung.
+5. Keranjang (yang dibeli) ≠ catatan harian (yang dikonsumsi). Penyimpanan dan logikanya terpisah.
+6. Bukan diagnosis. Tidak ada klaim "sehat/aman/berbahaya", tidak ada skor buatan sendiri. Nutri-Level hanya ditampilkan bila tercetak di label.
+7. Privasi: foto diproses di perangkat, tidak dikirim ke server. Profil kondisi kesehatan sudah dihapus (v0.3.0).
+8. Evaluasi ML memakai data uji terpisah. Ambang dipilih dari data validasi, bukan data uji. Hasil gagal tetap dilaporkan.
+9. Bahasa netral terhadap merek (misalnya "bahan ini juga termasuk gula", bukan "menipu").
+
+## Struktur
+| Path | Isi |
+|---|---|
+| `index.html`, `styles.css`, `app.js` | UI (vanilla JS, satu file app ± 79 KB — rencana dipecah per halaman) |
+| `nutrition.js` | Mesin hitung gizi murni (browser + Node). Hitung langsung dari basis per sajian |
+| `recognition.js` | Logika pengenalan murni: kNN, aturan terima τ/margin, validasi silang tanpa kebocoran, saran ambang |
+| `vision.js` | Inferensi ONNX Runtime Web (WASM, 1 thread) |
+| `models/embedder.onnx` | MobileNetV3-Small (timm, ImageNet, Apache-2.0) → embedding 1024-d, ternormalisasi L2 |
+| `models/gallery.json` | Galeri referensi + ambang. **Saat ini DEMO SINTETIS** |
+| `models/MODEL_CARD.md` | Hasil & batasan model |
+| `vendor/ort/` | onnxruntime-web 1.22.0 (disimpan lokal; jangan ganti ke CDN — CSP melarang) |
+| `vercel.json` | Header keamanan (CSP, dll.). Ubah CSP dengan hati-hati: butuh `'wasm-unsafe-eval'` |
+| `sw.js` | Service worker. **Naikkan `CACHE` setiap kali model/runtime berubah** |
+| `serve.py` | Server lokal dengan MIME & header seperti Vercel. Jangan pakai `python -m http.server` |
+| `tools/` | `export_embedder.py` (ekspor ONNX), `make_demo_images.py` (kemasan demo sintetis) |
+| `data/pilahgizi_katalog_uji_8_produk.json` | Katalog fiktif (format impor) |
+| `data/contoh_label_asli/` | 16 contoh label produk asli dari web + kunci jawaban pemecah + `cek_konsistensi.js`. **Belum diverifikasi ke kemasan** |
+| `tests/` | Unit test Node (`node:test`) |
+| `docs/` | Brief, roadmap, decision log |
+
+## Perintah
+```bash
+python serve.py                     # http://localhost:8000  (Mac: python3)
+node --test tests/nutrition.test.js tests/recognition.test.js   # 28 test, harus lolos semua
+node data/contoh_label_asli/cek_konsistensi.js data/contoh_label_asli/contoh_label_asli.json
+```
+Deploy: push ke GitHub → Vercel men-deploy otomatis (paket Hobby, non-komersial).
+
+## Konvensi
+- Tanpa framework dan tanpa build step. Script dimuat lewat `<script>` biasa; modul murni memakai pola UMD (`module.exports` + `window.X`) agar bisa diuji di Node.
+- Tidak memuat skrip dari CDN (CSP `script-src 'self'`). Library baru → simpan di `vendor/`.
+- localStorage: `pilahgizi_v3` (data app), `pilahgizi_gallery_local_v1` (galeri Mode Peneliti). Ubah skema → tulis migrasi, jangan buang data lama.
+- Angka tampil dengan `Intl.NumberFormat('id-ID')`; pembulatan hanya saat tampil.
+- Setiap fitur baru: tambah unit test untuk logika murni, perbarui `CHANGELOG.md`, `TEST_PLAN.md`, dan bagian Status di file ini.
+- Teks UI singkat dan netral, minimal 13 px, ramah ponsel (tab bawah di ≤ 760 px).
+- Jangan commit foto mentah, foto pengguna, atau bobot `.pth` (lihat `.gitignore`).
+
+## Status saat ini (2026-11-07)
+- **v0.4.0 selesai**: scan ML di browser (embedding + kNN), Mode Peneliti (daftar foto referensi, evaluasi leave-one-kemasan-out, saran ambang dengan margin pengaman 0,03, ekspor `gallery.json`), siap Vercel, `PANDUAN.md` untuk pemula.
+- Hasil uji (DATA SINTETIS): 48 foto uji dari kemasan yang tidak didaftarkan → top-1 46/48, 32 diterima otomatis, **0 salah terima**; 1/30 produk asing lolos. Kinerja pada produk asli **belum diketahui**.
+- Data contoh label asli sudah dikumpulkan (`data/contoh_label_asli/`), dengan kesalahan sumber yang terdokumentasi.
+
+## Berikutnya: v0.5.0 "Komposisi jujur"
+Detail di `docs/ROADMAP.md`. Ringkasnya:
+1. Skema dua lapis: lapis 1 = teks persis label (sumber kebenaran); lapis 2 = struktur dikurasi (bahan berurutan, bahan majemuk bertingkat, BTP golongan + nama jenis + INS, persen bahan, tanda alergen).
+2. Gizi dengan kualifier (`=`, `<`), basis (per sajian / per 100 / setelah disajikan), sajian "sekitar", %AKG tercetak, nutrien tambahan.
+3. Pemecah komposisi yang memahami `( )` dan `[ ]` bertingkat, `&`, persen, INS, dan kadar ("42mg/sachet"). Uji terhadap `lapis2_kunci_jawaban` di `data/contoh_label_asli/`.
+4. Kamus "nama lain" (gula, karbohidrat cepat cerna bukan gula, poliol, pemanis buatan, sumber natrium, lemak trans, turunan alergen) dengan pencocokan frasa terpanjang, sumber, dan status tinjauan.
+5. Kotak "Jenis gula yang ditemukan" di halaman produk, terhubung ke gula total.
+6. Form katalog baru + cek konsistensi (pindahkan logika `cek_konsistensi.js` ke modul murni + unit test).
+7. Migrasi data v0.4.0 → skema baru.
+
+Gate v0.5.0: 10 label asli tersimpan tanpa kehilangan informasi; pemecah benar ≥ 90% bahan; semua cek konsistensi lolos atau punya catatan.
+
+## Keputusan terbuka (tanyakan ke David sebelum diasumsikan)
+- Tujuan utama: lomba/skripsi atau produk? (menentukan urutan fine-tuning vs uji pengguna)
+- 3–4 kategori produk asli untuk katalog 20 produk.
+- Barcode sebagai jalur cadangan: ya/tidak.
+- Peninjau gizi untuk kamus.
+- Uji pengguna dimoderasi atau mandiri lewat link.
+
+## Hal yang pernah ditemukan (jangan diulang)
+- `backdrop-filter` pada header membuat tab bawah `position: fixed` ikut menempel ke header di ponsel. Dimatikan di media query.
+- `python -m http.server` versi lama mengirim `.mjs` dengan MIME salah → ONNX Runtime gagal. Pakai `serve.py`.
+- Kuantisasi int8 dengan skala tetap terlalu kasar → pakai skala per vektor (maks abs → 127).
+- Saran ambang tanpa margin pengaman lolos 2/15 produk asing di data uji → sekarang ada `unknownBuffer` 0,03.
+- Gambar kemasan bersih tanpa latar tidak mirip foto → tambahkan gambar digital resmi sebagai referensi `kemasan-0`.
+- Open Food Facts dan toko daring bisa salah (natrium ≠ garam/2,5; nilai per sachet ditulis per 100 g; "efek laktasi"). Data web selalu berstatus belum diverifikasi.
