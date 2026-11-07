@@ -25,7 +25,10 @@ PilahGizi adalah web app (statis, tanpa build step) yang mengenali kemasan makan
 | `nutrition.js` | Mesin hitung gizi murni (browser + Node). Hitung langsung dari basis per sajian |
 | `recognition.js` | Logika pengenalan murni: kNN, aturan terima τ/margin, validasi silang tanpa kebocoran, saran ambang |
 | `catalog-schema.js` | Validator skema katalog v2 (lapis 1/lapis 2, gizi multi-tabel). Murni, UMD. Acuan: `docs/data_dictionary.md` |
-| `ingredient-parser.js` | Pemecah komposisi (struktur saja: kurung, pemisah, persen, INS, kadar, komponen). Murni, UMD. Acuan: §10 `docs/data_dictionary.md` |
+| `ingredient-parser.js` | Pemecah komposisi (struktur saja). **DIBEKUKAN** (commit bd04da9; hash dikunci `tests/pembekuan.test.js`). Jangan diubah sebelum set tertahan dijalankan |
+| `ingredient-dictionary.js` | Kamus "nama lain" (gula, karbo cepat cerna, poliol, pemanis buatan, natrium, lemak trans, turunan alergen) + `jenisGula()`. Semua entri belum ditinjau |
+| `consistency-check.js` | Cek konsistensi angka label (skema v2). CLI: `tools/cek_konsistensi.js` |
+| `catalog-migrate.js` | Migrasi v0.4 → v2 (`katalog_v2` di samping `products`) + adaptor `keTampilanV04` |
 | `vision.js` | Inferensi ONNX Runtime Web (WASM, 1 thread) |
 | `models/embedder.onnx` | MobileNetV3-Small (timm, ImageNet, Apache-2.0) → embedding 1024-d, ternormalisasi L2 |
 | `models/gallery.json` | Galeri referensi + ambang. **Saat ini DEMO SINTETIS** |
@@ -34,41 +37,42 @@ PilahGizi adalah web app (statis, tanpa build step) yang mengenali kemasan makan
 | `vercel.json` | Header keamanan (CSP, dll.). Ubah CSP dengan hati-hati: butuh `'wasm-unsafe-eval'` |
 | `sw.js` | Service worker. **Naikkan `CACHE` setiap kali model/runtime berubah** |
 | `serve.py` | Server lokal dengan MIME & header seperti Vercel. Jangan pakai `python -m http.server` |
-| `tools/` | `export_embedder.py` (ekspor ONNX), `make_demo_images.py` (kemasan demo sintetis), `konversi_contoh_v2.js` (data contoh → skema v2), `validasi_katalog.js` (ringkasan galat/peringatan per produk), `evaluasi_pemecah.js` (skor pemecah vs kunci jawaban) |
+| `tools/` | `export_embedder.py`, `make_demo_images.py`, `konversi_contoh_v2.js` (data contoh → skema v2), `validasi_katalog.js`, `evaluasi_pemecah.js` (skor pemecah), `cek_konsistensi.js` |
+| `.github/workflows/test.yml` | CI: unit test Node 20 & 22, validator, sinkron data v2 |
 | `data/pilahgizi_katalog_uji_8_produk.json` | Katalog fiktif (format impor) |
 | `data/contoh_label_asli/` | 16 contoh label produk asli dari web + kunci jawaban pemecah + `cek_konsistensi.js`. `contoh_label_asli.v2.json` = versi skema v2 (dibuat `tools/konversi_contoh_v2.js`; file lama jangan diubah). **Belum diverifikasi ke kemasan** |
-| `tests/` | Unit test Node (`node:test`). `tests/fixtures/katalog_fiktif.json` = kasus uji **FIKTIF** |
-| `docs/` | Brief, roadmap, decision log |
+| `tests/` | Unit test Node (`node:test`). `tests/fixtures/katalog_fiktif.json` = kasus uji **FIKTIF**. `ui-asap.test.js` = app.js di DOM tiruan (bukan uji browser) |
+| `docs/` | Brief, roadmap, decision log, `data_dictionary.md` (skema v2, pemecah, kamus), `LAPORAN_v0.5.md` |
 
 ## Perintah
 ```bash
 python serve.py                     # http://localhost:8000  (Mac: python3)
-node --test tests/                 # 100 test (nutrition 15, recognition 13, skema 36, pemecah 36), harus lolos semua
+node --test tests/*.test.js        # 143 test, harus lolos semua (juga dijalankan CI)
 node tools/evaluasi_pemecah.js     # SET PENGEMBANGAN (bukan angka gate) + FIKTIF
 node tools/validasi_katalog.js data/contoh_label_asli/contoh_label_asli.v2.json tests/fixtures/katalog_fiktif.json [--rinci]
 node tools/konversi_contoh_v2.js    # buat ulang contoh_label_asli.v2.json
-node data/contoh_label_asli/cek_konsistensi.js data/contoh_label_asli/contoh_label_asli.json
+node tools/cek_konsistensi.js       # cek konsistensi data v2 (2 galat · 3 peringatan pada data web)
+node data/contoh_label_asli/cek_konsistensi.js data/contoh_label_asli/contoh_label_asli.json   # skrip lama v0.1
 ```
 Deploy: push ke GitHub → Vercel men-deploy otomatis (paket Hobby, non-komersial).
 
 ## Konvensi
 - Tanpa framework dan tanpa build step. Script dimuat lewat `<script>` biasa; modul murni memakai pola UMD (`module.exports` + `window.X`) agar bisa diuji di Node.
 - Tidak memuat skrip dari CDN (CSP `script-src 'self'`). Library baru → simpan di `vendor/`.
-- localStorage: `pilahgizi_v3` (data app), `pilahgizi_gallery_local_v1` (galeri Mode Peneliti). Ubah skema → tulis migrasi, jangan buang data lama.
+- localStorage: `pilahgizi_v3` (data app: `products` v0.4 + `katalog_v2` skema v2, `skema_katalog: 2`), `pilahgizi_gallery_local_v1` (galeri Mode Peneliti). Ubah skema → tulis migrasi, jangan buang data lama.
 - Angka tampil dengan `Intl.NumberFormat('id-ID')`; pembulatan hanya saat tampil.
 - Setiap fitur baru: tambah unit test untuk logika murni, perbarui `CHANGELOG.md`, `TEST_PLAN.md`, dan bagian Status di file ini.
 - Teks UI singkat dan netral, minimal 13 px, ramah ponsel (tab bawah di ≤ 760 px).
 - Jangan commit foto mentah, foto pengguna, atau bobot `.pth`/`.pt` (lihat `.gitignore`). **Foto mentah disimpan di `data/raw/` dan tidak pernah di-commit**; foto peserta di `data/foto_pengguna/`, dataset di `data/dataset_*/`.
 
 ## Status saat ini (2026-11-07)
-- **v0.4.0 selesai**: scan ML di browser (embedding + kNN), Mode Peneliti (daftar foto referensi, evaluasi leave-one-kemasan-out, saran ambang dengan margin pengaman 0,03, ekspor `gallery.json`), siap Vercel, `PANDUAN.md` untuk pemula.
-- Hasil uji (DATA SINTETIS): 48 foto uji dari kemasan yang tidak didaftarkan → top-1 46/48, 32 diterima otomatis, **0 salah terima**; 1/30 produk asing lolos. Kinerja pada produk asli **belum diketahui**.
-- Data contoh label asli sudah dikumpulkan (`data/contoh_label_asli/`), dengan kesalahan sumber yang terdokumentasi.
-- v0.5.0 **langkah (1) skema dua lapis selesai, menunggu konfirmasi David**: `docs/data_dictionary.md` (disetujui), `catalog-schema.js` + 34 unit test, `contoh_label_asli.v2.json` (16 entri: 0 galat, 28 peringatan — kebanyakan `usulan_kurator` alergen yang perlu diperiksa David), fixture FIKTIF (0/0). UI, `app.js`, `nutrition.js` belum diubah. Gate "10 label asli" **belum** lolos.
-- Tugas terbuka skema: cek PerBPOM 6/2024 (alergen Pasal 49, peringatan Pasal 9); cocokkan golongan BTP ke peraturan BTP (PerBPOM 11/2019 atau penggantinya). Lihat Lampiran D `docs/data_dictionary.md`.
-- `.gitignore` sudah dibuat; `.DS_Store` tidak lagi dilacak.
-- Langkah (1) disetujui David. Validator punya tingkat **info** (kondisi `tidak_disebut` pada data non-kemasan); contoh v2: 0 galat · 22 peringatan · 6 info. Daftar alergen & tag peringatan sudah dicek David ke PerBPOM 20/2021; golongan BTP masih belum dicek.
-- Langkah (2) pemecah komposisi: rancangan §10 `docs/data_dictionary.md` disetujui. B1 disetujui (KS1–KS13, koreksi K1–K8, `keterangan_tercetak`). **B2 selesai, menunggu konfirmasi David**: `ingredient-parser.js` + 36 test, field `posisi`/`segmen` di skema (golongan kosong pada usulan pemecah = peringatan, bukan galat), `tools/evaluasi_pemecah.js`. SET PENGEMBANGAN (bukan angka gate): 124/126 benar, diam_diam 0, 2 salah_ditandai (KS6/KS7b), posisi 100%. Pemecah **belum dibekukan**; tag `pemecah-beku-v1` dibuat David sebelum label fisik masuk. Gate pemecah **belum** diukur.
+- **v0.4.0 selesai**: scan ML di browser (embedding + kNN), Mode Peneliti, siap Vercel. Hasil uji ML masih DATA SINTETIS (top-1 46/48, 0 salah terima; 1/30 produk asing lolos). Kinerja pada produk asli **belum diketahui**.
+- **v0.5.0: langkah 1–7 selesai secara teknis, GATE BELUM LOLOS.** Commit lokal "v0.5 langkah 3…7" (belum di-push). Ringkasan & daftar tinjauan: `docs/LAPORAN_v0.5.md`.
+  - (1) skema dua lapis + validator (`catalog-schema.js`); (2) pemecah, dibekukan di bd04da9; (3) cek konsistensi; (4) kamus nama lain; (5) migrasi v0.4 → v2; (6) UI form katalog + pratinjau, kotak "Jenis gula", jejak hitung, nilai "<" di halaman produk; (7) CI.
+  - Test: 143/143 lolos. SET PENGEMBANGAN pemecah (bukan angka gate): 124/126 benar, diam_diam 0%.
+  - Gate v0.5.0 menunggu: 10 label fisik dari David (dicocokkan ke kemasan + kunci jawaban dibuat dulu → pemecah dijalankan sekali). Tag `pemecah-beku-v1` tidak terlihat di repo lokal; pembekuan dijaga hash.
+  - Banyak keputusan berstatus **"OTOMATIS — perlu ditinjau David"** di `docs/decision_log.md`.
+- Tugas terbuka: cek PerBPOM 6/2024; golongan BTP & daftar INS kamus ke peraturan BTP; acuan %AKG 2150 kkal; uji browser 390/1280 px (Playwright belum ada); penjumlahan "<" di keranjang/harian.
 
 ## Berikutnya: v0.5.0 "Komposisi jujur"
 Acuan yang berlaku: `docs/ROADMAP.md`. Upload foto peserta **bukan** bagian v0.5.0 (direncanakan v0.6.0). Urutan kerja yang disepakati David:

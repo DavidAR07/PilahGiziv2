@@ -1,9 +1,14 @@
-# Rencana Uji PilahGizi v0.4.0
+# Rencana Uji PilahGizi v0.5.0
 
 ## Otomatis
-- `node --test tests/`: 100 unit test (nutrition 15, recognition 13, catalog-schema 36, ingredient-parser 36).
+- `node --test tests/*.test.js`: 143 unit test, juga dijalankan CI di Node 20 & 22. Rinciannya:
+  - nutrition 17, recognition 13;
+  - catalog-schema 36, ingredient-parser 36, pembekuan 1;
+  - consistency-check 11, ingredient-dictionary 14, catalog-migrate 10;
+  - ui-asap 5 (app.js di DOM tiruan; bukan uji browser).
+- `node tools/cek_konsistensi.js`: data web v2 → 2 galat · 3 peringatan (temuan sumber yang sudah diketahui).
 - `node tools/evaluasi_pemecah.js`: skor pemecah. Laporan SET PENGEMBANGAN bukan angka gate. Gate pemecah (akurasi persis ≥ 90% dan diam_diam ≤ 2%) hanya diukur sekali pada set tertahan label fisik, setelah tag `pemecah-beku-v1` (§10.7 `docs/data_dictionary.md`).
-- `node tools/validasi_katalog.js data/contoh_label_asli/contoh_label_asli.v2.json tests/fixtures/katalog_fiktif.json`: harus 0 galat. Per 2026-11-07: contoh v2 16 produk · 0 galat · 28 peringatan; FIKTIF 1 produk · 0 · 0.
+- `node tools/validasi_katalog.js data/contoh_label_asli/contoh_label_asli.v2.json tests/fixtures/katalog_fiktif.json`: harus 0 galat. Per 2026-11-07: contoh v2 16 produk · 0 galat · 22 peringatan · 6 info; FIKTIF 1 produk · 0 · 0.
 - Skema v2 (catalog-schema) menguji:
   - data kosong (`""` ditolak, `null` diterima);
   - kualifier `<`;
@@ -56,3 +61,21 @@
 | 25 | Buka di ponsel lewat HTTPS | Tombol foto membuka kamera belakang; latensi dicatat di Mode Peneliti |
 
 Data uji fiktif. "Lolos" berarti perangkat lunak mengikuti data simulasi, bukan bahwa informasi tervalidasi secara gizi.
+
+
+## Manual v0.5.0 (Playwright belum tersedia; cek di 390 px dan 1280 px)
+Jalankan `python3 serve.py`, buka http://localhost:8000. Untuk 390 px pakai mode perangkat DevTools (iPhone 12/13).
+
+| # | Langkah | Hasil yang diharapkan | 390 | 1280 |
+|---:|---|---|:-:|:-:|
+| 26 | Buka aplikasi dengan data v0.4 lama di browser yang sama | Produk, keranjang, catatan, tema tetap. DevTools → Application → localStorage `pilahgizi_v3` berisi `katalog_v2` dan `skema_katalog: 2` | ☐ | ☐ |
+| 27 | Teh Lemon, porsi 1 kemasan | Di bawah angka besar: "Cara hitung: 16 g per sajian (175 ml) × 2 sajian = 32 g" | ☐ | ☐ |
+| 28 | Porsi "Atur" → 87,5 | Jejak "… × 0,5 sajian = 8 g" | ☐ | ☐ |
+| 29 | Kotak "Jenis gula yang ditemukan" Teh Lemon | "gula · urutan 2"; gula total 16 g per sajian · 32 g; catatan "kamus belum ditinjau" | ☐ | ☐ |
+| 30 | Air Mineral | Kotak menulis "Tidak ada nama gula yang dikenali… tidak berarti produk tanpa gula" | ☐ | ☐ |
+| 31 | Pengaturan → Tambah produk → ketik komposisi `Gula, maltodekstrin, susu bubuk min. 5% (mengandung laktosa), garam, monosodium, glutamat.` | Pratinjau: pohon bahan, `KURUNG_MENGANDUNG`, kamus "Karbohidrat cepat cerna: maltodekstrin", peringatan "mungkin satu bahan: monosodium glutamat" | ☐ | ☐ |
+| 32 | Isi lemak "<" 1, protein "<" 1, takaran 30 g, isi 300 g, 10 sajian, kondisi "Setelah disajikan" tanpa cara penyajian → Simpan | Ditolak; "Pemeriksaan data" menyebut `penyajian_tercetak` | ☐ | ☐ |
+| 33 | Lengkapi cara penyajian, centang konfirmasi → Simpan | Produk baru "Belum diverifikasi"; tile Protein "< 10 g"; jejak gula "… × 10 sajian = …" | ☐ | ☐ |
+| 34 | Lebar 390 px di form & halaman produk | Tidak ada scroll horizontal; pratinjau dan jejak hitung terbungkus rapi; teks ≥ 13 px | ☐ | — |
+| 35 | Tema gelap | Kotak jenis gula, jejak, pratinjau terbaca (kontras cukup) | ☐ | ☐ |
+| 36 | Ekspor JSON lalu impor kembali | `katalog_v2` ikut diekspor; setelah impor, halaman produk tetap menampilkan kotak & jejak | ☐ | ☐ |

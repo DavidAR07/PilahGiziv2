@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.5.0 — dalam pengerjaan · "Komposisi jujur"
+## v0.5.0 — 7 November 2026 · "Komposisi jujur" (teknis selesai; gate belum lolos)
 
 ### Langkah 1: skema katalog dua lapis (selesai, belum dipakai UI)
 - `docs/data_dictionary.md`: kamus data skema katalog v2. Isinya:
@@ -20,7 +20,7 @@
 - `.gitignore` baru: foto mentah (`data/raw/`), foto pengguna, dataset, bobot model, berkas sistem. `.DS_Store` tidak lagi dilacak.
 - Belum ada perubahan pada UI, `app.js`, dan `nutrition.js`.
 
-### Langkah 2: pemecah komposisi (dalam pengerjaan)
+### Langkah 2: pemecah komposisi (selesai; dibekukan di bd04da9)
 - Rancangan pemecah, metrik, dan prosedur set uji tertahan ada di `docs/data_dictionary.md` §10.
 - Validator skema punya tingkat **info**. Kondisi gizi `tidak_disebut` dari sumber non-kemasan sekarang menjadi info, bukan peringatan.
 - Konvensi kunci jawaban KS1–KS13 ditetapkan. KS6 dan KS7a/KS7b mengikuti arti, bukan bentuk kurung.
@@ -35,6 +35,56 @@
   - SET PENGEMBANGAN (bukan angka gate): 124/126 benar, 0 diam-diam.
   - FIKTIF: 6/7 benar.
 - 36 test pemecah, mencakup setiap aturan dan setiap kode peringatan. Total 100 unit test.
+
+### Langkah 3: cek konsistensi
+- `consistency-check.js` (murni) untuk skema v2 dan CLI `tools/cek_konsistensi.js`. Cek yang dilakukan:
+  - energi vs 4/4/9;
+  - bagian ≤ keseluruhan;
+  - natrium vs garam × 400;
+  - energi dari lemak;
+  - gula tambahan 0 padahal komposisi bergula;
+  - takaran minuman;
+  - %AKG (acuan 2150 kkal).
+- Nilai "<" → info "tidak bisa dipastikan". Data web: 2 galat · 3 peringatan.
+- `tests/pembekuan.test.js` mengunci hash `ingredient-parser.js`.
+
+### Langkah 4: kamus "nama lain"
+- `ingredient-dictionary.js` mencakup gula, karbohidrat cepat cerna bukan gula, poliol, pemanis buatan, sumber natrium, lemak trans, dan turunan alergen.
+  - Pencocokan memakai frasa terpanjang, ditambah frasa penghalang.
+  - Ikut memindai `keterangan_tercetak` dan kode INS.
+  - Mendeteksi kata terpecah.
+  - Temuan "ragu" dipisah.
+- Semua entri berstatus `belum_ditinjau`, `sumber: null`. Recall terhadap kunci kurasi 100%.
+- `jenisGula()` menyediakan data untuk kotak "Jenis gula yang ditemukan".
+
+### Langkah 5: migrasi v0.4.0 → skema v2
+- `catalog-migrate.js`. `katalog_v2` disimpan di samping `products` v0.4 (key `pilahgizi_v3`); salinan mentah ada di `asal_v04`. Produk, keranjang, catatan, fokus, dan tema dipertahankan.
+- Status "verified" v0.4 diturunkan ke "belum_diverifikasi" (tidak ada bukti foto).
+
+### Langkah 6: UI
+- **Form katalog baru** (Pengaturan → Tambah produk):
+  - teks label persis, kualifier `=`/`<`, kondisi (dijual/disajikan), "sekitar", dan sumber;
+  - **pratinjau langsung** hasil pemecah, kamus, validator, dan cek konsistensi;
+  - data bergalat tidak bisa disimpan.
+- **Halaman produk**:
+  - **jejak hitung** di bawah angka besar ("16 g per sajian (175 ml) × 2 sajian = 32 g");
+  - nilai "<" tampil bertanda "<";
+  - kotak **"Jenis gula yang ditemukan"** dihubungkan ke gula total.
+- `nutrition.js`: tambahan `trace()`. Ukuran `.badge` 13 px. Versi 0.5.0; cache service worker `pilahgizi-v0.5.0`.
+- `tests/ui-asap.test.js`: app.js dijalankan di DOM tiruan. Ini bukan uji browser.
+
+### Langkah 7: CI
+- `.github/workflows/test.yml` di Node 20 & 22 menjalankan:
+  - semua unit test;
+  - cek sintaks;
+  - validator skema (wajib 0 galat);
+  - pemeriksaan sinkron data v2.
+
+### Hasil & batasan
+- 143 unit test lolos.
+- Gate v0.5.0 **belum lolos**: menunggu 10 label fisik, kunci jawabannya, dan satu kali jalan pemecah.
+- Uji browser 390/1280 px belum otomatis.
+- Keputusan otomatis yang perlu ditinjau: `docs/decision_log.md` dan `docs/LAPORAN_v0.5.md`.
 
 
 ## v0.4.0 — 7 November 2026 · scan berbasis ML

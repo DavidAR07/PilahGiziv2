@@ -269,7 +269,7 @@ Boleh ada di produk, `lapis2`, `lapis2.alergen`, simpul Bahan, dan tabel gizi. I
 
 ## 10. Pemecah komposisi (`ingredient-parser.js`, langkah 2)
 
-Status: rancangan disetujui David 2026-11-07. B1 disetujui. **B2 selesai, menunggu konfirmasi**: `ingredient-parser.js`, `tests/ingredient-parser.test.js`, `tools/evaluasi_pemecah.js`. Pemecah **belum dibekukan** (tag `pemecah-beku-v1` dibuat David).
+Status: rancangan disetujui David 2026-11-07. B1 & B2 selesai. Pemecah **dibekukan** pada commit bd04da9 (tag `pemecah-beku-v1` dibuat David; isi berkas dikunci hash di `tests/pembekuan.test.js`).
 
 ### 10.1 Tugas dan batas
 
