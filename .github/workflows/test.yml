@@ -1,0 +1,38 @@
+# CI PilahGizi: menjalankan semua unit test (Node, tanpa dependensi npm).
+# Uji browser (Playwright, 390/1280 px) belum ada; lihat TEST_PLAN.md untuk daftar cek manual.
+name: Test
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    name: Unit test (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [20, 22]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Semua unit test
+        run: node --test tests/*.test.js
+      - name: Cek sintaks app.js
+        run: node --check app.js
+      - name: Validator skema (harus 0 galat)
+        run: node tools/validasi_katalog.js data/contoh_label_asli/contoh_label_asli.v2.json tests/fixtures/katalog_fiktif.json
+      - name: contoh_label_asli.v2.json sinkron dengan skrip konversi
+        run: |
+          node tools/konversi_contoh_v2.js
+          git diff --exit-code data/contoh_label_asli/contoh_label_asli.v2.json
+      - name: Laporan pemecah (SET PENGEMBANGAN — bukan angka gate; tidak menggagalkan CI)
+        run: node tools/evaluasi_pemecah.js
+      - name: Laporan cek konsistensi (untuk kurator; tidak menggagalkan CI)
+        run: node tools/cek_konsistensi.js
