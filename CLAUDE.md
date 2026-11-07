@@ -65,17 +65,48 @@ Deploy: push ke GitHub → Vercel men-deploy otomatis (paket Hobby, non-komersia
 - Teks UI singkat dan netral, minimal 13 px, ramah ponsel (tab bawah di ≤ 760 px).
 - Jangan commit foto mentah, foto pengguna, atau bobot `.pth`/`.pt` (lihat `.gitignore`). **Foto mentah disimpan di `data/raw/` dan tidak pernah di-commit**; foto peserta di `data/foto_pengguna/`, dataset di `data/dataset_*/`.
 
-## Status saat ini (2026-11-07)
-- **v0.4.0 selesai**: scan ML di browser (embedding + kNN), Mode Peneliti, siap Vercel. Hasil uji ML masih DATA SINTETIS (top-1 46/48, 0 salah terima; 1/30 produk asing lolos). Kinerja pada produk asli **belum diketahui**.
-- **v0.5.0: langkah 1–7 selesai secara teknis, GATE BELUM LOLOS.** Commit lokal "v0.5 langkah 3…7" (belum di-push). Ringkasan & daftar tinjauan: `docs/LAPORAN_v0.5.md`.
-  - (1) skema dua lapis + validator (`catalog-schema.js`); (2) pemecah, dibekukan di bd04da9; (3) cek konsistensi; (4) kamus nama lain; (5) migrasi v0.4 → v2; (6) UI form katalog + pratinjau, kotak "Jenis gula", jejak hitung, nilai "<" di halaman produk; (7) CI.
-  - Mode Peneliti bisa memuat `contoh_label_asli.v2.json` sebagai katalog contoh terpisah (badge "Contoh dari web · belum diverifikasi", bisa dihapus).
-  - Test: 144/144 lolos. SET PENGEMBANGAN pemecah (bukan angka gate): 124/126 benar, diam_diam 0%.
-  - Gate v0.5.0 menunggu: 10 label fisik dari David (dicocokkan ke kemasan + kunci jawaban dibuat dulu → pemecah dijalankan sekali). Tag `pemecah-beku-v1` tidak terlihat di repo lokal; pembekuan dijaga hash.
-  - Banyak keputusan berstatus **"OTOMATIS — perlu ditinjau David"** di `docs/decision_log.md`.
-- Tugas terbuka: cek PerBPOM 6/2024; golongan BTP & daftar INS kamus ke peraturan BTP; acuan %AKG 2150 kkal; uji browser 390/1280 px (Playwright belum ada); penjumlahan "<" di keranjang/harian.
+## Status saat ini (checkpoint akhir sesi 7 Nov 2026)
+**Selesai hari ini (v0.5.0, teknis):**
+- (1) Skema katalog v2 dua lapis + validator `catalog-schema.js` (galat/peringatan/info). Acuan: `docs/data_dictionary.md`.
+- (2) Pemecah komposisi `ingredient-parser.js`, **dibekukan**: tag `pemecah-beku-v1` → bd04da9; hash dicek `tests/pembekuan.test.js`. Kunci jawaban mengikuti KS1–KS13 (koreksi K1–K8).
+- (3) Cek konsistensi `consistency-check.js` (data web: 2 galat · 3 peringatan = kesalahan sumber yang sudah diketahui).
+- (4) Kamus "nama lain" `ingredient-dictionary.js` (semua entri belum ditinjau; memindai `keterangan_tercetak`).
+- (5) Migrasi v0.4 → v2 `catalog-migrate.js` (`katalog_v2` di samping `products`; data lama utuh).
+- (6) UI: form katalog + pratinjau pemecah/kamus/validator; kotak "Jenis gula yang ditemukan"; jejak hitung; nilai "<" di halaman produk.
+- (7) CI `.github/workflows/test.yml` (Node 20 & 22).
+- Tambahan: katalog contoh label web di Mode Peneliti (key terpisah `pilahgizi_contoh_v1`, badge "Contoh dari web · belum diverifikasi").
+- Test: **144/144 lolos**. Pemecah SET PENGEMBANGAN (bukan angka gate): 124/126 benar, diam_diam 0%.
+- Repo: `main` = `origin/main` (e56e63e) saat checkpoint; commit checkpoint ini belum di-push.
 
-## Berikutnya: v0.5.0 "Komposisi jujur"
+**Sedang berjalan / belum selesai:**
+- **Gate v0.5.0 BELUM LOLOS.** Menunggu 10 label fisik dari David → kunci jawaban → pemecah dijalankan sekali (§10.7 `docs/data_dictionary.md`).
+- 14 keputusan berstatus **"OTOMATIS — perlu ditinjau David"** di `docs/decision_log.md` (langkah 3–7 + katalog contoh).
+- CI belum terkonfirmasi hijau di GitHub; uji browser 390/1280 px belum dilakukan (daftar cek manual #26–39 di `TEST_PLAN.md`).
+
+**Langkah berikutnya yang paling konkret:** David menjalankan cek manual #26–39 (`python3 serve.py`, DevTools 390 px & 1280 px) dan melihat tab Actions di GitHub. Setelah itu meninjau keputusan OTOMATIS satu per satu.
+
+## Untuk sesi berikutnya
+**Perintah pertama yang dijalankan:**
+```bash
+git status -sb && git log --oneline -3 && node --test tests/*.test.js
+```
+Harus: tidak ada perubahan tak ter-commit, 144 test lolos. Lalu baca `docs/LAPORAN_v0.5.md` dan baris "OTOMATIS" di `docs/decision_log.md`.
+
+**Belum selesai:**
+- Gate v0.5.0 (10 label fisik, set tertahan pemecah; jangan tandai lolos sebelum David selesai mencocokkan).
+- Penjumlahan nilai "<" di keranjang/harian ("5 g + <1 g = <6 g") — aturan sudah disetujui, belum diterapkan (`nutrition.js` belum menangani "<").
+- Form katalog hanya satu tabel "per sajian"; impor berkas skema v2 ke katalog utama belum ada (hanya katalog contoh).
+- Glosarium lama di "Komposisi & kamus bahan" (`ingredientsMarkup` di `app.js`) belum diganti dengan pemecah + kamus baru.
+- Uji browser otomatis (Playwright) belum ada.
+
+**Pertanyaan terbuka untuk David:**
+1. Keputusan OTOMATIS mana yang disetujui, diubah, atau dibatalkan? Prioritas: nilai "<" di keranjang, "Konsentrat buah" sebagai "perlu dicek", status "verified" v0.4 diturunkan, katalog contoh tidak bisa masuk keranjang.
+2. Kapan 10 label fisik siap, dan produk mana? (ikut menjawab "3–4 kategori produk asli")
+3. Boleh menambah Playwright sebagai dev-dependency (`package.json`, hanya untuk CI/uji lokal)? Saat ini repo tanpa npm.
+4. Tugas regulasi siapa yang mengerjakan: PerBPOM 6/2024 (Pasal 49 & 9), golongan BTP + kode INS kamus, acuan %AKG 2150 kkal?
+5. Setelah gate: lanjut v0.6.0 (data asli & alat uji) atau rapikan dulu sisa v0.5.0 di atas?
+
+## v0.5.0 "Komposisi jujur" — rencana & aturan (referensi; langkah 1–7 sudah dikerjakan)
 Acuan yang berlaku: `docs/ROADMAP.md`. Upload foto peserta **bukan** bagian v0.5.0 (direncanakan v0.6.0). Urutan kerja yang disepakati David:
 1. Skema dua lapis: lapis 1 = teks persis label (sumber kebenaran); lapis 2 = struktur dikurasi (bahan berurutan, bahan majemuk bertingkat, BTP golongan + nama jenis + INS, persen bahan, tanda alergen, tag jenis peringatan). Teks peringatan persis disimpan di lapis 1 (`peringatan_tercetak`); lapis 2 hanya tag jenisnya (mis. `pemanis_buatan`, `fenilalanin`, `alkohol`, `laksatif_poliol`). Gizi dengan kualifier (`=`, `<`), basis (per sajian / per 100 / setelah disajikan), sajian "sekitar", %AKG tercetak, nutrien tambahan.
 2. Pemecah komposisi yang memahami `( )` dan `[ ]` bertingkat, `&`, persen, INS, dan kadar ("42mg/sachet"). Uji terhadap `lapis2.komposisi` di `data/contoh_label_asli/contoh_label_asli.v2.json` (dulu `lapis2_kunci_jawaban`).
@@ -97,7 +128,7 @@ Prosedur set uji tertahan pemecah (gate, §10.7 `docs/data_dictionary.md`):
 - Gate diukur pada set tertahan: akurasi persis ≥ 90% **dan** diam_diam (= salah_diam_diam + hilang_tanpa_peringatan) ≤ 2% simpul kunci (§10.5). Simpul tambahan (ditandai / diam-diam) dilaporkan terpisah, belum masuk gate.
 - Jangan menyetel pemecah memakai label set tertahan.
 
-Cara kerja: satu langkah per waktu → jalankan semua test → ringkas perubahan → berhenti menunggu konfirmasi David. Jangan commit/push (David commit sendiri lewat GitHub Desktop).
+Cara kerja: satu langkah per waktu → jalankan semua test → ringkas perubahan → berhenti menunggu konfirmasi David, kecuali David meminta beberapa langkah sekaligus. Commit lokal hanya bila David memintanya; **jangan pernah push** (David push sendiri lewat GitHub Desktop). Jangan ubah `ingredient-parser.js` (dibekukan). Keputusan ambigu: pilih yang paling hati-hati, catat di decision log sebagai "OTOMATIS — perlu ditinjau David".
 
 ## Keputusan terbuka (tanyakan ke David sebelum diasumsikan)
 - Tujuan utama: lomba/skripsi atau produk? (menentukan urutan fine-tuning vs uji pengguna)
