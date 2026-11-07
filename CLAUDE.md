@@ -59,11 +59,12 @@ Deploy: push ke GitHub → Vercel men-deploy otomatis (paket Hobby, non-komersia
 - **v0.4.0 selesai**: scan ML di browser (embedding + kNN), Mode Peneliti (daftar foto referensi, evaluasi leave-one-kemasan-out, saran ambang dengan margin pengaman 0,03, ekspor `gallery.json`), siap Vercel, `PANDUAN.md` untuk pemula.
 - Hasil uji (DATA SINTETIS): 48 foto uji dari kemasan yang tidak didaftarkan → top-1 46/48, 32 diterima otomatis, **0 salah terima**; 1/30 produk asing lolos. Kinerja pada produk asli **belum diketahui**.
 - Data contoh label asli sudah dikumpulkan (`data/contoh_label_asli/`), dengan kesalahan sumber yang terdokumentasi.
-- v0.5.0 belum dimulai. Dokumen sudah diselaraskan dengan `docs/ROADMAP.md` (upload foto → v0.6.0; CI & jejak hitung → v0.5.0). Langkah berikutnya: (1) skema dua lapis.
+- v0.5.0 langkah (1) skema dua lapis, **bagian A** selesai: rancangan di `docs/data_dictionary.md` (status RANCANGAN, menunggu persetujuan David). Bagian B (`catalog-schema.js` + unit test) belum dimulai; UI, `app.js`, `nutrition.js` belum diubah.
+- `.DS_Store` sudah tidak dilacak git (`git rm --cached`), tapi repo **belum punya `.gitignore`**.
 
 ## Berikutnya: v0.5.0 "Komposisi jujur"
 Acuan yang berlaku: `docs/ROADMAP.md`. Upload foto peserta **bukan** bagian v0.5.0 (direncanakan v0.6.0). Urutan kerja yang disepakati David:
-1. Skema dua lapis: lapis 1 = teks persis label (sumber kebenaran); lapis 2 = struktur dikurasi (bahan berurutan, bahan majemuk bertingkat, BTP golongan + nama jenis + INS, persen bahan, tanda alergen, peringatan sesuai label). Gizi dengan kualifier (`=`, `<`), basis (per sajian / per 100 / setelah disajikan), sajian "sekitar", %AKG tercetak, nutrien tambahan.
+1. Skema dua lapis: lapis 1 = teks persis label (sumber kebenaran); lapis 2 = struktur dikurasi (bahan berurutan, bahan majemuk bertingkat, BTP golongan + nama jenis + INS, persen bahan, tanda alergen, tag jenis peringatan). Teks peringatan persis disimpan di lapis 1 (`peringatan_tercetak`); lapis 2 hanya tag jenisnya (mis. `pemanis_buatan`, `fenilalanin`, `alkohol`, `laksatif_poliol`). Gizi dengan kualifier (`=`, `<`), basis (per sajian / per 100 / setelah disajikan), sajian "sekitar", %AKG tercetak, nutrien tambahan.
 2. Pemecah komposisi yang memahami `( )` dan `[ ]` bertingkat, `&`, persen, INS, dan kadar ("42mg/sachet"). Uji terhadap `lapis2_kunci_jawaban` di `data/contoh_label_asli/`.
 3. Cek konsistensi: pindahkan logika `cek_konsistensi.js` ke modul murni + unit test.
 4. Kamus "nama lain" (gula, karbohidrat cepat cerna bukan gula, poliol, pemanis buatan, sumber natrium, lemak trans, turunan alergen) dengan pencocokan frasa terpanjang dan sumber. Belum ada peninjau gizi → **semua entri berstatus "belum ditinjau"**.
