@@ -201,8 +201,103 @@ function konversiProduk(p, tanggal) {
   return out;
 }
 
+/* ---------- Koreksi konvensi kunci jawaban (docs/data_dictionary.md §10.6) ----------
+   Hanya koreksi yang punya dasar aturan KS. Ini koreksi DATA kunci, bukan aturan pemecah.
+   jalur = daftar `tercetak` dari akar sampai simpul (lama), agar tidak bergantung pada indeks.
+   Operasi:
+   - "ins_keluar"          : "nama (319)" / "nama (ins500)" → tercetak "nama"; ins harus sudah sama.
+   - "kurung_ke_isi"       : "nama (X)" → tercetak "nama", jenis induk baru, isi = [X] (awalan contain/mengandung dibuang).
+                             `pindah` = field yang dipindah dari induk ke anak.
+   - "kurung_ke_keterangan": "nama (X)" → tercetak "nama", keterangan_tercetak = X persis (termasuk kata contain/mengandung).
+   - "tambah_keterangan"   : tercetak tetap; keterangan_tercetak = `teks` (harus ada persis di komposisi_tercetak). */
+const KOREKSI_KUNCI = [
+  { kode: 'K1', id: 'real-indomie-mi-goreng-85g', jalur: ['NOODLE', 'antioxidant (319)'], aturan: 'KS2', op: 'ins_keluar' },
+  { kode: 'K1', id: 'real-indomie-mi-goreng-85g', jalur: ['FRIED ONION', 'antioxidant (319)'], aturan: 'KS2', op: 'ins_keluar' },
+  { kode: 'K2', id: 'real-indomie-mi-goreng-85g', jalur: ['NOODLE', 'colouring (102)'], aturan: 'KS2', op: 'ins_keluar' },
+  { kode: 'K3', id: 'real-indomie-mi-goreng-85g', jalur: ['SEASONING POWDER', 'flavor enhancer (621)'], aturan: 'KS2', op: 'ins_keluar' },
+  { kode: 'K4', id: 'real-oreo-123g', jalur: ['sodium bicarbonate (ins500)'], aturan: 'KS2', op: 'ins_keluar' },
+  { kode: 'K4', id: 'real-oreo-123g', jalur: ['ammonium bicarbonate (ins503)'], aturan: 'KS2', op: 'ins_keluar' },
+  { kode: 'K4', id: 'real-oreo-123g', jalur: ['soy lecithin (ins322)'], aturan: 'KS2', op: 'ins_keluar' },
+  { kode: 'K5', id: 'real-oreo-123g', jalur: ['non-hydrogenated vegetable oil (palm)'], aturan: 'KS6', op: 'kurung_ke_keterangan' },
+  { kode: 'K6', id: 'real-nu-green-tea-madu-450ml', jalur: ['Antioksidan (Vitamin C)'], aturan: 'KS4', op: 'kurung_ke_isi',
+    jenisInduk: 'BTP_kelompok', jenisAnak: 'BTP', pindah: ['nama_jenis'] },
+  { kode: 'K7', id: 'real-white-koffie-luwak-20g', jalur: ['Krimer', 'Sodium Caseinate (contain milk protein)'], aturan: 'KS7b', op: 'kurung_ke_keterangan' },
+  { kode: 'K8', id: 'real-tropicana-slim-classic-sachet', jalur: ['pemanis aspartam'], aturan: 'KS8', op: 'tambah_keterangan',
+    teks: 'ADI: 50mg/kg berat badan/hari' }
+];
+
+function cariSimpul(komposisi, jalur) {
+  let daftar = komposisi, simpul = null;
+  for (const nama of jalur) {
+    const cocok = (daftar || []).filter(n => n.tercetak === nama);
+    if (cocok.length !== 1) throw new Error(`jalur kunci tidak ditemukan tepat satu kali: ${jalur.join(' > ')}`);
+    simpul = cocok[0]; daftar = simpul.isi;
+  }
+  return simpul;
+}
+
+/** Urutan field simpul dibuat stabil supaya diff JSON mudah dibaca. */
+const URUTAN_FIELD = ['tercetak', 'jenis', 'persen', 'golongan', 'nama_jenis', 'ins', 'kadar', 'keterangan_tercetak', 'alergen', 'kelompok_kamus', 'catatan', 'isi', 'usulan_kurator'];
+function urutkan(n) {
+  const out = {};
+  for (const k of URUTAN_FIELD) if (n[k] !== undefined) out[k] = n[k];
+  for (const k of Object.keys(n)) if (!(k in out)) out[k] = n[k];
+  return out;
+}
+
+function terapkanKoreksi(produk) {
+  const log = [];
+  for (const k of KOREKSI_KUNCI) {
+    const p = produk.find(x => x.id === k.id);
+    if (!p || !p.lapis2 || !p.lapis2.komposisi) throw new Error(`produk/kunci tidak ada: ${k.id}`);
+    const n = cariSimpul(p.lapis2.komposisi, k.jalur);
+    const lama = n.tercetak;
+    const teksLabel = p.lapis1.komposisi_tercetak;
+    if (k.op === 'tambah_keterangan') {
+      if (!teksLabel.includes(k.teks)) throw new Error(`${k.kode}: keterangan tidak ada di teks label: ${k.teks}`);
+      n.keterangan_tercetak = k.teks;
+      const rapi = urutkan(n);
+      for (const key of Object.keys(n)) delete n[key];
+      Object.assign(n, rapi);
+      log.push({ kode: k.kode, id: k.id, aturan: k.aturan, lama, baru: n.tercetak, keterangan: k.teks });
+      continue;
+    }
+    const m = lama.match(/^(.*\S)\s*\((.*)\)$/);
+    if (!m) throw new Error(`${k.kode}: tercetak tidak berpola "nama (…)": ${lama}`);
+    if (k.op === 'kurung_ke_keterangan') {
+      n.tercetak = m[1];
+      n.keterangan_tercetak = m[2];
+      const rapi = urutkan(n);
+      for (const key of Object.keys(n)) delete n[key];
+      Object.assign(n, rapi);
+    } else if (k.op === 'ins_keluar') {
+      const kode = m[2].replace(/^ins\s*/i, '');
+      if (n.ins !== kode) throw new Error(`${k.kode}: ins "${n.ins}" ≠ isi kurung "${kode}"`);
+      n.tercetak = m[1];
+    } else if (k.op === 'kurung_ke_isi') {
+      const isiTeks = m[2].replace(/^(contains?|mengandung)\s+/i, '');
+      const anak = { tercetak: isiTeks, jenis: k.jenisAnak };
+      for (const f of k.pindah) if (n[f] !== undefined) { anak[f] = n[f]; delete n[f]; }
+      n.tercetak = m[1];
+      n.jenis = k.jenisInduk;
+      n.isi = [urutkan(anak)];
+      // Susun ulang field induk (tercetak, jenis, …, isi) agar urutannya seragam.
+      const rapi = urutkan(n);
+      for (const key of Object.keys(n)) delete n[key];
+      Object.assign(n, rapi);
+      if (k.jenisInduk === 'BTP_kelompok' && !n.golongan) throw new Error(`${k.kode}: BTP_kelompok tanpa golongan`);
+    } else throw new Error(`operasi tidak dikenal: ${k.op}`);
+    log.push({ kode: k.kode, id: k.id, aturan: k.aturan, lama, baru: n.tercetak,
+      isi: k.op === 'kurung_ke_isi' ? n.isi.map(x => x.tercetak) : undefined,
+      keterangan: k.op === 'kurung_ke_keterangan' ? n.keterangan_tercetak : undefined });
+  }
+  return log;
+}
+
 function konversi(lama) {
   if (lama.format !== 'pilahgizi-contoh-label-asli') throw new Error('format masukan tidak dikenal');
+  const produk = lama.produk.map(p => konversiProduk(p, lama.dikumpulkan));
+  const koreksi = terapkanKoreksi(produk);
   return {
     format: lama.format,
     versi: '0.2',
@@ -215,7 +310,8 @@ function konversi(lama) {
       'Kode alergen dan nama nutrien tambahan bertanda "usulan_kurator" dibuat otomatis saat konversi dan belum diperiksa.'
     ]),
     kamus_situasi: lama.kamus_situasi,
-    produk: lama.produk.map(p => konversiProduk(p, lama.dikumpulkan))
+    koreksi_kunci: koreksi.map(k => `${k.kode} ${k.id}: "${k.lama}" → "${k.baru}"${k.isi ? ` + isi [${k.isi.join(', ')}]` : ''}${k.keterangan ? ` + keterangan_tercetak "${k.keterangan}"` : ''} (${k.aturan})`),
+    produk
   };
 }
 
@@ -226,4 +322,4 @@ if (require.main === module) {
   console.log(`Ditulis: ${path.relative(ROOT, KELUARAN)} (${baru.produk.length} produk)`);
 }
 
-module.exports = { konversi, kodeAlergenDari };
+module.exports = { konversi, kodeAlergenDari, KOREKSI_KUNCI };

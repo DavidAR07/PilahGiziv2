@@ -305,3 +305,25 @@ test('bukan objek tidak membuat validator macet', () => {
   const p = fiktif(); p.gizi = [null, 5]; p.lapis2.komposisi.push(null);
   assert.ok(S.validateProduct(p).galat.length >= 3);
 });
+
+test('contoh label asli v2: kunci mengikuti konvensi KS1 (tercetak tanpa kurung/persen, kecuali kode INS)', () => {
+  const pelanggaran = [];
+  const jelajah = (arr, id) => (arr || []).forEach(n => {
+    const hanyaIns = typeof n.ins === 'string' && n.tercetak === n.ins;
+    if (!hanyaIns && /[()[\]%]/.test(n.tercetak)) pelanggaran.push(`${id}: ${n.tercetak}`);
+    jelajah(n.isi, id);
+  });
+  for (const p of V2.produk) if (p.lapis2) jelajah(p.lapis2.komposisi, p.id);
+  assert.deepEqual(pelanggaran, []);
+});
+
+test('keterangan_tercetak: teks opsional, harus ada di teks label', () => {
+  const p = fiktif(); p.lapis2.komposisi[3].keterangan_tercetak = 'mengandung laktosa';
+  let r = S.validateProduct(p);
+  assert.deepEqual(r.galat, []);
+  assert.equal(peringatanDi(r, 'lapis2.komposisi[3].keterangan_tercetak').length, 0);
+  p.lapis2.komposisi[3].keterangan_tercetak = 'mengandung gula';
+  assert.equal(peringatanDi(S.validateProduct(p), 'lapis2.komposisi[3].keterangan_tercetak').length, 1);
+  p.lapis2.komposisi[3].keterangan_tercetak = '';
+  assert.equal(galatDi(S.validateProduct(p), 'lapis2.komposisi[3].keterangan_tercetak').length, 1);
+});

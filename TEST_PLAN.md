@@ -1,7 +1,8 @@
 # Rencana Uji PilahGizi v0.4.0
 
 ## Otomatis
-- `node --test tests/`: 62 unit test (nutrition 15, recognition 13, catalog-schema 34).
+- `node --test tests/`: 100 unit test (nutrition 15, recognition 13, catalog-schema 36, ingredient-parser 36).
+- `node tools/evaluasi_pemecah.js`: skor pemecah. Laporan SET PENGEMBANGAN bukan angka gate. Gate pemecah (akurasi persis ≥ 90% dan diam_diam ≤ 2%) hanya diukur sekali pada set tertahan label fisik, setelah tag `pemecah-beku-v1` (§10.7 `docs/data_dictionary.md`).
 - `node tools/validasi_katalog.js data/contoh_label_asli/contoh_label_asli.v2.json tests/fixtures/katalog_fiktif.json`: harus 0 galat. Per 2026-11-07: contoh v2 16 produk · 0 galat · 28 peringatan; FIKTIF 1 produk · 0 · 0.
 - Skema v2 (catalog-schema) menguji:
   - data kosong (`""` ditolak, `null` diterima);

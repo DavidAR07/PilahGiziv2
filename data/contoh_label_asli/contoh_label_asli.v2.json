@@ -31,6 +31,19 @@
     "S15": "Jenis lemak disebut (minyak sawit, lemak reroti, non-hidrogenasi)",
     "S16": "Klaim 'less sugar' tanpa pemanis buatan (gula lebih sedikit, bukan diganti)"
   },
+  "koreksi_kunci": [
+    "K1 real-indomie-mi-goreng-85g: \"antioxidant (319)\" → \"antioxidant\" (KS2)",
+    "K1 real-indomie-mi-goreng-85g: \"antioxidant (319)\" → \"antioxidant\" (KS2)",
+    "K2 real-indomie-mi-goreng-85g: \"colouring (102)\" → \"colouring\" (KS2)",
+    "K3 real-indomie-mi-goreng-85g: \"flavor enhancer (621)\" → \"flavor enhancer\" (KS2)",
+    "K4 real-oreo-123g: \"sodium bicarbonate (ins500)\" → \"sodium bicarbonate\" (KS2)",
+    "K4 real-oreo-123g: \"ammonium bicarbonate (ins503)\" → \"ammonium bicarbonate\" (KS2)",
+    "K4 real-oreo-123g: \"soy lecithin (ins322)\" → \"soy lecithin\" (KS2)",
+    "K5 real-oreo-123g: \"non-hydrogenated vegetable oil (palm)\" → \"non-hydrogenated vegetable oil\" + keterangan_tercetak \"palm\" (KS6)",
+    "K6 real-nu-green-tea-madu-450ml: \"Antioksidan (Vitamin C)\" → \"Antioksidan\" + isi [Vitamin C] (KS4)",
+    "K7 real-white-koffie-luwak-20g: \"Sodium Caseinate (contain milk protein)\" → \"Sodium Caseinate\" + keterangan_tercetak \"contain milk protein\" (KS7b)",
+    "K8 real-tropicana-slim-classic-sachet: \"pemanis aspartam\" → \"pemanis aspartam\" + keterangan_tercetak \"ADI: 50mg/kg berat badan/hari\" (KS8)"
+  ],
   "produk": [
     {
       "id": "real-indomie-mi-goreng-85g",
@@ -113,14 +126,14 @@
                 ]
               },
               {
-                "tercetak": "antioxidant (319)",
+                "tercetak": "antioxidant",
                 "jenis": "BTP",
                 "golongan": "antioksidan",
                 "ins": "319",
                 "catatan": "TBHQ"
               },
               {
-                "tercetak": "colouring (102)",
+                "tercetak": "colouring",
                 "jenis": "BTP",
                 "golongan": "pewarna",
                 "ins": "102",
@@ -147,7 +160,7 @@
                 ]
               },
               {
-                "tercetak": "flavor enhancer (621)",
+                "tercetak": "flavor enhancer",
                 "jenis": "BTP",
                 "golongan": "penguat rasa",
                 "ins": "621",
@@ -371,7 +384,7 @@
             "jenis": "komponen",
             "isi": [
               {
-                "tercetak": "antioxidant (319)",
+                "tercetak": "antioxidant",
                 "jenis": "BTP",
                 "golongan": "antioksidan",
                 "ins": "319"
@@ -674,10 +687,16 @@
             ]
           },
           {
-            "tercetak": "Antioksidan (Vitamin C)",
-            "jenis": "BTP",
+            "tercetak": "Antioksidan",
+            "jenis": "BTP_kelompok",
             "golongan": "antioksidan",
-            "nama_jenis": "vitamin c"
+            "isi": [
+              {
+                "tercetak": "Vitamin C",
+                "jenis": "BTP",
+                "nama_jenis": "vitamin c"
+              }
+            ]
           },
           {
             "tercetak": "Perisa Sintetik Madu",
@@ -803,8 +822,9 @@
                 "jenis": "bahan"
               },
               {
-                "tercetak": "Sodium Caseinate (contain milk protein)",
+                "tercetak": "Sodium Caseinate",
                 "jenis": "bahan",
+                "keterangan_tercetak": "contain milk protein",
                 "alergen": [
                   "susu"
                 ],
@@ -988,8 +1008,9 @@
             ]
           },
           {
-            "tercetak": "non-hydrogenated vegetable oil (palm)",
+            "tercetak": "non-hydrogenated vegetable oil",
             "jenis": "bahan",
+            "keterangan_tercetak": "palm",
             "catatan": "sumber lemak sawit, bukan lemak trans"
           },
           {
@@ -1004,7 +1025,7 @@
             ]
           },
           {
-            "tercetak": "sodium bicarbonate (ins500)",
+            "tercetak": "sodium bicarbonate",
             "jenis": "BTP",
             "golongan": "pengembang",
             "ins": "500",
@@ -1013,7 +1034,7 @@
             ]
           },
           {
-            "tercetak": "ammonium bicarbonate (ins503)",
+            "tercetak": "ammonium bicarbonate",
             "jenis": "BTP",
             "golongan": "pengembang",
             "ins": "503"
@@ -1030,7 +1051,7 @@
             ]
           },
           {
-            "tercetak": "soy lecithin (ins322)",
+            "tercetak": "soy lecithin",
             "jenis": "BTP",
             "golongan": "pengemulsi",
             "ins": "322",
@@ -1755,6 +1776,7 @@
               "satuan": "mg",
               "per": "sachet"
             },
+            "keterangan_tercetak": "ADI: 50mg/kg berat badan/hari",
             "kelompok_kamus": [
               "pemanis_buatan"
             ],

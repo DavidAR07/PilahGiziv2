@@ -66,7 +66,7 @@
     teks_bukan_label: ['komposisi', 'peringatan', 'alergen', 'dapat_mengandung', 'asal'],
     lapis2: ['komposisi', 'alergen', 'tag_peringatan', 'usulan_kurator'],
     lapis2_alergen: ['mengandung', 'dapat_mengandung', 'usulan_kurator'],
-    bahan: ['tercetak', 'jenis', 'isi', 'persen', 'golongan', 'nama_jenis', 'ins', 'kadar', 'alergen', 'kelompok_kamus', 'catatan', 'usulan_kurator'],
+    bahan: ['tercetak', 'posisi', 'segmen', 'jenis', 'isi', 'persen', 'golongan', 'nama_jenis', 'ins', 'kadar', 'keterangan_tercetak', 'alergen', 'kelompok_kamus', 'catatan', 'usulan_kurator'],
     persen: ['nilai', 'kualifier'],
     kadar: ['tercetak', 'nilai', 'satuan', 'per'],
     tabel: ['kolom_tercetak', 'basis', 'kondisi', 'penyajian_tercetak', 'takaran_saji', 'sajian_per_kemasan', 'nilai',
@@ -194,6 +194,19 @@
       c.w(`${f}.tercetak`, `"${n.tercetak}" tidak ditemukan di lapis1.komposisi_tercetak`);
     }
 
+    // posisi/segmen (keluaran pemecah): indeks di teks asli, akhir eksklusif.
+    const rentang = (key) => {
+      if (!has(n, key) || n[key] === null) return null;
+      const r = n[key], fr = `${f}.${key}`;
+      if (!isObj(r) || !Number.isInteger(r.awal) || !Number.isInteger(r.akhir) || r.awal < 0 || r.akhir <= r.awal) { c.g(fr, 'harus {awal, akhir} bilangan bulat dengan 0 ≤ awal < akhir'); return null; }
+      if (ctx.teks === null) { c.g(fr, 'ada posisi tetapi lapis1.komposisi_tercetak kosong'); return null; }
+      if (r.akhir > ctx.teks.length) { c.g(fr, 'melewati panjang teks label'); return null; }
+      return r;
+    };
+    const pos = rentang('posisi'), seg = rentang('segmen');
+    if (pos && ctx.teks.slice(pos.awal, pos.akhir) !== n.tercetak) c.g(`${f}.posisi`, `teks pada posisi ini "${ctx.teks.slice(pos.awal, pos.akhir)}" ≠ tercetak`);
+    if (pos && seg && (seg.awal > pos.awal || seg.akhir < pos.akhir)) c.g(`${f}.segmen`, 'segmen harus mencakup posisi');
+
     const jenisSah = JENIS_BAHAN.includes(n.jenis);
     if (!jenisSah) c.g(`${f}.jenis`, `harus salah satu dari ${JENIS_BAHAN.join(', ')}`);
 
@@ -225,8 +238,11 @@
         if (!GOLONGAN_BTP.includes(golongan.toLowerCase())) c.w(`${f}.golongan`, `golongan "${golongan}" tidak ada di daftar (daftar belum dicek ke peraturan)`);
       }
     }
-    if (n.jenis === 'BTP_kelompok' && golongan === null) c.g(`${f}.golongan`, 'wajib untuk BTP_kelompok');
-    if (n.jenis === 'BTP' && golongan === null && !ctx.dalamKelompokBTP) c.g(`${f}.golongan`, 'wajib untuk BTP yang tidak berada di dalam BTP_kelompok');
+    // Usulan pemecah (lapis2.usulan_kurator berisi "komposisi") boleh belum punya golongan: pemecah dilarang mengisinya.
+    const lapor = ctx.usulanKomposisi ? c.w : c.g;
+    const akhiran = ctx.usulanKomposisi ? ' (usulan pemecah; diisi kurator)' : '';
+    if (n.jenis === 'BTP_kelompok' && golongan === null) lapor(`${f}.golongan`, 'wajib untuk BTP_kelompok' + akhiran);
+    if (n.jenis === 'BTP' && golongan === null && !ctx.dalamKelompokBTP) lapor(`${f}.golongan`, 'wajib untuk BTP yang tidak berada di dalam BTP_kelompok' + akhiran);
 
     if (has(n, 'nama_jenis') && n.nama_jenis !== null) {
       if (!isTeks(n.nama_jenis)) c.g(`${f}.nama_jenis`, 'harus teks tidak kosong atau null');
@@ -253,9 +269,15 @@
       if (!Array.isArray(kk)) c.g(`${f}.kelompok_kamus`, 'harus array (walau satu nilai) atau null');
       else kk.forEach((k, i) => { if (!KELOMPOK_KAMUS.includes(k)) c.g(`${f}.kelompok_kamus[${i}]`, `kode "${k}" tidak dikenal`); });
     }
+    if (has(n, 'keterangan_tercetak')) {
+      cekTeks(n, 'keterangan_tercetak', f, c, { wajib: false });
+      if (isTeks(n.keterangan_tercetak) && ctx.teksNorm !== null && !ctx.teksNorm.includes(normSpasi(n.keterangan_tercetak))) {
+        c.w(`${f}.keterangan_tercetak`, `"${n.keterangan_tercetak}" tidak ditemukan di lapis1.komposisi_tercetak`);
+      }
+    }
     if (has(n, 'catatan')) cekTeks(n, 'catatan', f, c, { wajib: false });
 
-    if (Array.isArray(n.isi)) cekDaftarBahan(n.isi, `${f}.isi`, { teksNorm: ctx.teksNorm, dalamKelompokBTP: n.jenis === 'BTP_kelompok' }, c);
+    if (Array.isArray(n.isi)) cekDaftarBahan(n.isi, `${f}.isi`, { teks: ctx.teks, teksNorm: ctx.teksNorm, usulanKomposisi: ctx.usulanKomposisi, dalamKelompokBTP: n.jenis === 'BTP_kelompok' }, c);
   }
 
   function cekDaftarBahan(arr, f, ctx, c) {
@@ -276,7 +298,8 @@
       if (!Array.isArray(l2.komposisi) || l2.komposisi.length === 0) c.g(`${f}.komposisi`, 'harus array tidak kosong atau null');
       else {
         if (teks === null) c.g(`${f}.komposisi`, 'ada struktur komposisi tetapi lapis1.komposisi_tercetak kosong (struktur tanpa teks sumber)');
-        cekDaftarBahan(l2.komposisi, `${f}.komposisi`, { teksNorm: teks === null ? null : normSpasi(teks), dalamKelompokBTP: false }, c);
+        const usulanKomposisi = Array.isArray(l2.usulan_kurator) && l2.usulan_kurator.includes('komposisi');
+        cekDaftarBahan(l2.komposisi, `${f}.komposisi`, { teks, teksNorm: teks === null ? null : normSpasi(teks), usulanKomposisi, dalamKelompokBTP: false }, c);
       }
     }
 

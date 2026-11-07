@@ -20,6 +20,22 @@
 - `.gitignore` baru: foto mentah (`data/raw/`), foto pengguna, dataset, bobot model, berkas sistem. `.DS_Store` tidak lagi dilacak.
 - Belum ada perubahan pada UI, `app.js`, dan `nutrition.js`.
 
+### Langkah 2: pemecah komposisi (dalam pengerjaan)
+- Rancangan pemecah, metrik, dan prosedur set uji tertahan ada di `docs/data_dictionary.md` §10.
+- Validator skema punya tingkat **info**. Kondisi gizi `tidak_disebut` dari sumber non-kemasan sekarang menjadi info, bukan peringatan.
+- Konvensi kunci jawaban KS1–KS13 ditetapkan. KS6 dan KS7a/KS7b mengikuti arti, bukan bentuk kurung.
+- Koreksi K1–K8 diterapkan ke `contoh_label_asli.v2.json` lewat tabel `KOREKSI_KUNCI`; file lama tidak diubah.
+- Field opsional `keterangan_tercetak` pada bahan. Validator memberi peringatan bila teksnya tidak ada di label.
+- Metrik pemecah punya kategori benar / salah_ditandai / salah_diam_diam / hilang.
+- Gate set tertahan: akurasi persis ≥ 90% dan salah_diam_diam ≤ 2%.
+- Test baru: konvensi KS1 dan `keterangan_tercetak`. Total 64 unit test.
+- `ingredient-parser.js`: pemecah komposisi murni. Ia hanya membaca struktur (kurung `( )`/`[ ]` bertingkat, pemisah `, ; & dan/and`, judul komponen, persen termasuk `min.`, INS, kadar `42mg/sachet`, keterangan `Kata:`). Tidak memakai daftar golongan, kamus, atau aturan produk. Setiap bahan menyimpan `posisi` dan `segmen`; kasus ragu diberi 15 kode peringatan.
+- Skema: field `posisi`/`segmen` divalidasi terhadap teks label. Golongan BTP yang kosong pada usulan pemecah menjadi peringatan.
+- `tools/evaluasi_pemecah.js`: kategori benar / salah_ditandai / salah_diam_diam / hilang (ditandai / tanpa peringatan) / tambahan, validitas posisi, dan daftar kesalahan dengan teks asli.
+  - SET PENGEMBANGAN (bukan angka gate): 124/126 benar, 0 diam-diam.
+  - FIKTIF: 6/7 benar.
+- 36 test pemecah, mencakup setiap aturan dan setiap kode peringatan. Total 100 unit test.
+
 
 ## v0.4.0 — 7 November 2026 · scan berbasis ML
 

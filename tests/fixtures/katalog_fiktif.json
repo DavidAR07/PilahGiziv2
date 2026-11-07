@@ -24,9 +24,7 @@
           { "tercetak": "Gula", "jenis": "bahan", "kelompok_kamus": ["gula"] },
           { "tercetak": "maltodekstrin", "jenis": "bahan", "kelompok_kamus": ["karbohidrat_cepat_cerna"] },
           { "tercetak": "bubuk kakao", "jenis": "bahan", "persen": { "nilai": 8, "kualifier": "=" } },
-          { "tercetak": "susu bubuk", "jenis": "majemuk", "persen": { "nilai": 5, "kualifier": ">=" }, "alergen": ["susu"], "isi": [
-            { "tercetak": "laktosa", "jenis": "bahan", "kelompok_kamus": ["gula"], "alergen": ["susu"] }
-          ] },
+          { "tercetak": "susu bubuk", "jenis": "bahan", "persen": { "nilai": 5, "kualifier": ">=" }, "keterangan_tercetak": "mengandung laktosa", "alergen": ["susu"] },
           { "tercetak": "garam", "jenis": "bahan", "kelompok_kamus": ["natrium"] },
           { "tercetak": "pengemulsi lesitin kedelai", "jenis": "BTP", "golongan": "pengemulsi", "nama_jenis": "lesitin kedelai", "alergen": ["kedelai"] },
           { "tercetak": "perisa identik alami vanila", "jenis": "BTP", "golongan": "perisa" }

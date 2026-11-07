@@ -82,12 +82,14 @@ Objek atau `null` (= belum dikurasi).
 | `jenis` | string | W | tidak | `"majemuk"` | `bahan`, `majemuk`, `komponen`, `BTP`, `BTP_kelompok` (§5.2). Lain → galat. |
 | `isi` | array<Bahan> | lihat aturan | tidak | `[…]` | **Wajib, tidak kosong** untuk `majemuk`, `komponen`, `BTP_kelompok`. **Dilarang** untuk `bahan` (galat). Pada `BTP` → peringatan. |
 | `persen` | objek | O | ya | `{ "nilai": 5, "kualifier": ">=" }` | `nilai` 0 < x ≤ 100. `kualifier`: `=` (tercetak "8%") atau `>=` (tercetak "min. 5%"). Jumlah `nilai` pada satu tingkat > 100 → galat. |
-| `golongan` | string | lihat aturan | ya | `"pengembang"` | **Wajib** untuk `BTP_kelompok`, dan untuk `BTP` yang tidak berada langsung di dalam `BTP_kelompok` (galat). Huruf kecil. Di luar daftar §5.5 → **peringatan**. |
+| `golongan` | string | lihat aturan | ya | `"pengembang"` | **Wajib** untuk `BTP_kelompok`, dan untuk `BTP` yang tidak berada langsung di dalam `BTP_kelompok` (galat). Pengecualian: bila `lapis2.usulan_kurator` memuat `"komposisi"` (keluaran pemecah belum diperiksa), golongan kosong hanya **peringatan**, karena pemecah dilarang mengisi golongan. Huruf kecil. Di luar daftar §5.5 → **peringatan**. |
+| `posisi`, `segmen` | `{awal, akhir}` | O | ya | `{ "awal": 0, "akhir": 6 }` | Keluaran pemecah (§10.2). `teks.slice(posisi) ≠ tercetak`, melewati panjang teks, atau `segmen` tidak mencakup `posisi` → galat. |
 | `nama_jenis` | string | O | ya | `"aspartam"` | Nama jenis BTP dari teks label, huruf kecil. Bukan tebakan dari INS. |
 | `ins` | string | O | ya | `"500(i)"` | Pola `^\d{3,4}[a-z]?(\((i|ii|iii|iv|v|vi)\))?$`. Tidak cocok → galat. |
 | `kadar` | objek | O | ya | `{ "tercetak": "42mg/sachet", "nilai": 42, "satuan": "mg", "per": "sachet" }` | `tercetak` wajib (teks persis). `nilai` ≥ 0; `satuan`: `mg`, `g`, `µg`, `%`; `per`: teks atau `null`. |
 | `alergen` | array<string> | O | ya | `["gluten"]` | Kode §5.3. Kode di luar daftar → **peringatan**. |
 | `kelompok_kamus` | array<string> | O | ya | `["gula"]` | Kode §5.6 (lain → galat). Selalu array; string tunggal → galat. |
+| `keterangan_tercetak` | string | O | ya | `"ADI: 50mg/kg berat badan/hari"`, `"palm"` | Isi kurung yang **menerangkan** bahan itu, bukan bahan penyusun (KS6, KS7b, KS8). Teks persis. Tidak ditemukan di teks label → peringatan. |
 | `catatan` | string | O | ya | `"natrium karbonat"` | Catatan kurator, **bukan teks label**. |
 | `usulan_kurator` | array<string> | O | — | `["alergen"]` | Lihat §9. |
 
@@ -267,7 +269,7 @@ Boleh ada di produk, `lapis2`, `lapis2.alergen`, simpul Bahan, dan tabel gizi. I
 
 ## 10. Pemecah komposisi (`ingredient-parser.js`, langkah 2)
 
-Status: **RANCANGAN, menunggu persetujuan David** (2026-11-07). Belum ada kode.
+Status: rancangan disetujui David 2026-11-07. B1 disetujui. **B2 selesai, menunggu konfirmasi**: `ingredient-parser.js`, `tests/ingredient-parser.test.js`, `tools/evaluasi_pemecah.js`. Pemecah **belum dibekukan** (tag `pemecah-beku-v1` dibuat David).
 
 ### 10.1 Tugas dan batas
 
@@ -280,7 +282,7 @@ Status: **RANCANGAN, menunggu persetujuan David** (2026-11-07). Belum ada kode.
 
 ### 10.2 Simpul keluaran
 
-Setiap simpul memakai field Bahan (§5.1). Ada tiga field opsional baru yang perlu ditambahkan ke skema dan validator di Bagian B:
+Setiap simpul memakai field Bahan (§5.1). `keterangan_tercetak` sudah ada di skema (B1). `posisi` dan `segmen` ditambahkan di B2:
 
 | Field | Tipe | Isi |
 |---|---|---|
@@ -288,7 +290,7 @@ Setiap simpul memakai field Bahan (§5.1). Ada tiga field opsional baru yang per
 | `segmen` | `{ awal, akhir }` | Rentang seluruh elemen: nama + persen + kadar + kurung. Dipakai untuk menyorot di form katalog. |
 | `keterangan_tercetak` | string | Isi kurung yang berupa keterangan, bukan bahan (mis. `"ADI: 50mg/kg berat badan/hari"`). Teks persis. |
 
-Peringatan: `{ kode, pesan, posisi: { awal, akhir } }`. Kode dari §10.4.
+Peringatan: `{ kode, pesan, posisi: { awal, akhir }, jalur }`. `jalur` = indeks simpul keluaran yang dimaksud, mis. `[0, 3]` = anak ke-4 dari elemen pertama. Nilainya `null` untuk peringatan tingkat teks. Kode dari §10.4.
 
 **Konvensi `tercetak`:** hanya **nama** elemen, tanpa persen, kadar, dan kurung yang sudah diurai menjadi struktur. Contoh: `antioxidant (319)` → `tercetak: "antioxidant"`, `ins: "319"`. Pengecualian: elemen yang seluruhnya kode INS (mis. `500(i)`) memakai kode itu sebagai `tercetak`.
 
@@ -310,7 +312,7 @@ Peringatan: `{ kode, pesan, posisi: { awal, akhir } }`. Kode dari §10.4.
 - `,` dan `;` adalah pemisah. Pengecualian: koma di antara dua digit adalah desimal (`0,5%`).
 - ` & ` adalah pemisah.
 - Kata ` dan ` / ` and ` (tidak peka huruf besar) adalah pemisah. Bila daftar itu tidak punya `,`/`;` sama sekali (mis. `Vegetable oil and onion`), ini rawan karena bisa saja satu nama bahan → `DAN_SATU_SATUNYA_PEMISAH`.
-- `.` di akhir daftar (sebelum judul berikutnya atau akhir teks) adalah penutup, tidak masuk elemen. Titik di tingkat teratas yang bukan penutup komponen dan tidak diikuti judul → pemisah + `TITIK_DI_TENGAH`. Titik di dalam angka (`3.95`) dan pada `min.` bukan pemisah.
+- `.` di akhir daftar (sebelum judul berikutnya atau akhir teks) adalah penutup, tidak masuk elemen. Titik di tingkat teratas yang bukan penutup komponen dan tidak diikuti judul → pemisah + `TITIK_DI_TENGAH`. Titik di dalam angka (`3.95`) dan pada singkatan `min.`/`maks.` bukan pemisah.
 - Elemen kosong (`a,,b`, koma di akhir) dibuang → `ELEMEN_KOSONG`.
 
 **D. Pemisah hilang.**
@@ -333,14 +335,15 @@ Peringatan: `{ kode, pesan, posisi: { awal, akhir } }`. Kode dari §10.4.
 
 **G. Kadar dan keterangan.**
 - Kadar: `angka + satuan (mg|g|µg|mcg) + "/" + per` setelah nama, mis. `42mg/sachet` → `kadar: { tercetak: "42mg/sachet", nilai: 42, satuan: "mg", per: "sachet" }`. Kadar tidak pernah menjadi bahan. Tanpa `/` tidak dianggap kadar (bisa bagian nama).
-- Kurung yang diawali `Kata:` (mis. `(ADI: 50mg/kg berat badan/hari)`) → `keterangan_tercetak`, bukan isi → `KETERANGAN_DALAM_KURUNG` (supaya kurator melihatnya).
+- Kurung yang diawali `Kata:` (mis. `(ADI: 50mg/kg berat badan/hari)`) → `keterangan_tercetak`, bukan isi → `KETERANGAN_DALAM_KURUNG` (supaya kurator melihatnya). Ini satu-satunya keterangan yang bisa dikenali dari struktur saja.
 
 **H. Pola "Golongan (nama jenis)" — struktur saja.**
-- Nama yang diikuti kurung isi menjadi simpul **berisi** dengan `isi`. Awalan `contain`/`contains`/`mengandung` di dalam kurung dibuang dari isi (mis. `(contain antioxidant (319))` → isi `antioxidant`).
+- Nama yang diikuti kurung isi menjadi simpul **berisi** dengan `isi`.
+- Kurung diawali `contain`/`contains`/`mengandung`: awalannya dibuang dan sisanya menjadi `isi` → **`KURUNG_MENGANDUNG`**. Pemecah tidak bisa membedakan KS7a (bahan penyusun → anak) dari KS7b (keterangan → `keterangan_tercetak`).
 - Simpul berisi menjadi `BTP_kelompok` hanya bila **semua** anaknya `BTP` (berdasarkan INS). Selain itu `majemuk`.
 - Pemecah tidak bisa membedakan `Pengatur Keasaman (Asam Sitrat, …)` (BTP_kelompok) dari bahan majemuk tanpa daftar golongan. Karena itu metrik (§10.5) hanya membandingkan **kelas struktur**.
 - Daun: ada `ins` → `BTP`; selain itu `bahan`.
-- Kurung isi dengan **tepat satu** elemen non-INS (mis. `(palm)`, `(Vitamin C)`, `(mengandung laktosa)`) tetap menjadi `isi` → `ISI_SATU_ELEMEN`, karena bisa jadi keterangan atau nama jenis.
+- Kurung isi dengan **tepat satu** elemen non-INS (mis. `(palm)`, `(Vitamin C)`) tetap menjadi `isi` → `ISI_SATU_ELEMEN`. Pemecah tidak membedakan KS4 (nama jenis → anak) dari KS6 (keterangan asal → `keterangan_tercetak`). Bila salah, kesalahannya tercatat sebagai `salah_ditandai` (§10.5).
 - Lebih dari satu kurung isi pada satu elemen → digabung → `KURUNG_GANDA`.
 
 **I. Teks kotor yang tidak diperbaiki.**
@@ -349,13 +352,13 @@ Peringatan: `{ kode, pesan, posisi: { awal, akhir } }`. Kode dari §10.4.
 
 ### 10.4 Kode peringatan pemecah
 
-`KURUNG_TIDAK_SEIMBANG`, `JUDUL_BUKAN_KAPITAL`, `KOMPONEN_TANPA_TITIK_DUA`, `DAN_SATU_SATUNYA_PEMISAH`, `TITIK_DI_TENGAH`, `ELEMEN_KOSONG`, `PEMISAH_HILANG`, `PERSEN_TIDAK_DIKENAL`, `PERSEN_GANDA`, `KODE_E`, `KETERANGAN_DALAM_KURUNG`, `ISI_SATU_ELEMEN`, `KURUNG_GANDA`.
+`KURUNG_TIDAK_SEIMBANG`, `JUDUL_BUKAN_KAPITAL`, `KOMPONEN_TANPA_TITIK_DUA`, `DAN_SATU_SATUNYA_PEMISAH`, `TITIK_DI_TENGAH`, `ELEMEN_KOSONG`, `ELEMEN_TANPA_NAMA` (elemen diawali kurung/persen, mis. `Gula, (5%)`; tidak diurai), `PEMISAH_HILANG`, `PERSEN_TIDAK_DIKENAL`, `PERSEN_GANDA`, `KODE_E`, `KETERANGAN_DALAM_KURUNG`, `ISI_SATU_ELEMEN`, `KURUNG_MENGANDUNG`, `KURUNG_GANDA`.
 
 ### 10.5 Metrik evaluasi
 
 **Set evaluasi:**
 - Produk yang punya `lapis1.komposisi_tercetak` **dan** `lapis2.komposisi` di `contoh_label_asli.v2.json`: 10 produk web, ± 130 simpul setelah koreksi §10.6.
-- Kasus FIKTIF dilaporkan **terpisah** (8 simpul).
+- Kasus FIKTIF dilaporkan **terpisah** (7 simpul).
 - Indomie 80 g punya teks tetapi tidak punya kunci: dipecah dan ditampilkan, tidak diberi skor.
 
 **Penyelarasan:**
@@ -377,8 +380,29 @@ Peringatan: `{ kode, pesan, posisi: { awal, akhir } }`. Kode dari §10.4.
 - `bahan` vs `BTP` dan `majemuk` vs `BTP_kelompok`: butuh daftar golongan/kamus.
 - `golongan`, `nama_jenis`, `kelompok_kamus`, `alergen`, `catatan`, `keterangan_tercetak`, `usulan_kurator`.
 
+`keterangan_tercetak` tidak dibandingkan langsung. Pengaruhnya tetap terasa: bila pemecah menjadikan `(palm)` anak, simpul kunci induknya salah kelas (`tunggal` vs `berisi`).
+
+**Kategori setiap simpul kunci** (tepat satu):
+
+| Kategori | Definisi |
+|---|---|
+| `benar` | Punya pasangan dan semua field yang dibandingkan sama. |
+| `salah_ditandai` | Punya pasangan, ada field yang berbeda, **dan** pemecah memberi peringatan yang `jalur`-nya menunjuk simpul pasangan itu atau induk langsungnya. |
+| `salah_diam_diam` | Punya pasangan, ada field yang berbeda, dan tidak ada peringatan seperti di atas. |
+| `hilang_ditandai` | Tidak punya pasangan (termasuk anak dari simpul yang hilang), dan ada peringatan yang menunjuk tempatnya: `jalur` peringatan = simpul pemecah pasangan leluhur terdekat yang selaras, **atau** `posisi` peringatan beririsan dengan letak `tercetak` kunci di teks. Letak dicari sebagai kemunculan pertama di dalam `segmen` leluhur itu, atau di seluruh teks bila tidak ada leluhur yang selaras. |
+| `hilang_tanpa_peringatan` | Tidak punya pasangan dan tidak ada peringatan seperti di atas. |
+
+**diam_diam** = `salah_diam_diam` + `hilang_tanpa_peringatan`.
+
+**Simpul tambahan** (ada di hasil pemecah, tidak berpasangan dengan kunci; termasuk anaknya) dilaporkan terpisah dan **belum masuk gate**:
+- `tambahan_ditandai`: ada peringatan dengan `jalur` = simpul itu atau induk langsungnya.
+- `tambahan_diam_diam`: tidak ada peringatan seperti itu.
+
+Peringatan tingkat teks (`jalur: null`, mis. `KURUNG_TIDAK_SEIMBANG`) tidak membuat simpul mana pun menjadi `ditandai`.
+
 **Skor yang dilaporkan:**
-1. **Akurasi per bahan (micro)** = simpul kunci benar ÷ semua simpul kunci, untuk set web. **Ini angka gate "pemecah benar ≥ 90% bahan".**
+1. **Akurasi persis per bahan (micro)** = `benar` ÷ semua simpul kunci. Pada 10 produk web ini angka **set pengembangan**, bukan angka gate. Gate diukur dengan rumus yang sama pada **set tertahan** (§10.7).
+1b. **Proporsi tiap kategori** (`benar`, `salah_ditandai`, `salah_diam_diam`, `hilang_ditandai`, `hilang_tanpa_peringatan`) dan **diam_diam** ÷ semua simpul kunci. Simpul tambahan dilaporkan sebagai jumlah.
 2. **Akurasi per produk** = benar ÷ simpul kunci produk itu, ditambah rata-ratanya (macro). Macro dilaporkan karena Indomie 85 g sendiri ± 40% dari semua simpul.
 3. **Presisi** = simpul pemecah yang berpasangan dan benar ÷ semua simpul pemecah. Menangkap pemecahan berlebih.
 4. **Validitas posisi** = simpul dengan `teks.slice(awal, akhir) === tercetak`. **Harus 100%**; bila tidak, itu bug.
@@ -386,26 +410,90 @@ Peringatan: `{ kode, pesan, posisi: { awal, akhir } }`. Kode dari §10.4.
 6. **Daftar kesalahan** per simpul: jalur, alasan (`tidak ditemukan`, `kelas`, `persen`, `ins`, `kadar`), dan simpul tambahan dari pemecah.
 
 **Batasan metrik:**
-- Aturan §10.3 disusun setelah melihat ke-10 teks ini, jadi skor pada set ini **lebih tinggi daripada kinerja pada label baru**.
-- Usul: 10 label yang nanti David cocokkan dengan kemasan fisik dipakai sebagai **set uji tertahan**. Pemecah dibekukan dulu, dijalankan sekali, lalu hasilnya dilaporkan apa adanya, termasuk bila gagal. Setelah itu baru boleh ada perbaikan, dengan versi baru dan skor baru.
-- Kunci jawaban berasal dari data web yang belum diverifikasi.
+- Aturan §10.3 disusun setelah melihat ke-10 teks ini, jadi skor set pengembangan **lebih tinggi daripada kinerja pada label baru**. Laporan set ini selalu berjudul "SET PENGEMBANGAN — bukan angka gate".
+- Kunci jawaban set pengembangan berasal dari data web yang belum diverifikasi.
 
-### 10.6 Koreksi konvensi kunci jawaban yang diusulkan
+### 10.6 Konvensi struktur kunci jawaban (KS) dan koreksi
 
-Kunci di v2 belum seragam terhadap konvensi §10.2/§10.3. Contoh: `Antioksidan (Vitamin C)` menjadi satu BTP, sedangkan `Antioksidan (Asam Askorbat)` menjadi kelompok. Usulan perbaikan (menunggu persetujuan):
+Aturan berikut khusus untuk **menulis kunci jawaban** (`lapis2.komposisi` hasil kurasi). Berbeda dengan pemecah, kurator boleh memakai pengetahuannya: tahu bahwa "Antioksidan" adalah golongan BTP, membaca arti kata, dan sebagainya. Struktur yang dihasilkan harus sama untuk teks yang strukturnya sama.
 
-| # | Produk | Kunci sekarang | Menjadi |
-|---:|---|---|---|
-| K1 | Indomie 85 g | `antioxidant (319)` (2×: NOODLE, FRIED ONION) | `antioxidant`, `ins: "319"` |
-| K2 | Indomie 85 g | `colouring (102)` | `colouring`, `ins: "102"` |
-| K3 | Indomie 85 g | `flavor enhancer (621)` (SEASONING POWDER) | `flavor enhancer`, `ins: "621"` |
-| K4 | Oreo | `sodium bicarbonate (ins500)`, `ammonium bicarbonate (ins503)`, `soy lecithin (ins322)` | nama tanpa kurung, `ins` tetap |
-| K5 | Oreo | `non-hydrogenated vegetable oil (palm)` (bahan) | `majemuk` `non-hydrogenated vegetable oil` + isi `palm` |
-| K6 | NU Green Tea | `Antioksidan (Vitamin C)` (BTP) | `BTP_kelompok` `Antioksidan` + isi BTP `Vitamin C` (sama dengan pola Fruit Tea) |
-| K7 | Luwak | `Sodium Caseinate (contain milk protein)` (bahan) | `majemuk` `Sodium Caseinate` + isi `milk protein` (sama dengan pola "contain" di Indomie) |
-| K8 | Tropicana Slim | `pemanis aspartam` tanpa keterangan | + `keterangan_tercetak: "ADI: 50mg/kg berat badan/hari"` |
+| Kode | Aturan |
+|---|---|
+| **KS1** | `tercetak` = nama elemen saja: tanpa persen, kadar, dan kurung yang diurai menjadi struktur. Elemen yang seluruhnya kode INS memakai kode itu sebagai `tercetak` (`500(i)`). |
+| **KS2** | Nama + kurung berisi **tepat satu kode INS** (dengan/tanpa awalan `ins`) → satu simpul `BTP`, `ins` = kode tanpa awalan, tanpa `isi`. Contoh: `antioxidant (319)`, `soy lecithin (ins322)`. |
+| **KS3** | Nama + kurung `( )` atau `[ ]` berisi **≥ 2 elemen** → simpul berisi dengan `isi` = elemen-elemen itu, urut seperti tercetak. |
+| **KS4** | **Golongan BTP** + kurung berisi **satu nama tanpa INS** → `BTP_kelompok` (`golongan` diisi) dengan **satu anak** `BTP`; `nama_jenis` di anak. Contoh: `Antioksidan (Asam Askorbat)`. |
+| **KS5** | **Golongan BTP** + kurung berisi **beberapa nama/kode** → `BTP_kelompok` dengan anak `BTP` per elemen. Contoh: `Pengatur Keasaman (Asam Sitrat, Natrium Sitrat)`. |
+| **KS6** | Nama + kurung berisi **satu kata/frasa keterangan asal atau jenis yang bukan bahan penyusun** (mis. `(palm)`) → `keterangan_tercetak` = isi kurung persis. Bukan anak. *(Diubah 2026-11-07: kunci mengikuti arti, bukan bentuk kurung.)* |
+| **KS7a** | `(contain/contains/mengandung X)` yang menyebut **bahan penyusun di dalam bahan itu** → X menjadi `isi`; kata awalan tidak masuk `tercetak` anak. Induknya `majemuk`, atau `komponen` bila induk komponen. Contoh: `synthetic chicken flavor (contain flavor enhancer (631, 627))`, `FRIED ONION (contain antioxidant (319))`. |
+| **KS7b** | `(contain/contains/mengandung X)` yang **menjelaskan bahan itu sendiri atau alergennya** → `keterangan_tercetak` = isi kurung persis (termasuk kata awalan). Contoh: `Sodium Caseinate (contain milk protein)`. |
+| **KS8** | Kurung diawali `Kata:` (mis. `(ADI: …)`) → `keterangan_tercetak` (teks persis), bukan `isi`. |
+| **KS9** | Persen (`60%`, `(3.95%)`, `min. 5%`) → field `persen` milik elemen itu, tidak masuk `tercetak`. |
+| **KS10** | Kadar `angka satuan/per` → field `kadar`, tidak masuk `tercetak`. |
+| **KS11** | Judul `NAMA:` → `komponen` (`tercetak` tanpa `:`). Di teks yang punya komponen, elemen tingkat teratas berhuruf kapital semua dengan kurung isi (`FRIED ONION (…)`) juga `komponen`. |
+| **KS12** | `,` `;` `&` `dan`/`and`, dan pemisah yang hilang (`Madu (0.2%) Antioksidan`) memisahkan elemen sesuai arti label. |
+| **KS13** | Golongan BTP tanpa kurung (`thickener`, `Emulsifier`) → satu simpul `BTP` dengan `golongan`, tanpa `isi`. |
 
-Cara menerapkan: tabel koreksi eksplisit (id produk + jalur simpul) di `tools/konversi_contoh_v2.js`, supaya v2 tetap bisa dibuat ulang dan setiap perubahan kunci tercatat. Ini koreksi **data kunci jawaban**, bukan aturan pemecah. Pemecah tetap dilarang memakai aturan khusus produk.
+**Koreksi yang diterapkan** (tabel `KOREKSI_KUNCI` di `tools/konversi_contoh_v2.js`; dicatat juga di `koreksi_kunci` dalam v2):
+
+| Kode | Entri | Kunci lama | Kunci baru | Aturan |
+|---|---|---|---|---|
+| K1 | Indomie 85 g › NOODLE | `antioxidant (319)` (BTP, ins 319) | `antioxidant` (BTP, ins 319) | KS1, KS2 |
+| K1 | Indomie 85 g › FRIED ONION | `antioxidant (319)` | `antioxidant` | KS1, KS2 |
+| K2 | Indomie 85 g › NOODLE | `colouring (102)` | `colouring` | KS1, KS2 |
+| K3 | Indomie 85 g › SEASONING POWDER | `flavor enhancer (621)` | `flavor enhancer` | KS1, KS2 |
+| K4 | Oreo | `sodium bicarbonate (ins500)` | `sodium bicarbonate` (ins 500) | KS1, KS2 |
+| K4 | Oreo | `ammonium bicarbonate (ins503)` | `ammonium bicarbonate` (ins 503) | KS1, KS2 |
+| K4 | Oreo | `soy lecithin (ins322)` | `soy lecithin` (ins 322) | KS1, KS2 |
+| K5 | Oreo | `non-hydrogenated vegetable oil (palm)` (bahan) | `non-hydrogenated vegetable oil` (bahan), `keterangan_tercetak: "palm"`; `catatan` tetap | KS1, KS6 |
+| K6 | NU Green Tea | `Antioksidan (Vitamin C)` (BTP, nama_jenis vitamin c) | `Antioksidan` (BTP_kelompok, golongan antioksidan) › `Vitamin C` (BTP, nama_jenis vitamin c) | KS1, KS4 |
+| K7 | Luwak › Krimer | `Sodium Caseinate (contain milk protein)` (bahan) | `Sodium Caseinate` (bahan), `keterangan_tercetak: "contain milk protein"`; `alergen`/`kelompok_kamus`/`catatan` tetap | KS1, KS7b |
+| K8 | Tropicana Slim | `pemanis aspartam` (tanpa keterangan) | `pemanis aspartam`, `keterangan_tercetak: "ADI: 50mg/kg berat badan/hari"`; `kadar` dan `catatan` tetap | KS8 |
+
+**Kunci yang tidak dikoreksi:**
+- Pola KS7a di Indomie (`synthetic chicken flavor`, `FRIED ONION`) sudah sesuai.
+- Pola KS4/KS5 di Fruit Tea sudah sesuai.
+
+**Kasus yang tidak tercakup aturan KS:** tidak ada.
+- Pemindaian semua simpul kunci yang `tercetak`-nya memuat kurung, persen, titik dua, atau angka hanya menemukan K1–K7, plus `500(i)`/`501(i)`/`452(i)`. Tiga yang terakhir sudah sesuai KS1.
+- Test `contoh label asli v2: kunci mengikuti konvensi KS1` menjaga agar tidak muncul lagi.
+
+### 10.6b Hasil set pengembangan B2 (2026-11-07) — **SET PENGEMBANGAN, bukan angka gate**
+
+Perintah: `node tools/evaluasi_pemecah.js`. Ringkasan: 10 produk web, 126 simpul kunci.
+
+| | Hasil |
+|---|---|
+| benar | 124 |
+| salah_ditandai | 2 |
+| salah_diam_diam / hilang_tanpa_peringatan | 0 / 0 |
+| akurasi persis micro / macro | 98,4% / 98,1% |
+| diam_diam | 0,0% |
+| presisi | 96,9% |
+| tambahan | 2, semuanya ditandai |
+| validitas posisi | 100% |
+
+Dua kesalahan yang tersisa adalah kasus yang memang dirancang untuk tidak dibedakan pemecah. Keduanya ditandai:
+- Luwak `Sodium Caseinate (contain milk protein)` (KS7b, `KURUNG_MENGANDUNG`);
+- Oreo `non-hydrogenated vegetable oil (palm)` (KS6, `ISI_SATU_ELEMEN`).
+
+FIKTIF: 6/7 benar. Kesalahan pada `susu bubuk (mengandung laktosa)` (KS7b) ditandai.
+
+Angka ini optimis karena aturan disusun setelah melihat teks yang sama (§10.5).
+
+### 10.7 Prosedur set uji tertahan (gate)
+
+Disetujui David 2026-11-07.
+1. **10 produk web** (`contoh_label_asli.v2.json`) = **set pengembangan**. Skornya dilaporkan dengan judul "SET PENGEMBANGAN — bukan angka gate". FIKTIF dilaporkan terpisah.
+2. Sebelum label fisik dimasukkan ke repo, David **commit lalu memberi tag `pemecah-beku-v1`**. Pemecah yang dinilai adalah versi pada tag itu.
+3. **Kunci jawaban label fisik dibuat lebih dulu** (mengikuti KS1–KS13), sebelum pemecah dijalankan pada teks label itu.
+4. Pemecah **dijalankan sekali** pada set tertahan. Hasilnya dilaporkan **apa adanya**, termasuk kegagalan.
+5. **Gate diukur pada set tertahan, dan kedua syarat harus terpenuhi:**
+   - akurasi persis (`benar` ÷ simpul kunci, micro) **≥ 90%**;
+   - **diam_diam** (`salah_diam_diam` + `hilang_tanpa_peringatan`) **≤ 2%** simpul kunci.
+
+   Simpul tambahan dilaporkan, tetapi belum masuk gate.
+6. Perbaikan setelah itu menjadi versi pemecah baru. Skor set tertahan lama tidak ditimpa. Set tertahan berikutnya harus label baru yang belum pernah dilihat.
 
 ---
 
