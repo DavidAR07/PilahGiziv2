@@ -1,0 +1,236 @@
+{
+  "application": "PilahGizi Web",
+  "version": "0.3.0",
+  "dataset": "katalog-uji-8-produk-simulasi",
+  "notice": "SELURUH PRODUK, NAMA, KOMPOSISI, DAN ANGKA GIZI DALAM FILE INI ADALAH DATA SIMULASI/FIKTIF. Hanya untuk menguji fungsi perangkat lunak, bukan data label komersial atau panduan diet.",
+  "testCoverage": [
+    {
+      "case": "alternatif-minuman",
+      "productIds": [
+        "demo-teh-lemon",
+        "demo-teh-hijau"
+      ],
+      "purpose": "Pasangan kategori dan ukuran sama; menguji gula/karbohidrat lebih rendah per 100 ml dan per kemasan."
+    },
+    {
+      "case": "alternatif-makanan",
+      "productIds": [
+        "demo-biskuit-gandum",
+        "demo-biskuit-oat"
+      ],
+      "purpose": "Pasangan 120 g dengan ukuran sajian berbeda; menguji normalisasi per 100 g."
+    },
+    {
+      "case": "tradeoff-natrium",
+      "productIds": [
+        "demo-keripik-kentang",
+        "demo-keripik-panggang"
+      ],
+      "purpose": "Pasangan 80 g; natrium lebih rendah tetapi karbohidrat lebih tinggi pada kandidat."
+    },
+    {
+      "case": "produk-tanpa-pasangan-dan-null",
+      "productIds": [
+        "demo-mi-instan",
+        "demo-air-mineral"
+      ],
+      "purpose": "Mi instan menguji empty state tanpa pasangan; air mineral menguji nilai nutrien null dan data tidak lengkap."
+    }
+  ],
+  "products": [
+    {
+      "id": "demo-teh-lemon",
+      "brand": "Contoh Minuman",
+      "name": "Teh Lemon",
+      "variant": "Original",
+      "category": "Minuman",
+      "packageSize": 350,
+      "packageUnit": "ml",
+      "servingSize": 175,
+      "servingUnit": "ml",
+      "servingsPerPackage": 2,
+      "nutrients": {
+        "energy": 70,
+        "sugar": 16,
+        "sodium": 20,
+        "satFat": 0,
+        "carbs": 17,
+        "protein": 0
+      },
+      "ingredients": "Air, gula, ekstrak teh, perisa lemon, pengatur keasaman.",
+      "sourceNote": "DATA SIMULASI/FIKTIF untuk pengujian fungsi PilahGizi. Bukan data label produk komersial dan tidak boleh digunakan untuk keputusan kesehatan.",
+      "status": "demo",
+      "nutriLevel": null
+    },
+    {
+      "id": "demo-teh-hijau",
+      "brand": "Contoh Teh",
+      "name": "Teh Hijau",
+      "variant": "Tanpa gula",
+      "category": "Minuman",
+      "packageSize": 350,
+      "packageUnit": "ml",
+      "servingSize": 175,
+      "servingUnit": "ml",
+      "servingsPerPackage": 2,
+      "nutrients": {
+        "energy": 2,
+        "sugar": 0,
+        "sodium": 15,
+        "satFat": 0,
+        "carbs": 0.5,
+        "protein": 0
+      },
+      "ingredients": "Air, ekstrak teh hijau, antioksidan.",
+      "sourceNote": "DATA SIMULASI/FIKTIF untuk pengujian fungsi PilahGizi. Bukan data label produk komersial dan tidak boleh digunakan untuk keputusan kesehatan.",
+      "status": "demo",
+      "nutriLevel": null
+    },
+    {
+      "id": "demo-biskuit-gandum",
+      "brand": "Contoh Biskuit",
+      "name": "Biskuit Gandum",
+      "variant": "Original",
+      "category": "Makanan",
+      "packageSize": 120,
+      "packageUnit": "g",
+      "servingSize": 30,
+      "servingUnit": "g",
+      "servingsPerPackage": 4,
+      "nutrients": {
+        "energy": 140,
+        "sugar": 6,
+        "sodium": 120,
+        "satFat": 2,
+        "carbs": 22,
+        "protein": 2
+      },
+      "ingredients": "Tepung gandum, gula, minyak nabati, garam, bahan pengembang.",
+      "sourceNote": "DATA SIMULASI/FIKTIF untuk pengujian fungsi PilahGizi. Bukan data label produk komersial dan tidak boleh digunakan untuk keputusan kesehatan.",
+      "status": "demo",
+      "nutriLevel": null
+    },
+    {
+      "id": "demo-biskuit-oat",
+      "brand": "Contoh Biskuit",
+      "name": "Biskuit Oat",
+      "variant": "Original",
+      "category": "Makanan",
+      "packageSize": 120,
+      "packageUnit": "g",
+      "servingSize": 40,
+      "servingUnit": "g",
+      "servingsPerPackage": 3,
+      "nutrients": {
+        "energy": 180,
+        "sugar": 4,
+        "sodium": 100,
+        "satFat": 1.5,
+        "carbs": 27,
+        "protein": 3.2
+      },
+      "ingredients": "Tepung oat, tepung terigu, gula, minyak nabati, garam.",
+      "sourceNote": "DATA SIMULASI/FIKTIF untuk pengujian fungsi PilahGizi. Bukan data label produk komersial dan tidak boleh digunakan untuk keputusan kesehatan.",
+      "status": "demo",
+      "nutriLevel": null
+    },
+    {
+      "id": "demo-keripik-kentang",
+      "brand": "Contoh Camilan",
+      "name": "Keripik Kentang",
+      "variant": "Original",
+      "category": "Makanan",
+      "packageSize": 80,
+      "packageUnit": "g",
+      "servingSize": 20,
+      "servingUnit": "g",
+      "servingsPerPackage": 4,
+      "nutrients": {
+        "energy": 110,
+        "sugar": 1,
+        "sodium": 160,
+        "satFat": 2,
+        "carbs": 12,
+        "protein": 1
+      },
+      "ingredients": "Kentang, minyak nabati, garam, bumbu.",
+      "sourceNote": "DATA SIMULASI/FIKTIF untuk pengujian fungsi PilahGizi. Bukan data label produk komersial dan tidak boleh digunakan untuk keputusan kesehatan.",
+      "status": "demo",
+      "nutriLevel": null
+    },
+    {
+      "id": "demo-keripik-panggang",
+      "brand": "Contoh Camilan",
+      "name": "Keripik Panggang",
+      "variant": "Original",
+      "category": "Makanan",
+      "packageSize": 80,
+      "packageUnit": "g",
+      "servingSize": 20,
+      "servingUnit": "g",
+      "servingsPerPackage": 4,
+      "nutrients": {
+        "energy": 100,
+        "sugar": 0.5,
+        "sodium": 90,
+        "satFat": 1,
+        "carbs": 14,
+        "protein": 1.5
+      },
+      "ingredients": "Kentang, tepung jagung, minyak nabati, garam, bumbu.",
+      "sourceNote": "DATA SIMULASI/FIKTIF untuk pengujian fungsi PilahGizi. Bukan data label produk komersial dan tidak boleh digunakan untuk keputusan kesehatan.",
+      "status": "demo",
+      "nutriLevel": null
+    },
+    {
+      "id": "demo-mi-instan",
+      "brand": "Contoh Makanan",
+      "name": "Mi Instan",
+      "variant": "Rasa Kari",
+      "category": "Makanan",
+      "packageSize": 85,
+      "packageUnit": "g",
+      "servingSize": 85,
+      "servingUnit": "g",
+      "servingsPerPackage": 1,
+      "nutrients": {
+        "energy": 390,
+        "sugar": 4,
+        "sodium": 1350,
+        "satFat": 7,
+        "carbs": 55,
+        "protein": 8
+      },
+      "ingredients": "Tepung terigu, minyak nabati, garam, bumbu kari, sayuran kering.",
+      "sourceNote": "DATA SIMULASI/FIKTIF untuk pengujian fungsi PilahGizi. Bukan data label produk komersial dan tidak boleh digunakan untuk keputusan kesehatan.",
+      "status": "demo",
+      "nutriLevel": null
+    },
+    {
+      "id": "demo-air-mineral",
+      "brand": "Contoh Air",
+      "name": "Air Mineral",
+      "variant": "Tanpa rasa",
+      "category": "Minuman",
+      "packageSize": 600,
+      "packageUnit": "ml",
+      "servingSize": 600,
+      "servingUnit": "ml",
+      "servingsPerPackage": 1,
+      "nutrients": {
+        "energy": 0,
+        "sugar": 0,
+        "sodium": 8,
+        "satFat": null,
+        "carbs": 0,
+        "protein": null
+      },
+      "ingredients": "Air mineral.",
+      "sourceNote": "DATA SIMULASI/FIKTIF untuk pengujian fungsi PilahGizi. Bukan data label produk komersial dan tidak boleh digunakan untuk keputusan kesehatan. Nilai lemak jenuh dan protein tidak dimasukkan karena tidak disediakan pada contoh label simulasi.",
+      "status": "demo",
+      "nutriLevel": null
+    }
+  ],
+  "basket": {},
+  "consumption": []
+}
