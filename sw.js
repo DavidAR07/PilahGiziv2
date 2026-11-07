@@ -1,0 +1,21 @@
+/* PilahGizi service worker.
+   - File aplikasi (HTML/JS/CSS/JSON): ambil dari jaringan dulu, cache sebagai cadangan offline.
+   - Model & runtime (models/*.onnx, vendor/): cache dulu, karena besar dan jarang berubah.
+   Naikkan CACHE saat model atau runtime diganti. */
+const CACHE = 'pilahgizi-v0.4.0';
+const HEAVY = [/\/models\/.*\.onnx$/, /\/vendor\//];
+
+self.addEventListener('install', e => self.skipWaiting());
+self.addEventListener('activate', e => e.waitUntil((async () => {
+  for (const k of await caches.keys()) if (k !== CACHE) await caches.delete(k);
+  await self.clients.claim();
+})()));
+self.addEventListener('fetch', e => {
+  const req = e.request, url = new URL(req.url);
+  if (req.method !== 'GET' || url.origin !== location.origin) return;
+  if (HEAVY.some(r => r.test(url.pathname))) {
+    e.respondWith(caches.open(CACHE).then(async c => (await c.match(req)) || fetch(req).then(res => { if (res.ok) c.put(req, res.clone()); return res; })));
+  } else {
+    e.respondWith(fetch(req).then(res => { if (res.ok) caches.open(CACHE).then(c => c.put(req, res.clone())); return res; }).catch(() => caches.match(req)));
+  }
+});

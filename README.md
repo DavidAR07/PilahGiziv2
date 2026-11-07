@@ -1,0 +1,79 @@
+# PilahGizi Web v0.4.0
+
+Prototipe web PilahGizi: kenali produk kemasan, lalu lihat **berapa gizi yang benar-benar kamu konsumsi**, bukan hanya angka per sajian.
+
+Katalog bawaan berisi 8 produk **fiktif** untuk menguji fungsi. **Pengenalan kemasan berbasis ML berjalan langsung di browser** (MobileNetV3-Small + pencarian kemiripan). Identitas produk tetap wajib dikonfirmasi pengguna.
+
+**Pemula? Mulai dari [`PANDUAN.md`](PANDUAN.md)**: coba di laptop, online di Vercel, dan mengganti galeri demo dengan produk asli.
+
+## Menjalankan
+
+```bash
+cd PilahGizi_Web_MVP
+python serve.py          # Mac/Linux: python3 serve.py
+```
+
+Buka `http://localhost:8000`. Pakai `serve.py`, bukan `python -m http.server`, karena tipe file `.mjs`/`.wasm` harus benar agar model bisa dimuat. Data disimpan di browser (localStorage). Untuk mencoba scan, unggah gambar dari `demo_kemasan/`.
+
+## Menguji mesin hitung
+
+```bash
+node --test tests/nutrition.test.js tests/recognition.test.js
+```
+
+28 unit test: 15 untuk mesin hitung gizi, 13 untuk logika pengenalan (kNN, aturan terima τ/margin, validasi silang tanpa kebocoran, saran ambang, serialisasi galeri).
+
+## Struktur
+
+| File | Isi |
+|---|---|
+| `index.html` | Kerangka halaman dan navigasi 5 menu |
+| `nutrition.js` | Mesin hitung murni (tanpa UI), dipakai browser dan Node |
+| `recognition.js` | Logika pengenalan murni: kNN, keputusan, evaluasi, galeri |
+| `vision.js` | Inferensi model di browser (ONNX Runtime Web) |
+| `app.js` | Antarmuka, penyimpanan, migrasi data, Mode Peneliti |
+| `styles.css` | Tampilan mobile-first, terang/gelap |
+| `models/embedder.onnx` | Model embedding MobileNetV3-Small (± 6 MB) |
+| `models/gallery.json` | Galeri foto referensi + ambang. **Saat ini demo sintetis.** |
+| `models/MODEL_CARD.md` | Kartu model: cara kerja, hasil, batasan |
+| `vendor/ort/` | ONNX Runtime Web 1.22 (disimpan lokal, tidak dari CDN) |
+| `demo_kemasan/` | 8 gambar kemasan fiktif untuk mencoba scan |
+| `sw.js` | Service worker: cache model & offline |
+| `vercel.json` | Header keamanan (CSP dll.) untuk Vercel |
+| `serve.py` | Server lokal dengan tipe file & header yang sama dengan Vercel |
+| `tools/` | Skrip ekspor model dan pembuat gambar demo (Python) |
+| `data/…json` | Katalog uji 8 produk (format impor) |
+| `tests/` | Unit test |
+
+## Alur utama
+
+1. **Scan**: foto kemasan → cek cahaya/ketajaman → model mencari foto referensi paling mirip → 3 kandidat + kemiripan → **pengguna konfirmasi**. Bila kurang yakin (skor < τ atau selisih < margin), aplikasi meminta foto ulang atau pilih manual.
+2. **Halaman produk**: pilih porsi (1 sajian · ½ kemasan · **1 kemasan** · jumlah bebas). Angka nutrien yang disorot tampil besar, dengan bilah terhadap batas harian dan peringatan bila satu kemasan berisi lebih dari satu sajian.
+3. Dari sana: **Catat yang kumakan**, **+ Keranjang**, atau **Bandingkan**. Alternatif seukuran muncul di bawahnya.
+
+Menu: Scan · Katalog · Bandingkan · Keranjang · Harian. Pengaturan (⚙) berisi nutrien yang disorot, tambah produk, impor/ekspor/reset, dan **Mode Peneliti** (daftarkan foto referensi, evaluasi, kalibrasi ambang, ekspor `gallery.json`).
+
+## Aturan perhitungan
+
+- Semua nilai dihitung langsung dari basis label per sajian: `nilai(q) = nilai_per_sajian × q / ukuran_sajian`. Per 100 g/ml dan per kemasan adalah kasus khusus dari rumus yang sama. Pembulatan hanya saat ditampilkan.
+- g dan ml tidak disamakan. Bila satuan kemasan ≠ satuan sajian, perhitungan berhenti (`—`).
+- Nilai kosong tetap `null` dan tampil `—`. Total keranjang/harian yang memuat `null` ditandai *tidak lengkap*, beserta nama produknya.
+- **Alternatif**: kategori, satuan, dan isi kemasan sama; harus lebih rendah per 100 g/ml pada nutrien yang disorot. Selisih di bawah ambang (energi 5 kkal, natrium 5 mg, lainnya 0,5 g per 100) dianggap *setara*, karena angka label sudah dibulatkan.
+- Persentase penurunan hanya dihitung bila nilai acuan > 0.
+- **Bilah batas harian**: gula 50 g dan natrium 2.000 mg per orang per hari (Permenkes No. 30/2013 Pasal 4 ayat 2). Ini acuan umum dewasa, bukan target pribadi. Gula pada label adalah gula total.
+- **Nutri-Level** hanya ditampilkan bila tercetak di label dan diisi di katalog (PerBPOM 10/2026). Aplikasi tidak menghitungnya sendiri.
+
+## Keamanan & privasi
+
+- Model dan foto diproses di perangkat. Tidak ada foto yang dikirim ke server.
+- Foto referensi disimpan sebagai vektor + gambar kecil 96 px, bukan foto asli.
+- Semua library dan model disimpan di proyek (tidak memuat skrip dari CDN). CSP membatasi skrip hanya dari domain sendiri.
+
+## Batasan
+
+- **Galeri bawaan adalah demo sintetis.** Kinerja pada produk asli belum diukur (lihat `models/MODEL_CARD.md`).
+- Model belum di-fine-tune. Varian dengan desain hampir sama bisa tertukar atau ditolak.
+- OCR dan barcode belum aktif. Upload foto dari pengguna uji belum dibuat.
+- Tanpa backend, akun, atau sinkronisasi.
+- Kamus bahan masih entri awal dan belum ditinjau ahli gizi.
+- Profil kondisi kesehatan dihapus pada v0.3.0 (lihat CHANGELOG). Yang tersisa hanya pilihan nutrien yang disorot.
