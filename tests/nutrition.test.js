@@ -105,3 +105,23 @@ test('jumlah sajian tidak konsisten terdeteksi', () => {
   assert.equal(N.servingsMismatch(P('demo-teh-lemon')), false);
   assert.equal(N.servingsMismatch({ ...P('demo-teh-lemon'), servingsPerPackage: 3 }), true);
 });
+
+test('jejak hitung: 16 g per sajian × 2 sajian = 32 g (Teh Lemon, 1 kemasan 350 ml)', () => {
+  const t = N.trace(P('demo-teh-lemon'), 'sugar', 350);
+  assert.equal(t.ok, true);
+  assert.equal(t.perSajian, 16);
+  assert.equal(t.ukuranSajian, 175);
+  close(t.faktor, 2);
+  close(t.hasil, 32);
+  close(t.hasil, N.forAmount(P('demo-teh-lemon'), 'sugar', 350));
+});
+
+test('jejak hitung: nilai kosong tidak dihitung; nilai "<" tetap batas atas', () => {
+  const air = P('demo-air-mineral');
+  assert.deepEqual(N.trace(air, 'protein', 600), { ok: false, alasan: 'tidak_tercantum' });
+  const t = N.trace(air, 'protein', 1200, 1);   // FIKTIF: label "<1 g" per 600 ml
+  assert.equal(t.kurangDari, true);
+  close(t.hasil, 2);
+  assert.equal(N.trace({ ...air, servingSize: 0 }, 'sugar', 600).alasan, 'ukuran_tidak_sah');
+  assert.equal(N.trace(air, 'sugar', null).alasan, 'jumlah_tidak_sah');
+});

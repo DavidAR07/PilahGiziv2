@@ -1,0 +1,135 @@
+/* Uji asap UI: menjalankan app.js di Node dengan DOM tiruan minimal.
+   Ini BUKAN pengganti uji browser (tata letak, CSS, 390/1280 px tetap dicek manual, lihat TEST_PLAN.md).
+   Yang ditangkap: galat runtime, migrasi tersimpan, isi HTML halaman produk & form katalog v0.5.0.
+   Data produk baru di test ini FIKTIF. */
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const ROOT = path.join(__dirname, '..');
+const BERKAS = ['nutrition.js', 'catalog-schema.js', 'catalog-migrate.js', 'ingredient-parser.js', 'ingredient-dictionary.js', 'consistency-check.js', 'recognition.js', 'vision.js', 'app.js'];
+
+function bootApp(simpananAwal = null) {
+  class El {
+    constructor(id) {
+      this.id = id; this.innerHTML = ''; this.textContent = ''; this.hidden = false; this.value = ''; this.checked = false;
+      this.dataset = {}; this.style = {}; this.children = []; this.listeners = {};
+      this.classList = { toggle() {}, add() {}, remove() {}, contains() { return false; } };
+    }
+    addEventListener(t, f) { (this.listeners[t] = this.listeners[t] || []).push(f); }
+    querySelector() { return new El(); } querySelectorAll() { return []; } setAttribute() {} getAttribute() { return null; }
+    appendChild(c) { this.children.push(c); return c; } remove() {} focus() {} click() {} closest() { return null; } contains() { return false; }
+    get firstElementChild() { return this.children[0] || null; }
+  }
+  const els = {}, store = new Map();
+  if (simpananAwal) store.set('pilahgizi_v3', JSON.stringify(simpananAwal));
+  const document = {
+    documentElement: new El('html'), body: new El('body'), title: '',
+    getElementById: id => (els[id] = els[id] || new El(id)), querySelector: () => new El(), querySelectorAll: () => [],
+    createElement: () => new El(), _doc: {}, addEventListener(t, f) { (this._doc[t] = this._doc[t] || []).push(f); }
+  };
+  const ctx = {
+    console, document, setTimeout, clearTimeout, URL, Blob: class {}, Intl, structuredClone,
+    localStorage: { getItem: k => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) },
+    location: { hash: '', pathname: '/', origin: 'http://localhost:8000' }, history: { pushState() {}, replaceState() {} },
+    navigator: {}, fetch: () => Promise.reject(new Error('offline')), confirm: () => true,
+    matchMedia: () => ({ matches: false, addEventListener() {} }),
+    _win: {}, addEventListener(t, f) { (this._win[t] = this._win[t] || []).push(f); }, scrollTo() {}, requestAnimationFrame: f => setTimeout(f, 0)
+  };
+  ctx.window = ctx; ctx.self = ctx;
+  vm.createContext(ctx);
+  for (const f of BERKAS) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
+  const pindah = hash => { ctx.location.hash = hash; for (const f of ctx._win.popstate || []) f(); return els.page.innerHTML; };
+  return { ctx, els, store, document, pindah, simpanan: () => JSON.parse(store.get('pilahgizi_v3')) };
+}
+const teksSaja = html => html.replace(/<[^>]+>/g, ' ').replace(/&lt;/g, '<').replace(/\s+/g, ' ').trim();
+const tunggu = ms => new Promise(r => setTimeout(r, ms));
+
+test('aplikasi termuat; katalog v2 hasil migrasi tersimpan di samping produk v0.4', () => {
+  const app = bootApp();
+  const s = app.simpanan();
+  assert.equal(s.version, '0.5.0');
+  assert.equal(s.skema_katalog, 2);
+  assert.equal(Object.keys(s.katalog_v2).length, s.products.length);
+  assert.ok(s.products.every(p => typeof p.packageSize === 'number'), 'produk v0.4 tetap utuh');
+});
+
+test('migrasi data v0.4 yang sudah tersimpan: produk, keranjang, catatan dipertahankan', () => {
+  const lama = bootApp().simpanan();
+  const v04 = { version: '0.4.0', products: lama.products.concat([{ id: 'user-lama', brand: 'FIKTIF', name: 'Lama', variant: 'X', category: 'Makanan', packageSize: 100, packageUnit: 'g', servingSize: 50, servingUnit: 'g', servingsPerPackage: 2, nutrients: { sugar: 5, sodium: null }, ingredients: 'gula, garam', nutriLevel: null, sourceNote: 'catatan', status: 'verified' }]),
+    basket: { 'user-lama': 2 }, consumption: [{ id: 'c1', date: '2026-11-01', productId: 'user-lama', nutrients: { sugar: 5 } }], focus: 'sodium', theme: 'dark' };
+  const app = bootApp(v04);
+  const s = app.simpanan();
+  assert.equal(s.products.length, v04.products.length);
+  assert.deepEqual(s.basket, { 'user-lama': 2 });
+  assert.equal(s.consumption.length, 1);
+  assert.equal(s.focus, 'sodium');
+  assert.equal(s.theme, 'dark');
+  assert.equal(s.katalog_v2['user-lama'].verifikasi.status, 'belum_diverifikasi');
+  assert.deepEqual(s.katalog_v2['user-lama'].asal_v04, v04.products.at(-1));
+});
+
+test('halaman produk: jejak hitung "16 g per sajian × 2 sajian = 32 g" dan kotak jenis gula', () => {
+  const app = bootApp();
+  const html = app.pindah('#product/demo-teh-lemon');
+  const jejak = teksSaja((html.match(/<p class="jejak">[\s\S]*?<\/p>/) || [''])[0]);
+  assert.match(jejak, /16 g per sajian \(175 ml\) × 2 sajian = 32 g/);
+  const kotak = teksSaja((html.match(/<section class="card sugar-box">[\s\S]*?<\/section>/) || [''])[0]);
+  assert.match(kotak, /Jenis gula yang ditemukan/);
+  assert.match(kotak, /gula urutan 2/);
+  assert.match(kotak, /16 g per sajian · 32 g untuk 1 kemasan/);
+});
+
+test('form katalog: pratinjau pemecah + kamus + pemeriksaan; simpan menghasilkan produk v2 dengan nilai "<"', async () => {
+  const app = bootApp();
+  const html = app.pindah('#settings');
+  assert.match(html, /id="product-form"/);
+  const isi = { 'f-brand': 'FIKTIF', 'f-name': 'Serbuk Cokelat', 'f-category': 'Minuman', 'f-package-size': '300', 'f-unit': 'g', 'f-bahasa': 'id',
+    'f-ingredients': 'Gula, maltodekstrin, susu bubuk min. 5% (mengandung laktosa), garam, monosodium, glutamat.',
+    'f-serving-size': '30', 'f-servings': '10', 'f-kondisi': 'setelah_disajikan', 'f-penyajian': '1 sachet dilarutkan dalam 200 ml air',
+    'f-energy': '120', 'f-fat': '1', 'f-q-fat': '<', 'f-protein': '1', 'f-q-protein': '<', 'f-carbs': '28', 'f-sugar': '18', 'f-sodium': '95', 'f-sumber-jenis': 'lainnya' };
+  for (const [k, v] of Object.entries(isi)) app.document.getElementById(k).value = v;
+  for (const f of app.els.page.listeners.input || []) f({ target: { id: 'f-ingredients', closest: s => (s === '#product-form' ? {} : null) } });
+  await tunggu(250);
+  const pr = teksSaja(app.els['form-preview'].innerHTML);
+  assert.match(pr, /Hasil pemecah/);
+  assert.match(pr, /KURUNG_MENGANDUNG/);
+  assert.match(pr, /Karbohidrat cepat cerna \(bukan gula\): maltodekstrin/);
+  assert.match(pr, /mungkin satu bahan/);
+  assert.match(pr, /Tidak ada galat/);
+
+  // Tanpa centang konfirmasi: tidak tersimpan.
+  const sebelum = app.simpanan().products.length;
+  for (const f of app.els.page.listeners.submit || []) f({ target: { id: 'product-form' }, preventDefault() {} });
+  assert.equal(app.simpanan().products.length, sebelum);
+
+  app.document.getElementById('f-confirm').checked = true;
+  for (const f of app.els.page.listeners.submit || []) f({ target: { id: 'product-form' }, preventDefault() {} });
+  const s = app.simpanan();
+  assert.equal(s.products.length, sebelum + 1);
+  const baru = s.products[0], v2 = s.katalog_v2[baru.id];
+  assert.equal(v2.verifikasi.status, 'belum_diverifikasi');
+  assert.deepEqual(v2.lapis2.usulan_kurator, ['komposisi']);
+  assert.equal(v2.gizi[0].nilai.protein.kualifier, '<');
+  assert.equal(baru.nutrients.protein, null, 'nilai "<" tidak menjadi angka di bentuk v0.4');
+  const halaman = app.els.page.innerHTML;
+  assert.match(halaman, /Protein<\/small><strong>&lt; 10 g<\/strong>/);
+  assert.match(teksSaja(halaman), /18 g per sajian \(30 g\) × 10 sajian = 180 g/);
+});
+
+test('form katalog: data dengan galat tidak tersimpan', async () => {
+  const app = bootApp();
+  app.pindah('#settings');
+  app.document.getElementById('f-brand').value = 'FIKTIF';
+  app.document.getElementById('f-name').value = 'Rusak';
+  app.document.getElementById('f-sugar').value = '5';            // ada nilai gizi tetapi tanpa takaran saji
+  app.document.getElementById('f-kondisi').value = 'setelah_disajikan';   // tanpa cara penyajian
+  app.document.getElementById('f-confirm').checked = true;
+  const sebelum = app.simpanan().products.length;
+  for (const f of app.els.page.listeners.submit || []) f({ target: { id: 'product-form' }, preventDefault() {} });
+  assert.equal(app.simpanan().products.length, sebelum);
+  assert.match(teksSaja(app.els['form-preview'].innerHTML), /takaran_saji/);
+});

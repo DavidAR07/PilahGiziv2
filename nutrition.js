@@ -149,8 +149,25 @@
     return Number(value) / ref.value * 100;
   }
 
+  /** Jejak hitung (v0.5.0): angka per sajian di label × jumlah sajian = hasil.
+      Dipakai UI untuk menulis "16 g × 2 sajian = 32 g". Tidak membulatkan; pembulatan hanya saat tampil.
+      `tandaKurangDari` = nilai batas atas bila label menulis "<X" (nilai per sajian tidak diketahui pasti):
+      hasilnya tetap batas atas ("<1 g × 2 sajian = <2 g"). */
+  function trace(p, key, amount, tandaKurangDari = null) {
+    if (!validSizes(p)) return { ok: false, alasan: 'ukuran_tidak_sah' };
+    if (!(Number(amount) >= 0) || amount === null || amount === '') return { ok: false, alasan: 'jumlah_tidak_sah' };
+    const faktor = Number(amount) / Number(p.servingSize);
+    const sv = perServing(p, key);
+    if (sv !== null) return { ok: true, kurangDari: false, perSajian: sv, ukuranSajian: Number(p.servingSize), satuan: unitOf(p), faktor, hasil: sv * faktor };
+    if (isNum(tandaKurangDari) && Number(tandaKurangDari) > 0) {
+      const batas = Number(tandaKurangDari);
+      return { ok: true, kurangDari: true, perSajian: batas, ukuranSajian: Number(p.servingSize), satuan: unitOf(p), faktor, hasil: batas * faktor };
+    }
+    return { ok: false, alasan: 'tidak_tercantum' };
+  }
+
   return {
-    NUTRIENTS, KEYS, FOCUS_KEYS, DAILY_REFERENCE,
+    NUTRIENTS, KEYS, FOCUS_KEYS, DAILY_REFERENCE, trace,
     unitOf, unitsMatch, validSizes, perServing, forAmount, per100, perPackage,
     servingsInPackage, servingsMismatch, compare, comparableProducts, alternatives,
     basketTotals, makeConsumptionEntry, dailyTotals, referenceShare

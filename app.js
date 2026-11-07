@@ -1,12 +1,13 @@
-/* PilahGizi Web v0.4.0 — antarmuka sederhana berbasis porsi.
+/* PilahGizi Web v0.5.0 — antarmuka sederhana berbasis porsi.
    Perhitungan ada di nutrition.js (window.PGNutrition). Katalog bawaan adalah data fiktif.
    Pengenalan citra ML belum aktif: identitas produk selalu dipilih dan dikonfirmasi pengguna. */
 (() => {
   'use strict';
   const N = window.PGNutrition;
   const M = window.PGMigrasi;
+  const SKEMA = window.PGCatalogSchema, PEMECAH = window.PGIngredientParser, KAMUS = window.PGKamus, KONSIST = window.PGConsistency;
   const META = N.NUTRIENTS;
-  const VERSION = '0.4.0';
+  const VERSION = '0.5.0';
   const STORAGE_KEY = 'pilahgizi_v3';
   const LEGACY_KEYS = ['pilahgizi_mvp_v2', 'pilahgizi_mvp_v1'];
   const SIM_NOTE = 'DATA SIMULASI/FIKTIF untuk pengujian fungsi PilahGizi. Bukan data label produk komersial.';
@@ -407,14 +408,66 @@
       ${unknown.length ? `<p class="hint">Belum ada di kamus: ${esc(unknown.map(x => x.item).join(', '))}. PilahGizi tidak membuat penjelasan otomatis.</p>` : ''}
       <p class="hint">Kamus awal, belum ditinjau ahli gizi. Bukan penilaian keamanan bahan atau alergen.</p>`;
   }
+  /* ---------- v0.5.0: nilai "<", jejak hitung, jenis gula ---------- */
+  function v2Of(id) { return state.katalogV2 && state.katalogV2[id] ? state.katalogV2[id] : null; }
+  function kurangDariOf(p) { const r = v2Of(p.id); try { return r ? M.keTampilanV04(r).kurangDari : {}; } catch { return {}; } }
+  /** Teks nilai untuk jumlah tertentu. Nilai "<X" di label tetap batas atas, tidak pernah menjadi angka pasti. */
+  function nilaiPorsi(p, key, amount) {
+    if (amount === null) return { v: null, teks: '—' };
+    const v = N.forAmount(p, key, amount);
+    if (v !== null) return { v, teks: val(v, key) };
+    const kd = kurangDariOf(p)[key];
+    const t = kd !== undefined ? N.trace(p, key, amount, kd) : null;
+    if (t && t.ok && t.kurangDari) return { v: null, teks: `&lt; ${fmt(t.hasil)} ${META[key].unit}` };
+    return { v: null, teks: '—' };
+  }
+  function jejakMarkup(p, key, amount) {
+    if (amount === null) return '';
+    const t = N.trace(p, key, amount, kurangDariOf(p)[key]);
+    const u = META[key].unit;
+    if (!t.ok) return `<p class="jejak">${t.alasan === 'tidak_tercantum' ? `${META[key].label} tidak tercantum di label/katalog, jadi tidak dihitung.` : 'Ukuran sajian atau isi kemasan belum lengkap, jadi jumlahnya tidak dihitung.'}</p>`;
+    const f2 = Math.round(t.faktor * 100) / 100, pas = Math.abs(f2 - t.faktor) < 1e-9;
+    const lt = t.kurangDari ? '&lt; ' : '';
+    return `<p class="jejak"><span class="muted">Cara hitung:</span> ${lt}${fmt(t.perSajian)} ${u} per sajian (${fmt(t.ukuranSajian)} ${esc(t.satuan)}) × ${fmt(f2, 2)} sajian ${pas ? '=' : '≈'} <b>${lt}${fmt(t.hasil)} ${u}</b></p>`;
+  }
+  function komposisiUntuk(p) {
+    const r = v2Of(p.id);
+    if (r && r.lapis2 && Array.isArray(r.lapis2.komposisi)) {
+      const usulan = Array.isArray(r.lapis2.usulan_kurator) && r.lapis2.usulan_kurator.includes('komposisi');
+      return { komposisi: r.lapis2.komposisi, otomatis: usulan };
+    }
+    const teks = (r && r.lapis1 && r.lapis1.komposisi_tercetak) || p.ingredients;
+    if (!teks || !PEMECAH) return { komposisi: null, otomatis: false };
+    return { komposisi: PEMECAH.parse(teks).komposisi, otomatis: true };
+  }
+  function gulaBoxMarkup(p, amount) {
+    const judul = '<h3>Jenis gula yang ditemukan</h3>';
+    if (!KAMUS) return '';
+    const { komposisi, otomatis } = komposisiUntuk(p);
+    if (!komposisi) return `<section class="card sugar-box">${judul}<p class="muted">Komposisi belum dicatat, jadi nama gula belum bisa dicari.</p></section>`;
+    const jg = KAMUS.jenisGula(komposisi, v2Of(p.id));
+    const item = x => `<li><span>${esc(x.teks)}</span> <small class="muted">urutan ${esc(x.urutan)}</small>${x.keterangan ? ' <span class="chip">disebut sebagai keterangan</span>' : ''}</li>`;
+    const sv = N.perServing(p, 'sugar'), kini = amount === null ? null : N.forAmount(p, 'sugar', amount), kd = kurangDariOf(p).sugar;
+    let total;
+    if (sv !== null) total = `Gula total di tabel gizi: <b>${val(sv, 'sugar')}</b> per sajian${kini !== null ? ` · <b>${val(kini, 'sugar')}</b> untuk ${esc(portionLabel(p, amount))}` : ''}.${jg.gula.length ? ' Angka gula total ini sudah mencakup gula dari semua bahan di atas.' : ''}`;
+    else if (kd !== undefined) total = `Gula total di tabel gizi: <b>&lt; ${fmt(kd)} g</b> per sajian.`;
+    else total = 'Gula total tidak tercantum di label/katalog.';
+    return `<section class="card sugar-box">${judul}
+      ${jg.gula.length ? `<p class="muted">${jg.gula.length} nama di komposisi termasuk gula:</p><ul class="sugar-list">${jg.gula.map(item).join('')}</ul>` : '<p class="muted">Tidak ada nama gula yang dikenali kamus di komposisi. Ini tidak berarti produk tanpa gula; lihat angka gula total.</p>'}
+      <p class="sugar-total">${total}</p>
+      ${jg.ragu.length ? `<p class="hint">Perlu dicek, belum pasti termasuk gula: ${jg.ragu.map(x => `${esc(x.teks)} (${esc(x.ragu)})`).join('; ')}.</p>` : ''}
+      ${jg.karbo.length ? `<p class="hint">Karbohidrat cepat cerna yang biasanya tidak dihitung sebagai gula: ${esc(jg.karbo.map(x => x.teks).join(', '))}.</p>` : ''}
+      ${jg.pemanisLain.length ? `<p class="hint">Pemanis yang bukan gula (poliol/pemanis buatan): ${esc(jg.pemanisLain.map(x => x.teks).join(', '))}.</p>` : ''}
+      <p class="hint">Urutan = posisi dalam daftar bahan${otomatis ? '; dibaca otomatis dari teks komposisi, belum diperiksa kurator' : ''}. Kamus nama lain belum ditinjau ahli gizi.</p></section>`;
+  }
   function renderProduct() {
     const p = byId(state.productId);
     if (!p) return `${head('Produk tidak ditemukan')}<button class="btn primary" data-go="catalog">Buka katalog</button>`;
     const k = state.focus, amount = portionAmount(p), u = unit(p);
-    const focusVal = amount === null ? null : N.forAmount(p, k, amount);
+    const fokus = nilaiPorsi(p, k, amount), focusVal = fokus.v;
     const tiles = N.KEYS.filter(key => key !== k).map(key => {
-      const v = amount === null ? null : N.forAmount(p, key, amount);
-      return `<div class="tile"><small>${META[key].label}</small><strong>${val(v, key)}</strong>${key === 'sodium' || key === 'sugar' ? refBar(key, v, 'short') : ''}</div>`;
+      const n = nilaiPorsi(p, key, amount);
+      return `<div class="tile"><small>${META[key].label}</small><strong>${n.teks}</strong>${key === 'sodium' || key === 'sugar' ? refBar(key, n.v, 'short') : ''}</div>`;
     }).join('');
     const table = N.KEYS.map(key => `<tr><th>${META[key].label}</th><td>${val(N.perServing(p, key), key)}</td><td>${val(N.perPackage(p, key), key)}</td><td>${val(N.per100(p, key), key)}</td></tr>`).join('');
     const mismatch = N.servingsMismatch(p) ? `<p class="hint warn-text">Jumlah sajian tercatat (${fmt(p.servingsPerPackage)}) berbeda dengan isi ÷ ukuran sajian (${fmt(N.servingsInPackage(p))}). Total dihitung dari isi bersih.</p>` : '';
@@ -429,7 +482,8 @@
         </div>
         <div class="focus-body">
           <div class="focus-label">${META[k].label} dalam ${amount === null ? 'jumlah yang diatur' : esc(portionLabel(p, amount))}</div>
-          <div class="focus-value">${val(focusVal, k)}</div>
+          <div class="focus-value">${fokus.teks}</div>
+          ${jejakMarkup(p, k, amount)}
           ${refBar(k, focusVal)}
           ${N.DAILY_REFERENCE[k] ? '' : `<small class="muted">Tidak ada acuan harian umum yang dipakai untuk ${META[k].label.toLowerCase()}.</small>`}
         </div>
@@ -443,6 +497,8 @@
         </div>
         <p class="hint">Bilah = perkiraan terhadap batas harian dewasa menurut Permenkes 30/2013 (gula 50 g, natrium 2.000 mg). Bukan target pribadi.</p>
       </section>
+
+      ${gulaBoxMarkup(p, amount)}
 
       ${altMarkup(p)}
 
@@ -705,27 +761,10 @@
 
   /* ---------- PENGATURAN & KELOLA KATALOG ---------- */
   function renderSettings() {
-    const fields = [['energy', 'Energi (kkal)'], ['sugar', 'Gula total (g)'], ['sodium', 'Natrium (mg)'], ['satFat', 'Lemak jenuh (g)'], ['carbs', 'Karbohidrat (g)'], ['protein', 'Protein (g)']];
     return `${head('Pengaturan')}
       <section class="card"><h3>Nutrien yang disorot</h3><p class="muted">Dipakai di semua halaman untuk angka utama dan pencarian alternatif. Bisa diganti kapan saja.</p>
         ${seg('focus', N.FOCUS_KEYS.map(key => [key, META[key].label]), state.focus)}</section>
-      <details class="card fold"><summary>Tambah produk ke katalog</summary>
-        <form id="product-form" class="form-grid">
-          <label>Merek<input class="input" id="f-brand" required></label><label>Nama produk<input class="input" id="f-name" required></label>
-          <label>Varian<input class="input" id="f-variant" required placeholder="Original, rasa…"></label>
-          <label>Kategori<select class="input" id="f-category"><option>Minuman</option><option>Makanan</option></select></label>
-          <label>Isi bersih<input class="input" id="f-package-size" inputmode="decimal" required placeholder="350"></label>
-          <label>Satuan<select class="input" id="f-unit"><option value="ml">ml</option><option value="g">g</option></select></label>
-          <label>Ukuran 1 sajian<input class="input" id="f-serving-size" inputmode="decimal" required placeholder="175"></label>
-          <label>Sajian per kemasan<input class="input" id="f-servings" inputmode="decimal" required placeholder="2"></label>
-          <p class="full muted">Nilai gizi <b>per sajian</b> persis seperti di label. Kosongkan bila tidak tercantum (jangan isi 0).</p>
-          ${fields.map(([k, l]) => `<label>${l}<input class="input" id="f-${k}" inputmode="decimal"></label>`).join('')}
-          <label>Nutri-Level di label<select class="input" id="f-nl"><option value="">Tidak ada / belum dicatat</option><option>A</option><option>B</option><option>C</option><option>D</option></select></label>
-          <label class="full">Komposisi (salin dari label)<textarea class="input" id="f-ingredients" rows="2"></textarea></label>
-          <label class="full">Sumber / catatan<input class="input" id="f-source" placeholder="Mis. foto label, tanggal pemeriksaan"></label>
-          <label class="full check"><input type="checkbox" id="f-confirm" required> Produk ini akan berstatus <b>belum diverifikasi</b> sampai dicek terhadap foto label.</label>
-          <div class="full"><button class="btn primary" type="submit">Simpan produk</button></div>
-        </form></details>
+      ${formKatalogMarkup()}
       <section class="card"><h3>Pengenalan kemasan (ML)</h3><p class="muted">${activeGallery() ? `Aktif · galeri ${activeGallery().source} · ${activeGallery().g.references.length} foto referensi.` : 'Belum aktif: galeri foto referensi kosong.'} Model berjalan di perangkat; foto tidak dikirim ke server.</p>
         <button class="btn ghost" data-go="research">Buka mode peneliti →</button></section>
       <section class="card"><h3>Data</h3><p class="muted">Semua data tersimpan di browser ini saja. ${state.products.length} produk · ${state.consumption.length} catatan.</p>
@@ -734,21 +773,144 @@
       <section class="card"><h3>Tentang angka acuan</h3><p class="muted">Bilah persentase memakai batas konsumsi per orang per hari dalam Permenkes No. 30 Tahun 2013 Pasal 4 ayat (2): gula 50 g dan natrium 2.000 mg. Itu batas umum untuk dewasa, bukan target pribadi. Label gula pada kemasan adalah <i>gula total</i>, termasuk gula alami.</p>
         <p class="muted">Nutri-Level hanya ditampilkan bila tercetak di label (PerBPOM 10/2026). PilahGizi tidak menghitung Nutri-Level sendiri.</p></section>`;
   }
-  function saveProduct() {
+  /* ---------- FORM KATALOG v2 (v0.5.0) ----------
+     Teks label disimpan persis (lapis 1). Komposisi dipecah otomatis menjadi usulan lapis 2 dan ditandai
+     usulan_kurator. Validator skema & cek konsistensi berjalan langsung di pratinjau. Produk baru selalu
+     "belum diverifikasi". */
+  const GIZI_FORM = [['energy', 'Energi', 'kkal'], ['fat', 'Lemak total', 'g'], ['satFat', 'Lemak jenuh', 'g'], ['protein', 'Protein', 'g'],
+    ['carbs', 'Karbohidrat total', 'g'], ['sugar', 'Gula total', 'g'], ['fiber', 'Serat pangan', 'g'], ['sodium', 'Natrium', 'mg']];
+  const JENIS_LABEL = { bahan: 'bahan', majemuk: 'campuran', komponen: 'komponen', BTP: 'BTP', BTP_kelompok: 'kelompok BTP' };
+  function formKatalogMarkup() {
+    return `<details class="card fold" id="form-katalog"><summary>Tambah produk ke katalog</summary>
+        <form id="product-form" class="form-grid" novalidate>
+          <p class="full muted">Salin teks <b>persis seperti di label</b>, termasuk huruf besar dan salah ketik. Kosongkan bila tidak ada di label (jangan isi 0).</p>
+          <label>Merek<input class="input" id="f-brand" required></label><label>Nama produk<input class="input" id="f-name" required></label>
+          <label>Varian (kosongkan bila tidak disebut)<input class="input" id="f-variant" placeholder="Original, rasa…"></label>
+          <label>Kategori<select class="input" id="f-category"><option>Minuman</option><option>Makanan</option></select></label>
+          <label>Isi bersih<input class="input" id="f-package-size" inputmode="decimal" placeholder="350"></label>
+          <label>Satuan isi<select class="input" id="f-unit"><option value="ml">ml</option><option value="g">g</option></select></label>
+          <label>Bahasa label<select class="input" id="f-bahasa"><option value="id">Indonesia</option><option value="en">Inggris</option></select></label>
+          <label>Nutri-Level di label<select class="input" id="f-nl"><option value="">Tidak ada / belum dicatat</option><option>A</option><option>B</option><option>C</option><option>D</option></select></label>
+          <label class="full">Komposisi (salin dari label)<textarea class="input" id="f-ingredients" rows="3" placeholder="Air, gula, ekstrak teh (2%), pengatur keasaman (asam sitrat)…"></textarea></label>
+          <label class="full">Pernyataan alergen di label<input class="input" id="f-alergen" placeholder="Mengandung susu dan kedelai."></label>
+          <label class="full">"Dapat mengandung" di label<input class="input" id="f-mungkin"></label>
+          <label class="full">Peringatan di label (satu per baris)<textarea class="input" id="f-peringatan" rows="2"></textarea></label>
+          <label class="full check"><input type="checkbox" id="f-tanpa-peringatan"> Label sudah dicek dan tidak memuat peringatan</label>
+          <h4 class="full form-sub">Informasi nilai gizi (kolom per sajian)</h4>
+          <label>Takaran saji<input class="input" id="f-serving-size" inputmode="decimal" placeholder="175"></label>
+          <label>Satuan takaran<select class="input" id="f-serving-unit"><option value="">sama dengan isi</option><option value="ml">ml</option><option value="g">g</option></select></label>
+          <label>Takaran tertulis (opsional)<input class="input" id="f-serving-text" placeholder="1 botol (175 ml)"></label>
+          <label>Sajian per kemasan<input class="input" id="f-servings" inputmode="decimal" placeholder="2"></label>
+          <label class="full check"><input type="checkbox" id="f-sekitar"> Label menulis "sekitar" untuk jumlah sajian</label>
+          <label>Nilai berlaku untuk<select class="input" id="f-kondisi"><option value="tidak_disebut">Tidak disebut di label</option><option value="sebagaimana_dijual">Produk sebagaimana dijual</option><option value="setelah_disajikan">Setelah disajikan</option></select></label>
+          <label>Cara penyajian tertulis<input class="input" id="f-penyajian" placeholder="1 sachet dilarutkan dalam 200 ml air"></label>
+          ${GIZI_FORM.map(([k, l, u]) => `<label class="gizi-row">${l} (${u})<span class="gizi-in"><select class="input" id="f-q-${k}" aria-label="Kualifier ${l}"><option value="=">=</option><option value="&lt;">&lt;</option></select><input class="input" id="f-${k}" inputmode="decimal"></span></label>`).join('')}
+          <h4 class="full form-sub">Sumber</h4>
+          <label>Jenis sumber<select class="input" id="f-sumber-jenis"><option value="foto_kemasan">Foto kemasan</option><option value="situs_produsen">Situs produsen</option><option value="toko_daring">Toko daring</option><option value="openfoodfacts">Open Food Facts</option><option value="artikel">Artikel</option><option value="lainnya">Lainnya</option></select></label>
+          <label>Tautan (opsional)<input class="input" id="f-url" placeholder="https://…"></label>
+          <label class="full">Catatan sumber<input class="input" id="f-source" placeholder="Mis. foto label, tanggal pemeriksaan"></label>
+          <div class="full preview" id="form-preview" aria-live="polite">${pratinjauMarkup()}</div>
+          <label class="full check"><input type="checkbox" id="f-confirm"> Produk ini berstatus <b>belum diverifikasi</b> sampai dicocokkan dengan kemasan fisik.</label>
+          <div class="full"><button class="btn primary" type="submit">Simpan produk</button></div>
+        </form></details>`;
+  }
+  /** Rakit catatan skema v2 dari form. Mengembalikan { rekaman, masalah[], pemecah }. */
+  function rakitDariForm() {
     const g = id => document.getElementById(id)?.value ?? '';
-    const brand = g('f-brand').trim(), name = g('f-name').trim(), variant = g('f-variant').trim(), u = g('f-unit');
-    const packageSize = num(g('f-package-size')), servingSize = num(g('f-serving-size')), servings = num(g('f-servings'));
-    if (!brand || !name || !variant || !(packageSize > 0) || !(servingSize > 0) || !(servings > 0)) return toast('Lengkapi identitas, isi bersih, ukuran sajian, dan jumlah sajian.', 'error');
-    if (servingSize > packageSize) return toast('Ukuran sajian tidak boleh melebihi isi kemasan.', 'error');
-    const nutrients = {};
-    for (const k of N.KEYS) {
-      const raw = g(`f-${k}`).trim(); nutrients[k] = raw === '' ? null : num(raw);
-      if (raw !== '' && (nutrients[k] === null || nutrients[k] < 0)) return toast(`Nilai ${META[k].label} tidak valid.`, 'error');
+    const cek = id => !!document.getElementById(id)?.checked;
+    const teks = id => { const v = g(id).trim(); return v === '' ? null : v; };
+    const masalah = [];
+    const angkaPositif = (id, label) => { const raw = g(id).trim(); if (raw === '') return null; const n = num(raw); if (!(n > 0)) { masalah.push(`${label} harus angka lebih dari 0.`); return null; } return n; };
+    const hari = todayLocal();
+    const u = g('f-unit'), isi = angkaPositif('f-package-size', 'Isi bersih');
+    const ts = angkaPositif('f-serving-size', 'Takaran saji'), tsU = g('f-serving-unit') || u;
+    const spk = angkaPositif('f-servings', 'Sajian per kemasan');
+    const nilai = {};
+    for (const [k, l, sat] of GIZI_FORM) {
+      const raw = g(`f-${k}`).trim(); if (raw === '') continue;
+      const n = num(raw);
+      if (n === null || n < 0) { masalah.push(`Nilai ${l} tidak valid.`); continue; }
+      nilai[k] = { nilai: n, satuan: sat, kualifier: g(`f-q-${k}`) === '<' ? '<' : '=' };
     }
-    const p = { id: `user-${Date.now()}`, brand, name, variant, category: g('f-category'), packageSize, packageUnit: u, servingSize, servingUnit: u, servingsPerPackage: servings, nutrients, ingredients: g('f-ingredients').trim(), nutriLevel: g('f-nl') || null, sourceNote: g('f-source').trim() || 'Sumber belum dicatat.', status: 'unverified' };
-    state.products.unshift(p); lengkapiKatalogV2(state.katalogV2); persist();
-    toast(N.servingsMismatch(p) ? 'Tersimpan. Catatan: jumlah sajian tidak cocok dengan isi ÷ ukuran sajian.' : 'Produk tersimpan (belum diverifikasi).');
-    go('product', { productId: p.id });
+    const kompos = teks('f-ingredients');
+    const pemecah = kompos && PEMECAH ? PEMECAH.parse(kompos) : { komposisi: null, peringatan: [] };
+    const baris = g('f-peringatan').split('\n').map(x => x.trim()).filter(Boolean);
+    const jenisSumber = g('f-sumber-jenis') || 'lainnya';
+    const adaGizi = Object.keys(nilai).length > 0;
+    const rekaman = {
+      id: 'user-baru', merek: g('f-brand').trim(), nama: g('f-name').trim(), varian: teks('f-variant'), kategori: g('f-category'),
+      isi_bersih: isi !== null ? { nilai: isi, satuan: u } : null,
+      lapis1: { bahasa: g('f-bahasa') || 'id', komposisi_tercetak: kompos, pernyataan_alergen: teks('f-alergen'), dapat_mengandung: teks('f-mungkin'),
+        peringatan_tercetak: baris.length ? baris : (cek('f-tanpa-peringatan') ? [] : null), nutri_level: g('f-nl') || null },
+      lapis2: pemecah.komposisi ? { komposisi: pemecah.komposisi, alergen: null, tag_peringatan: null, usulan_kurator: ['komposisi'] } : null,
+      gizi: adaGizi || ts !== null ? [{
+        basis: 'per_sajian', kondisi: g('f-kondisi') || 'tidak_disebut', penyajian_tercetak: teks('f-penyajian'),
+        takaran_saji: ts !== null ? { nilai: ts, satuan: tsU, tercetak: teks('f-serving-text') } : null,
+        sajian_per_kemasan: spk !== null ? { nilai: spk, kira_kira: cek('f-sekitar') } : null,
+        nilai
+      }] : null,
+      sumber: [{ jenis: jenisSumber, url: teks('f-url'), diakses: hari, keterangan: teks('f-source') }],
+      verifikasi: { status: 'belum_diverifikasi', oleh: null, tanggal: null, metode: null },
+      versi_label: { kode: `form-${hari}`, diamati: hari, catatan: null },
+      catatan_kualitas: []
+    };
+    return { rekaman, masalah, pemecah };
+  }
+  function pohonMarkup(arr) {
+    return `<ol class="tree">${arr.map(n => `<li><span class="tree-name">${esc(n.tercetak)}</span> <small class="chip">${esc(JENIS_LABEL[n.jenis] || n.jenis)}</small>${n.persen ? ` <small>${n.persen.kualifier === '>=' ? '≥ ' : ''}${fmt(n.persen.nilai, 3)}%</small>` : ''}${n.ins ? ` <small>INS ${esc(n.ins)}</small>` : ''}${n.kadar ? ` <small>kadar ${esc(n.kadar.tercetak)}</small>` : ''}${n.keterangan_tercetak ? ` <small class="muted">keterangan: ${esc(n.keterangan_tercetak)}</small>` : ''}${n.isi ? pohonMarkup(n.isi) : ''}</li>`).join('')}</ol>`;
+  }
+  function pratinjauMarkup() {
+    if (!document.getElementById('product-form')) return '<p class="muted">Pratinjau muncul saat form diisi.</p>';
+    const { rekaman, masalah, pemecah } = rakitDariForm();
+    const bagian = [];
+    const teks = rekaman.lapis1.komposisi_tercetak;
+    if (!teks) bagian.push('<p class="muted">Isi komposisi untuk melihat hasil pemecah.</p>');
+    else if (!pemecah.komposisi) bagian.push('<p class="warn-text">Komposisi tidak bisa diurai (kurung tidak seimbang?). Teks tetap disimpan apa adanya.</p>');
+    else {
+      bagian.push(`<h4>Hasil pemecah (usulan, perlu diperiksa)</h4>${pohonMarkup(pemecah.komposisi)}`);
+      if (pemecah.peringatan.length) bagian.push(`<ul class="warn-list">${pemecah.peringatan.map(w => `<li><code>${esc(w.kode)}</code> ${esc(w.pesan)}${w.posisi.akhir > w.posisi.awal ? ` — “${esc(teks.slice(w.posisi.awal, w.posisi.akhir))}”` : ''}</li>`).join('')}</ul>`);
+      if (KAMUS) {
+        const a = KAMUS.analisis(pemecah.komposisi);
+        const per = {};
+        for (const t of a.temuan) {
+          const kel = t.kelompok ? KAMUS.KELOMPOK[t.kelompok] : `Alergen (usulan): ${t.alergen}`;
+          (per[kel] = per[kel] || []).push(`${t.sumber === 'keterangan' ? t.teks_cocok : t.tercetak}${t.ragu ? ' (perlu dicek)' : ''}`);
+        }
+        const isiKamus = Object.entries(per).map(([k, v]) => `<li><b>${esc(k)}:</b> ${esc([...new Set(v)].join(', '))}</li>`).join('');
+        bagian.push(`<h4>Kamus nama lain (belum ditinjau)</h4>${isiKamus ? `<ul class="plain">${isiKamus}</ul>` : '<p class="muted">Tidak ada yang dikenali.</p>'}`);
+        if (a.peringatan.some(w => w.kode === 'KATA_TERPECAH')) bagian.push(`<ul class="warn-list">${a.peringatan.filter(w => w.kode === 'KATA_TERPECAH').map(w => `<li>${esc(w.pesan)}</li>`).join('')}</ul>`);
+      }
+    }
+    if (SKEMA) {
+      const r = SKEMA.validateProduct(rekaman);
+      const galat = r.galat.map(x => `${x.field}: ${x.pesan}`).concat(masalah);
+      const per = r.peringatan.filter(x => !/usulan kurator|usulan pemecah/.test(x.pesan));
+      bagian.push(`<h4>Pemeriksaan data</h4>${galat.length ? `<ul class="bad-list">${galat.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '<p class="ok-text">Tidak ada galat. Bisa disimpan.</p>'}${per.length ? `<ul class="warn-list">${per.map(x => `<li>${esc(x.field)}: ${esc(x.pesan)}</li>`).join('')}</ul>` : ''}`);
+    }
+    if (KONSIST && rekaman.gizi) {
+      const hasil = KONSIST.cekProduk(rekaman).hasil.filter(x => x.tingkat !== 'ok' && x.tingkat !== 'info');
+      if (hasil.length) bagian.push(`<h4>Cek konsistensi angka</h4><ul class="${hasil.some(x => x.tingkat === 'galat') ? 'bad-list' : 'warn-list'}">${hasil.map(x => `<li>${esc(x.pesan)}</li>`).join('')}</ul>`);
+    }
+    return bagian.join('');
+  }
+  let pratinjauTimer = null;
+  function jadwalPratinjau() {
+    clearTimeout(pratinjauTimer);
+    pratinjauTimer = setTimeout(() => { const el = document.getElementById('form-preview'); if (el) el.innerHTML = pratinjauMarkup(); }, 150);
+  }
+  function saveProduct() {
+    if (!SKEMA || !M) return toast('Modul katalog belum termuat.', 'error');
+    if (!document.getElementById('f-confirm')?.checked) return toast('Centang pernyataan status "belum diverifikasi" dulu.', 'error');
+    const { rekaman, masalah } = rakitDariForm();
+    rekaman.id = `user-${Date.now()}`;
+    const r = SKEMA.validateProduct(rekaman);
+    const el = document.getElementById('form-preview'); if (el) el.innerHTML = pratinjauMarkup();
+    if (masalah.length || r.galat.length) return toast(`Belum bisa disimpan: ${masalah.length + r.galat.length} galat. Lihat bagian Pemeriksaan data.`, 'error');
+    const tampilan = M.keTampilanV04(rekaman).produk;
+    state.katalogV2[rekaman.id] = rekaman;
+    state.products.unshift(tampilan); persist();
+    toast(N.servingsMismatch(tampilan) ? 'Tersimpan (belum diverifikasi). Jumlah sajian tidak cocok dengan isi ÷ takaran.' : 'Produk tersimpan (belum diverifikasi).');
+    go('product', { productId: rekaman.id });
   }
   function validateProduct(p, i) {
     const fail = m => { throw new Error(`Produk ke-${i + 1}: ${m}`); };
@@ -853,6 +1015,7 @@
     else if (t.id === 'r-unit') state.research.unitId = t.value;
     else if (t.id === 'r-session') state.research.sessionId = t.value;
     else if (t.id === 'catalog-search') { state.catalog.q = t.value; document.getElementById('catalog-list').innerHTML = catalogList(); }
+    else if (t.closest && t.closest('#product-form')) jadwalPratinjau();
     else if (t.id === 'custom-amount') {
       state.portion.custom = t.value;
       const pos = t.selectionStart; render();
@@ -870,6 +1033,7 @@
     else if (t.id === 'compare-a') { state.compare.a = t.value; state.compare.b = ''; render(); }
     else if (t.id === 'compare-b') { state.compare.b = t.value; render(); }
     else if (t.id === 'daily-date' && t.value) { state.dailyDate = t.value; render(); }
+    else if (t.closest && t.closest('#product-form')) jadwalPratinjau();
   });
   page.addEventListener('submit', e => {
     if (e.target.id === 'product-form') { e.preventDefault(); saveProduct(); }
