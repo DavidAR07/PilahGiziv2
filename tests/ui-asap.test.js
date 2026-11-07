@@ -12,7 +12,7 @@ const vm = require('vm');
 const ROOT = path.join(__dirname, '..');
 const BERKAS = ['nutrition.js', 'catalog-schema.js', 'catalog-migrate.js', 'ingredient-parser.js', 'ingredient-dictionary.js', 'consistency-check.js', 'recognition.js', 'vision.js', 'app.js'];
 
-function bootApp(simpananAwal = null) {
+function bootApp(simpananAwal = null, opsi = {}) {
   class El {
     constructor(id) {
       this.id = id; this.innerHTML = ''; this.textContent = ''; this.hidden = false; this.value = ''; this.checked = false;
@@ -26,6 +26,7 @@ function bootApp(simpananAwal = null) {
   }
   const els = {}, store = new Map();
   if (simpananAwal) store.set('pilahgizi_v3', JSON.stringify(simpananAwal));
+  for (const [k, v] of Object.entries(opsi.store || {})) store.set(k, v);
   const document = {
     documentElement: new El('html'), body: new El('body'), title: '',
     getElementById: id => (els[id] = els[id] || new El(id)), querySelector: () => new El(), querySelectorAll: () => [],
@@ -35,7 +36,7 @@ function bootApp(simpananAwal = null) {
     console, document, setTimeout, clearTimeout, URL, Blob: class {}, Intl, structuredClone,
     localStorage: { getItem: k => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) },
     location: { hash: '', pathname: '/', origin: 'http://localhost:8000' }, history: { pushState() {}, replaceState() {} },
-    navigator: {}, fetch: () => Promise.reject(new Error('offline')), confirm: () => true,
+    navigator: {}, fetch: opsi.fetch || (() => Promise.reject(new Error('offline'))), confirm: () => true,
     matchMedia: () => ({ matches: false, addEventListener() {} }),
     _win: {}, addEventListener(t, f) { (this._win[t] = this._win[t] || []).push(f); }, scrollTo() {}, requestAnimationFrame: f => setTimeout(f, 0)
   };
@@ -43,7 +44,9 @@ function bootApp(simpananAwal = null) {
   vm.createContext(ctx);
   for (const f of BERKAS) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
   const pindah = hash => { ctx.location.hash = hash; for (const f of ctx._win.popstate || []) f(); return els.page.innerHTML; };
-  return { ctx, els, store, document, pindah, simpanan: () => JSON.parse(store.get('pilahgizi_v3')) };
+  els.page.contains = () => true;
+  const aksi = (act, id) => { for (const f of document._doc.click || []) f({ target: { closest: sel => (sel === '[data-act]' ? { dataset: { act, id } } : null) }, preventDefault() {} }); };
+  return { ctx, els, store, document, pindah, aksi, simpanan: () => JSON.parse(store.get('pilahgizi_v3')) };
 }
 const teksSaja = html => html.replace(/<[^>]+>/g, ' ').replace(/&lt;/g, '<').replace(/\s+/g, ' ').trim();
 const tunggu = ms => new Promise(r => setTimeout(r, ms));
@@ -132,4 +135,57 @@ test('form katalog: data dengan galat tidak tersimpan', async () => {
   for (const f of app.els.page.listeners.submit || []) f({ target: { id: 'product-form' }, preventDefault() {} });
   assert.equal(app.simpanan().products.length, sebelum);
   assert.match(teksSaja(app.els['form-preview'].innerHTML), /takaran_saji/);
+});
+
+test('Mode Peneliti: muat contoh label asli sebagai katalog TERPISAH; badge, "—" untuk null, hapus', async () => {
+  const isiContoh = fs.readFileSync(path.join(ROOT, 'data/contoh_label_asli/contoh_label_asli.v2.json'), 'utf8');
+  const diminta = [];
+  const app = bootApp(null, { fetch: url => {
+    diminta.push(url);
+    if (url !== 'data/contoh_label_asli/contoh_label_asli.v2.json') return Promise.resolve({ ok: false, status: 404, json: async () => null });
+    return Promise.resolve({ ok: true, status: 200, json: async () => JSON.parse(isiContoh) });
+  } });
+  const utamaSebelum = app.store.get('pilahgizi_v3');
+  const html = app.pindah('#research');
+  assert.match(html, /Muat contoh label asli \(belum diverifikasi\)/);
+
+  app.aksi('contoh-muat');
+  await tunggu(50);
+  assert.ok(diminta.includes('data/contoh_label_asli/contoh_label_asli.v2.json'));
+  const contoh = JSON.parse(app.store.get('pilahgizi_contoh_v1'));
+  assert.equal(Object.keys(contoh.katalog).length, 16);
+  assert.equal(app.store.get('pilahgizi_v3'), utamaSebelum, 'katalog utama tidak berubah');
+  assert.match(app.els.page.innerHTML, /Hapus katalog contoh/);
+  assert.equal((app.els.page.innerHTML.match(/Contoh dari web · belum diverifikasi/g) || []).length, 16);
+
+  // Produk contoh dengan gizi null: badge wajib, nilai "—", tidak ada aksi keranjang/catat/bandingkan.
+  const koala = app.pindah('#product/real-koala-march-strawberry-37g');
+  assert.match(koala, /<span class="badge contoh">Contoh dari web · belum diverifikasi<\/span>/);
+  assert.match(koala, /<div class="focus-value">—<\/div>/);
+  assert.ok(!/<strong>\d/.test((koala.match(/<div class="tiles">[\s\S]*?<\/section>/) || [''])[0]), 'tidak ada angka karangan di tile');
+  assert.ok(!/data-act="add-basket"|data-act="log"|data-act="compare-from"/.test(koala));
+  assert.match(koala, /Tabel gizi belum ada di data ini/);
+  assert.match(koala, /Jenis gula yang ditemukan/);
+
+  // Produk contoh berbasis per 100 ml: tabel apa adanya; nilai yang tidak tercantum "—".
+  const nu = app.pindah('#product/real-nu-green-tea-madu-450ml');
+  assert.match(nu, /Per 100 ml/);
+  assert.match(nu, /Contoh dari web · belum diverifikasi/);
+  const energen = app.pindah('#product/real-energen-sachet');
+  assert.match(energen, /Gula tambahan|Gula total/);
+  assert.match(energen, /Catatan kualitas data/);
+
+  // Muat ulang aplikasi: contoh tetap ada (kunci terpisah), katalog utama tetap 8 produk.
+  const app2 = bootApp(JSON.parse(utamaSebelum), { store: { pilahgizi_contoh_v1: app.store.get('pilahgizi_contoh_v1') } });
+  assert.match(app2.pindah('#product/real-aqua-600ml'), /Contoh dari web · belum diverifikasi/);
+  assert.equal(app2.simpanan().products.length, JSON.parse(utamaSebelum).products.length);
+
+  // Hapus katalog contoh.
+  app.pindah('#research');
+  app.aksi('contoh-hapus');
+  assert.equal(app.store.get('pilahgizi_contoh_v1'), undefined);
+  assert.equal(app.store.get('pilahgizi_v3'), utamaSebelum);
+  const setelahHapus = app.pindah('#product/real-koala-march-strawberry-37g');
+  assert.ok(!/Contoh dari web/.test(setelahHapus), 'produk contoh tidak bisa dibuka lagi');
+  assert.match(setelahHapus, /Kenali produkmu/, 'kembali ke halaman Scan');
 });

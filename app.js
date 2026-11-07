@@ -10,6 +10,10 @@
   const VERSION = '0.5.0';
   const STORAGE_KEY = 'pilahgizi_v3';
   const LEGACY_KEYS = ['pilahgizi_mvp_v2', 'pilahgizi_mvp_v1'];
+  /* Katalog contoh label asli (Mode Peneliti): disimpan TERPISAH dari katalog utama, tidak pernah ikut
+     keranjang, catatan, bandingkan, alternatif, atau galeri. */
+  const CONTOH_KEY = 'pilahgizi_contoh_v1';
+  const CONTOH_URL = 'data/contoh_label_asli/contoh_label_asli.v2.json';
   const SIM_NOTE = 'DATA SIMULASI/FIKTIF untuk pengujian fungsi PilahGizi. Bukan data label produk komersial.';
 
   const seedProducts = [
@@ -38,7 +42,7 @@
   ];
 
   const state = {
-    page: 'scan', products: [], katalogV2: {}, basket: {}, consumption: [], focus: 'sugar', theme: 'light',
+    page: 'scan', products: [], katalogV2: {}, contoh: null, basket: {}, consumption: [], focus: 'sugar', theme: 'light',
     scan: { fileUrl: null, fileName: '', quality: null, query: '', selectedId: '' },
     productId: '', portion: { mode: 'package', custom: '' },
     catalog: { q: '', cat: 'Semua' },
@@ -75,6 +79,8 @@
   }
   function val(v, key) { return v === null || v === undefined ? '—' : `${fmt(v)} ${META[key].unit}`; }
   function byId(id) { return state.products.find(p => p.id === id); }
+  /** Katalog utama dulu, lalu katalog contoh (hanya untuk halaman produk). */
+  function byIdSemua(id) { return byId(id) || (state.contoh ? state.contoh.produk.find(p => p.id === id) : undefined); }
   function unit(p) { return N.unitOf(p) || 'g'; }
   function fullName(p) { return `${p.name} · ${p.variant}`; }
   function toast(msg, type = '') {
@@ -87,6 +93,7 @@
     return `<div class="seg" role="radiogroup">${options.map(([v, l]) => `<button type="button" role="radio" aria-checked="${v === current}" class="${v === current ? 'on' : ''}" data-seg="${esc(name)}" data-value="${esc(v)}">${l}</button>`).join('')}</div>`;
   }
   function badge(p) {
+    if (p.contoh) return '<span class="badge contoh">Contoh dari web · belum diverifikasi</span>';
     if (p.status === 'verified') return '<span class="badge ok">Terverifikasi</span>';
     if (p.status === 'demo') return '<span class="badge sim">Data simulasi</span>';
     return '<span class="badge warn">Belum diverifikasi</span>';
@@ -181,7 +188,7 @@
   }
   function readHash() {
     const [name, id] = location.hash.replace(/^#/, '').split('/');
-    if (name === 'product' && byId(decodeURIComponent(id || ''))) { state.page = 'product'; if (state.productId !== decodeURIComponent(id)) { state.productId = decodeURIComponent(id); state.portion = { mode: 'package', custom: '' }; } }
+    if (name === 'product' && byIdSemua(decodeURIComponent(id || ''))) { state.page = 'product'; if (state.productId !== decodeURIComponent(id)) { state.productId = decodeURIComponent(id); state.portion = { mode: 'package', custom: '' }; } }
     else state.page = TABS[name] && name !== 'product' ? name : 'scan';
   }
   window.addEventListener('popstate', () => { readHash(); closeSheet(); render(); });
@@ -191,7 +198,7 @@
     document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.go === active));
     const views = { scan: renderScan, product: renderProduct, catalog: renderCatalog, compare: renderCompare, basket: renderBasket, daily: renderDaily, settings: renderSettings, research: renderResearch };
     page.innerHTML = (views[state.page] || renderScan)();
-    document.title = `${{ scan: 'Scan', product: byId(state.productId)?.name || 'Produk', catalog: 'Katalog', compare: 'Bandingkan', basket: 'Keranjang', daily: 'Harian', settings: 'Pengaturan', research: 'Mode peneliti' }[state.page]} — PilahGizi`;
+    document.title = `${{ scan: 'Scan', product: byIdSemua(state.productId)?.name || 'Produk', catalog: 'Katalog', compare: 'Bandingkan', basket: 'Keranjang', daily: 'Harian', settings: 'Pengaturan', research: 'Mode peneliti' }[state.page]} — PilahGizi`;
   }
   function head(title, sub = '', action = '') {
     return `<div class="head"><div><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div>${action}</div>`;
@@ -362,10 +369,10 @@
   /* ---------- PRODUK ---------- */
   function portionAmount(p) {
     const m = state.portion.mode;
-    if (m === 'serving') return Number(p.servingSize);
-    if (m === 'half') return Number(p.packageSize) / 2;
+    if (m === 'serving') return Number(p.servingSize) > 0 ? Number(p.servingSize) : null;
+    if (m === 'half') return Number(p.packageSize) > 0 ? Number(p.packageSize) / 2 : null;
     if (m === 'custom') { const v = num(state.portion.custom); return v > 0 ? v : null; }
-    return Number(p.packageSize);
+    return Number(p.packageSize) > 0 ? Number(p.packageSize) : null;
   }
   function portionLabel(p, amount) {
     const u = unit(p), m = state.portion.mode;
@@ -409,7 +416,10 @@
       <p class="hint">Kamus awal, belum ditinjau ahli gizi. Bukan penilaian keamanan bahan atau alergen.</p>`;
   }
   /* ---------- v0.5.0: nilai "<", jejak hitung, jenis gula ---------- */
-  function v2Of(id) { return state.katalogV2 && state.katalogV2[id] ? state.katalogV2[id] : null; }
+  function v2Of(id) {
+    if (state.katalogV2 && state.katalogV2[id] && byId(id)) return state.katalogV2[id];
+    return state.contoh && state.contoh.katalog[id] ? state.contoh.katalog[id] : null;
+  }
   function kurangDariOf(p) { const r = v2Of(p.id); try { return r ? M.keTampilanV04(r).kurangDari : {}; } catch { return {}; } }
   /** Teks nilai untuk jumlah tertentu. Nilai "<X" di label tetap batas atas, tidak pernah menjadi angka pasti. */
   function nilaiPorsi(p, key, amount) {
@@ -460,8 +470,82 @@
       ${jg.pemanisLain.length ? `<p class="hint">Pemanis yang bukan gula (poliol/pemanis buatan): ${esc(jg.pemanisLain.map(x => x.teks).join(', '))}.</p>` : ''}
       <p class="hint">Urutan = posisi dalam daftar bahan${otomatis ? '; dibaca otomatis dari teks komposisi, belum diperiksa kurator' : ''}. Kamus nama lain belum ditinjau ahli gizi.</p></section>`;
   }
+  const LABEL_NUTRIEN_V2 = { energy: 'Energi', energyFromFat: 'Energi dari lemak', fat: 'Lemak total', satFat: 'Lemak jenuh', transFat: 'Lemak trans',
+    cholesterol: 'Kolesterol', protein: 'Protein', carbs: 'Karbohidrat total', fiber: 'Serat pangan', sugar: 'Gula total', addedSugar: 'Gula tambahan', sodium: 'Natrium', salt: 'Garam' };
+  const LABEL_BASIS = { per_sajian: 'Per sajian', per_100g: 'Per 100 g', per_100ml: 'Per 100 ml', tidak_jelas: 'Basis tidak jelas' };
+  const LABEL_KONDISI = { sebagaimana_dijual: 'sebagaimana dijual', setelah_disajikan: 'setelah disajikan', tidak_disebut: 'kondisi tidak disebut' };
+  /** Tabel gizi skema v2 apa adanya: null/tidak tercantum → "—", "<" tetap "<". Tidak ada hitungan. */
+  function tabelV2Markup(r) {
+    if (!r || !Array.isArray(r.gizi) || !r.gizi.length) return '<p class="muted">Tabel gizi belum ada di data ini. Semua nilai ditampilkan —.</p>';
+    const dasar = ['energy', 'fat', 'satFat', 'protein', 'carbs', 'sugar', 'sodium'];
+    return r.gizi.map(t => {
+      const kunci = [...dasar, ...Object.keys(t.nilai || {}).filter(k => !dasar.includes(k))];
+      const sel = k => {
+        const v = t.nilai ? t.nilai[k] : null;
+        if (!v || !Number.isFinite(v.nilai)) return '—';
+        return `${v.kualifier === '<' ? '&lt; ' : ''}${fmt(v.nilai, 3)} ${esc(v.satuan)}${v.akg ? ` <small class="muted">(${v.akg.kualifier === '<' ? '&lt; ' : ''}${fmt(v.akg.nilai)}% AKG)</small>` : ''}`;
+      };
+      const takaran = t.takaran_saji ? `takaran ${fmt(t.takaran_saji.nilai)} ${esc(t.takaran_saji.satuan)}` : 'takaran —';
+      const spk = t.sajian_per_kemasan ? ` · ${t.sajian_per_kemasan.kira_kira ? 'sekitar ' : ''}${fmt(t.sajian_per_kemasan.nilai)} sajian per kemasan` : '';
+      return `<p class="muted"><b>${esc(LABEL_BASIS[t.basis] || t.basis)}</b> · ${esc(LABEL_KONDISI[t.kondisi] || t.kondisi)} · ${takaran}${spk}</p>
+        <div class="table-wrap"><table class="table"><tbody>${kunci.map(k => `<tr><th>${esc(LABEL_NUTRIEN_V2[k] || k)}</th><td>${sel(k)}</td></tr>`).join('')}</tbody></table></div>`;
+    }).join('') + '<p class="hint">— berarti tidak tercantum di sumber, bukan nol. Angka belum dicocokkan dengan kemasan fisik.</p>';
+  }
+  function catatanKualitasMarkup(r) {
+    if (!r || !Array.isArray(r.catatan_kualitas) || !r.catatan_kualitas.length) return '';
+    return `<p class="hint">Catatan kualitas data:</p><ul class="warn-list">${r.catatan_kualitas.map(c => `<li>${esc(c)}</li>`).join('')}</ul>`;
+  }
+  /** Bangun katalog contoh dari dokumen skema v2. Produk bergalat dilewati (tidak ditebak). */
+  function bangunContoh(doc, dimuat) {
+    if (!doc || !Array.isArray(doc.produk) || doc.versi_skema !== 2) throw new Error('Berkas contoh bukan skema katalog v2.');
+    const katalog = {}, produk = [];
+    let dilewati = 0;
+    for (const r of doc.produk) {
+      if (!r || typeof r.id !== 'string' || (SKEMA && SKEMA.validateProduct(r).galat.length)) { dilewati++; continue; }
+      katalog[r.id] = r;
+      const v = M.keTampilanV04(r).produk;
+      v.contoh = true; v.status = 'contoh';
+      produk.push(v);
+    }
+    return { dimuat, sumber: CONTOH_URL, katalog, produk, dilewati };
+  }
+  function muatContohTersimpan() {
+    try {
+      const raw = localStorage.getItem(CONTOH_KEY);
+      if (!raw) return;
+      const s = JSON.parse(raw);
+      state.contoh = bangunContoh({ versi_skema: 2, produk: Object.values(s.katalog || {}) }, s.dimuat);
+    } catch { state.contoh = null; }
+  }
+  async function muatContoh() {
+    try {
+      const res = await fetch(CONTOH_URL, { cache: 'no-cache' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const c = bangunContoh(await res.json(), todayLocal());
+      state.contoh = c;
+      try { localStorage.setItem(CONTOH_KEY, JSON.stringify({ dimuat: c.dimuat, sumber: c.sumber, katalog: c.katalog })); } catch { /* tetap di memori */ }
+      toast(`${c.produk.length} produk contoh dimuat (terpisah dari katalog utama)${c.dilewati ? `; ${c.dilewati} dilewati karena galat` : ''}.`);
+    } catch (err) { toast(`Contoh tidak bisa dimuat: ${err.message}`, 'error'); }
+    render();
+  }
+  function hapusContoh() {
+    state.contoh = null;
+    try { localStorage.removeItem(CONTOH_KEY); } catch { /* abaikan */ }
+    toast('Katalog contoh dihapus. Katalog utama tidak berubah.');
+    render();
+  }
+  function contohMarkup() {
+    const c = state.contoh;
+    const isi = c ? `<p class="muted">${c.produk.length} produk dimuat ${esc(c.dimuat || '')}.</p>
+        <ul class="contoh-list">${c.produk.map(p => `<li><span class="badge contoh">Contoh dari web · belum diverifikasi</span> <strong>${esc(fullName(p))}</strong> <button class="text-btn" data-act="open-product" data-id="${esc(p.id)}">Lihat →</button></li>`).join('')}</ul>
+        <button class="btn ghost danger" data-act="contoh-hapus">Hapus katalog contoh</button>`
+      : '<button class="btn ghost" data-act="contoh-muat">Muat contoh label asli (belum diverifikasi)</button>';
+    return `<section class="card"><h3>Contoh label asli</h3>
+      <p class="muted">16 label dari web (Open Food Facts, toko daring, artikel) untuk mencoba tampilan skema v0.5. Dimuat sebagai katalog contoh <b>terpisah</b>: tidak mengubah katalog utama, keranjang, catatan, atau galeri. Angka belum dicocokkan dengan kemasan fisik dan bisa salah.</p>
+      ${isi}</section>`;
+  }
   function renderProduct() {
-    const p = byId(state.productId);
+    const p = byIdSemua(state.productId);
     if (!p) return `${head('Produk tidak ditemukan')}<button class="btn primary" data-go="catalog">Buka katalog</button>`;
     const k = state.focus, amount = portionAmount(p), u = unit(p);
     const fokus = nilaiPorsi(p, k, amount), focusVal = fokus.v;
@@ -490,23 +574,23 @@
         <div class="focus-switch"><span>Sorot:</span>${seg('focus', N.FOCUS_KEYS.map(key => [key, key === 'carbs' ? 'Karbo' : META[key].label.replace(' total', '')]), k)}</div>
         <div class="tiles">${tiles}</div>
         ${state.portion.mode !== 'serving' ? servingInsight(p) : ''}
-        <div class="row actions">
+        ${p.contoh ? '<p class="hint warn-text">Produk contoh dari web (belum diverifikasi): tidak bisa dicatat, dimasukkan keranjang, atau dibandingkan.</p>' : `<div class="row actions">
           <button class="btn primary" data-act="log" data-id="${esc(p.id)}">Catat yang kumakan</button>
           <button class="btn ghost" data-act="add-basket" data-id="${esc(p.id)}">＋ Keranjang</button>
           <button class="btn ghost" data-act="compare-from" data-id="${esc(p.id)}">⇄ Bandingkan</button>
-        </div>
+        </div>`}
         <p class="hint">Bilah = perkiraan terhadap batas harian dewasa menurut Permenkes 30/2013 (gula 50 g, natrium 2.000 mg). Bukan target pribadi.</p>
       </section>
 
       ${gulaBoxMarkup(p, amount)}
 
-      ${altMarkup(p)}
+      ${p.contoh ? `<details class="card fold" open><summary>Tabel gizi seperti tercatat di sumber</summary>${tabelV2Markup(v2Of(p.id))}</details>` : altMarkup(p)}
 
       <details class="card fold"><summary>Tabel gizi lengkap</summary>
         <div class="table-wrap"><table class="table"><thead><tr><th>Nutrien</th><th>Per sajian<br><small>${fmt(p.servingSize)} ${esc(p.servingUnit)}</small></th><th>Per kemasan<br><small>${fmt(p.packageSize, 0)} ${esc(u)}</small></th><th>Per 100 ${esc(u)}</th></tr></thead><tbody>${table}</tbody></table></div>
         ${mismatch}<p class="hint">— berarti tidak tercantum di label/katalog, bukan nol.</p></details>
       <details class="card fold"><summary>Komposisi & kamus bahan</summary>${ingredientsMarkup(p)}</details>
-      <details class="card fold"><summary>Sumber data</summary><p>${esc(p.sourceNote || 'Sumber belum dicatat.')}</p></details>`;
+      <details class="card fold"><summary>Sumber data</summary><p>${esc(p.sourceNote || 'Sumber belum dicatat.')}</p>${catatanKualitasMarkup(v2Of(p.id))}</details>`;
   }
 
   /* ---------- KATALOG ---------- */
@@ -666,6 +750,7 @@
     const t = rs.lastTiming, sh = state.gallery.shipped;
     return `<button class="back" data-act="back">← Kembali</button>
       ${head('Mode peneliti', 'Kelola foto referensi, ukur kinerja pengenalan, dan ekspor galeri untuk dirilis. Semua diproses di perangkat ini.')}
+      ${contohMarkup()}
       <section class="card"><h3>Status</h3>
         <p>Galeri yang dipakai scan: <b>${ag ? (ag.source === 'lokal' ? 'lokal (perangkat ini)' : 'bawaan (models/gallery.json)') : 'tidak ada'}</b>${ag ? ` · ${ag.g.references.length} foto · τ ${fmt(ag.g.thresholds.tau, 2)} · margin ${fmt(ag.g.thresholds.margin, 2)}` : ''}</p>
         <p class="muted">Galeri bawaan: ${sh ? `${sh.references.length} foto, ${Object.keys(R.gallerySummary(sh)).length} produk${sh.thresholds.calibration?.note ? ` · ${esc(sh.thresholds.calibration.note)}` : ''}` : esc(state.gallery.shippedNote || 'memuat…')}</p>
@@ -979,6 +1064,8 @@
     else if (act === 'clear-photo') { if (state.scan.fileUrl) URL.revokeObjectURL(state.scan.fileUrl); state.scan.fileUrl = null; state.scan.fileName = ''; state.scan.quality = null; state.vision = { status: 'idle', message: '', result: null, timing: null }; render(); }
     else if (act === 'confirm-scan' && byId(state.scan.selectedId)) go('product', { productId: state.scan.selectedId });
     else if (act === 'open-product') go('product', { productId: id });
+    else if (act === 'contoh-muat') muatContoh();
+    else if (act === 'contoh-hapus') { if (confirm('Hapus katalog contoh? Katalog utama tidak berubah.')) hapusContoh(); }
     else if (act === 'back') { if (history.length > 1) history.back(); else go('catalog'); }
     else if (act === 'add-basket') { state.basket[id] = (state.basket[id] || 0) + 1; persist(); toast(`Ditambahkan ke keranjang (${state.basket[id]} kemasan).`); }
     else if (act === 'qty') { const n = (state.basket[id] || 0) + Number(el.dataset.d); if (n > 0) state.basket[id] = n; else delete state.basket[id]; persist(); render(); }
@@ -1075,7 +1162,7 @@
   document.getElementById('theme-toggle').addEventListener('click', () => { applyTheme(state.theme === 'dark' ? 'light' : 'dark'); persist(); });
   document.getElementById('import-input').addEventListener('change', e => importFile(e.target.files?.[0]));
 
-  load(); loadLocalGallery();
+  load(); muatContohTersimpan(); loadLocalGallery();
   loadShippedGallery().then(() => { if (['scan', 'research', 'settings'].includes(state.page)) render(); });
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname))) {
     navigator.serviceWorker.register('sw.js').catch(() => { /* opsional */ });

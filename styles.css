@@ -293,3 +293,6 @@ h4{font:800 14px Manrope,sans-serif;margin:16px 0 4px}
 .ok-text{color:var(--ok);font-weight:700}
 .preview code{font-size:13px}
 .badge{font-size:13px}
+.badge.contoh{background:var(--warn-bg);color:var(--warn);border:1px dashed var(--warn)}
+.contoh-list{list-style:none;padding:0;margin:8px 0 12px}
+.contoh-list li{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}

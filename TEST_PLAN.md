@@ -1,11 +1,11 @@
 # Rencana Uji PilahGizi v0.5.0
 
 ## Otomatis
-- `node --test tests/*.test.js`: 143 unit test, juga dijalankan CI di Node 20 & 22. Rinciannya:
+- `node --test tests/*.test.js`: 144 unit test, juga dijalankan CI di Node 20 & 22. Rinciannya:
   - nutrition 17, recognition 13;
   - catalog-schema 36, ingredient-parser 36, pembekuan 1;
   - consistency-check 11, ingredient-dictionary 14, catalog-migrate 10;
-  - ui-asap 5 (app.js di DOM tiruan; bukan uji browser).
+  - ui-asap 6 (app.js di DOM tiruan; bukan uji browser).
 - `node tools/cek_konsistensi.js`: data web v2 → 2 galat · 3 peringatan (temuan sumber yang sudah diketahui).
 - `node tools/evaluasi_pemecah.js`: skor pemecah. Laporan SET PENGEMBANGAN bukan angka gate. Gate pemecah (akurasi persis ≥ 90% dan diam_diam ≤ 2%) hanya diukur sekali pada set tertahan label fisik, setelah tag `pemecah-beku-v1` (§10.7 `docs/data_dictionary.md`).
 - `node tools/validasi_katalog.js data/contoh_label_asli/contoh_label_asli.v2.json tests/fixtures/katalog_fiktif.json`: harus 0 galat. Per 2026-11-07: contoh v2 16 produk · 0 galat · 22 peringatan · 6 info; FIKTIF 1 produk · 0 · 0.
@@ -79,3 +79,6 @@ Jalankan `python3 serve.py`, buka http://localhost:8000. Untuk 390 px pakai mode
 | 34 | Lebar 390 px di form & halaman produk | Tidak ada scroll horizontal; pratinjau dan jejak hitung terbungkus rapi; teks ≥ 13 px | ☐ | — |
 | 35 | Tema gelap | Kotak jenis gula, jejak, pratinjau terbaca (kontras cukup) | ☐ | ☐ |
 | 36 | Ekspor JSON lalu impor kembali | `katalog_v2` ikut diekspor; setelah impor, halaman produk tetap menampilkan kotak & jejak | ☐ | ☐ |
+| 37 | Pengaturan → Mode peneliti → "Muat contoh label asli (belum diverifikasi)" | 16 produk tampil dengan badge "Contoh dari web · belum diverifikasi"; katalog utama, keranjang, dan catatan tidak berubah | ☐ | ☐ |
+| 38 | Buka contoh Koala March (gizi null) dan NU Green Tea (per 100 ml) | Angka "—", tidak ada tombol Catat/Keranjang/Bandingkan; tabel "seperti tercatat di sumber"; catatan kualitas data tampil | ☐ | ☐ |
+| 39 | Muat ulang halaman, lalu "Hapus katalog contoh" | Contoh tetap ada setelah muat ulang; setelah dihapus, tautan produk contoh kembali ke Scan; katalog utama utuh | ☐ | ☐ |

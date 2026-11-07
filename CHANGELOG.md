@@ -80,8 +80,15 @@
   - validator skema (wajib 0 galat);
   - pemeriksaan sinkron data v2.
 
+### Tambahan: katalog contoh di Mode Peneliti
+- Tombol "Muat contoh label asli (belum diverifikasi)" memuat `data/contoh_label_asli/contoh_label_asli.v2.json` sebagai katalog contoh terpisah (`pilahgizi_contoh_v1`). Katalog utama tidak tertimpa.
+- Setiap produk contoh berbadge "Contoh dari web · belum diverifikasi".
+  - Tabel gizinya tampil apa adanya; null → "—".
+  - Produk contoh tidak bisa dicatat, masuk keranjang, atau dibandingkan.
+- Tombol "Hapus katalog contoh".
+
 ### Hasil & batasan
-- 143 unit test lolos.
+- 144 unit test lolos.
 - Gate v0.5.0 **belum lolos**: menunggu 10 label fisik, kunci jawabannya, dan satu kali jalan pemecah.
 - Uji browser 390/1280 px belum otomatis.
 - Keputusan otomatis yang perlu ditinjau: `docs/decision_log.md` dan `docs/LAPORAN_v0.5.md`.

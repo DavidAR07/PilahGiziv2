@@ -47,7 +47,7 @@ PilahGizi adalah web app (statis, tanpa build step) yang mengenali kemasan makan
 ## Perintah
 ```bash
 python serve.py                     # http://localhost:8000  (Mac: python3)
-node --test tests/*.test.js        # 143 test, harus lolos semua (juga dijalankan CI)
+node --test tests/*.test.js        # 144 test, harus lolos semua (juga dijalankan CI)
 node tools/evaluasi_pemecah.js     # SET PENGEMBANGAN (bukan angka gate) + FIKTIF
 node tools/validasi_katalog.js data/contoh_label_asli/contoh_label_asli.v2.json tests/fixtures/katalog_fiktif.json [--rinci]
 node tools/konversi_contoh_v2.js    # buat ulang contoh_label_asli.v2.json
@@ -59,7 +59,7 @@ Deploy: push ke GitHub → Vercel men-deploy otomatis (paket Hobby, non-komersia
 ## Konvensi
 - Tanpa framework dan tanpa build step. Script dimuat lewat `<script>` biasa; modul murni memakai pola UMD (`module.exports` + `window.X`) agar bisa diuji di Node.
 - Tidak memuat skrip dari CDN (CSP `script-src 'self'`). Library baru → simpan di `vendor/`.
-- localStorage: `pilahgizi_v3` (data app: `products` v0.4 + `katalog_v2` skema v2, `skema_katalog: 2`), `pilahgizi_gallery_local_v1` (galeri Mode Peneliti). Ubah skema → tulis migrasi, jangan buang data lama.
+- localStorage: `pilahgizi_v3` (data app: `products` v0.4 + `katalog_v2` skema v2, `skema_katalog: 2`), `pilahgizi_contoh_v1` (katalog contoh label web, terpisah; hanya dari Mode Peneliti), `pilahgizi_gallery_local_v1` (galeri Mode Peneliti). Ubah skema → tulis migrasi, jangan buang data lama.
 - Angka tampil dengan `Intl.NumberFormat('id-ID')`; pembulatan hanya saat tampil.
 - Setiap fitur baru: tambah unit test untuk logika murni, perbarui `CHANGELOG.md`, `TEST_PLAN.md`, dan bagian Status di file ini.
 - Teks UI singkat dan netral, minimal 13 px, ramah ponsel (tab bawah di ≤ 760 px).
@@ -69,7 +69,8 @@ Deploy: push ke GitHub → Vercel men-deploy otomatis (paket Hobby, non-komersia
 - **v0.4.0 selesai**: scan ML di browser (embedding + kNN), Mode Peneliti, siap Vercel. Hasil uji ML masih DATA SINTETIS (top-1 46/48, 0 salah terima; 1/30 produk asing lolos). Kinerja pada produk asli **belum diketahui**.
 - **v0.5.0: langkah 1–7 selesai secara teknis, GATE BELUM LOLOS.** Commit lokal "v0.5 langkah 3…7" (belum di-push). Ringkasan & daftar tinjauan: `docs/LAPORAN_v0.5.md`.
   - (1) skema dua lapis + validator (`catalog-schema.js`); (2) pemecah, dibekukan di bd04da9; (3) cek konsistensi; (4) kamus nama lain; (5) migrasi v0.4 → v2; (6) UI form katalog + pratinjau, kotak "Jenis gula", jejak hitung, nilai "<" di halaman produk; (7) CI.
-  - Test: 143/143 lolos. SET PENGEMBANGAN pemecah (bukan angka gate): 124/126 benar, diam_diam 0%.
+  - Mode Peneliti bisa memuat `contoh_label_asli.v2.json` sebagai katalog contoh terpisah (badge "Contoh dari web · belum diverifikasi", bisa dihapus).
+  - Test: 144/144 lolos. SET PENGEMBANGAN pemecah (bukan angka gate): 124/126 benar, diam_diam 0%.
   - Gate v0.5.0 menunggu: 10 label fisik dari David (dicocokkan ke kemasan + kunci jawaban dibuat dulu → pemecah dijalankan sekali). Tag `pemecah-beku-v1` tidak terlihat di repo lokal; pembekuan dijaga hash.
   - Banyak keputusan berstatus **"OTOMATIS — perlu ditinjau David"** di `docs/decision_log.md`.
 - Tugas terbuka: cek PerBPOM 6/2024; golongan BTP & daftar INS kamus ke peraturan BTP; acuan %AKG 2150 kkal; uji browser 390/1280 px (Playwright belum ada); penjumlahan "<" di keranjang/harian.
