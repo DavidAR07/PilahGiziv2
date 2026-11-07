@@ -495,6 +495,27 @@ Disetujui David 2026-11-07.
    Simpul tambahan dilaporkan, tetapi belum masuk gate.
 6. Perbaikan setelah itu menjadi versi pemecah baru. Skor set tertahan lama tidak ditimpa. Set tertahan berikutnya harus label baru yang belum pernah dilihat.
 
+
+## 11. Kamus "nama lain" (`ingredient-dictionary.js`, langkah 4)
+
+- Kelompok: `gula`, `karbohidrat_cepat_cerna`, `poliol`, `pemanis_buatan`, `natrium`, `lemak_trans`, plus turunan alergen (kode §5.3). Frasa bahasa Indonesia dan Inggris.
+- **Semua entri `status: "belum_ditinjau"`, `sumber: null`**, karena belum ada peninjau gizi dan belum ada sumber primer. Penjelasan pendek dan netral. Test menolak kata penilaian ("sehat", "berbahaya", …).
+- Pencocokan **frasa terpanjang** pada token kata. Contoh: `sirup jagung tinggi fruktosa` adalah satu entri, bukan `sirup jagung` + `fruktosa`.
+- **Frasa penghalang** mencegah salah cocok: `non-hydrogenated`, `susu kedelai` (→ kedelai, bukan susu), `krimer nabati`, `susu kelapa`.
+- Memindai `tercetak`, **`keterangan_tercetak`** (sumber `keterangan`), dan kode INS. Tabel INS hanya memuat kode yang namanya jelas: senyawa natrium, sulfit, pemanis buatan, poliol.
+- Tanda **ragu** (peringatan `KAMUS_RAGU`, tidak dimasukkan ke daftar "jelas"):
+  - nama bahan di dalam perisa (`Perisa sintetik madu`);
+  - konsentrat buah;
+  - ekstrak malt;
+  - dekstrin;
+  - `terhidrogenasi` tanpa "sebagian";
+  - sulfit (kewajiban label bergantung kadar).
+- `KATA_TERPECAH`: dua elemen bersebelahan yang bila digabung tepat sama dengan satu frasa kamus (mis. `monosodium` + `glutamate`).
+- Kotak "Jenis gula yang ditemukan" (`jenisGula`) menggabungkan:
+  - `kelompok_kamus` hasil kurasi (sumber `kurasi`);
+  - temuan kamus (sumber `kamus`, belum ditinjau). Laktosa yang hanya disebut sebagai keterangan tetap tampil, bertanda "disebut sebagai keterangan".
+- Recall terhadap kunci kurasi v2: semua kelompok dan alergen ditemukan (diuji).
+
 ---
 
 ## Lampiran A — Contoh pemetaan
