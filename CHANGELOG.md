@@ -1,5 +1,37 @@
 # Changelog
 
+## v0.5.1 — 16 November 2026 · fitur pendukung (gate v0.5.0 tetap belum lolos)
+Setiap langkah punya commit lokal "v0.5.1 langkah N". Keputusan "OTOMATIS — perlu ditinjau David" ada di `docs/decision_log.md`.
+
+### Langkah 1: file repo tidak lagi tayang di situs
+- `.vercelignore` berbentuk **daftar izin**: hanya `index.html`, `styles.css`, `*.js` root, `models/`, `vendor/`, `demo_kemasan/`, `data/pilahgizi_katalog_uji_8_produk.json`, `data/contoh/` yang dideploy. `/CLAUDE.md`, `/docs/*`, `/tests/*`, `/tools/*`, `/data/contoh_label_asli/*`, `/TEST_PLAN.md`, `/CHANGELOG.md`, `/PANDUAN.md`, `/.github/*`, `/*.py` (dan `README.md`, `package.json`) → 404.
+- "Muat contoh label asli" membaca salinan `data/contoh/contoh_label_asli.v2.json` (dibuat `tools/konversi_contoh_v2.js`; harus identik, dicek test & CI).
+- `serve.py` membaca `.vercelignore` yang sama: path di luar daftar izin dan isi folder → 404.
+- `tests/akses-deploy.test.js`: menjalankan `serve.py` dan mencocokkan daftar blokir, daftar izin, file yang dimuat aplikasi, dan semua file repo.
+
+### Langkah 2: riwayat "Terakhir dilihat"
+- 10 produk terakhir yang dibuka lewat Scan atau Katalog, di halaman Scan, dengan tombol "Hapus riwayat". Key terpisah `pilahgizi_riwayat_v1`, tidak ikut ekspor. Logika murni `riwayat.js`.
+
+### Langkah 3: keranjang → catatan belanja per tanggal
+- `belanja.js` (murni): entri bertanggal dengan snapshot katalog, total per tanggal, ringkasan "7 hari terakhir" & "bulan ini", migrasi keranjang lama.
+- Halaman Keranjang mengikuti pola Harian (navigasi tanggal, daftar, total) + tabel ringkasan rentang. "＋ Keranjang" membuka lembar jumlah kemasan + tanggal beli (default hari ini); tanggal bisa diubah per entri.
+- Migrasi: keranjang lama → entri bertanggal hari migrasi, catatan "dipindahkan dari keranjang lama, tanggal beli tidak diketahui"; data mentah disimpan di `keranjang_lama`. Field `basket` tidak dipakai lagi. Belanja dan konsumsi tetap terpisah.
+
+### Langkah 4: Harian "Dari keranjangku"
+- Tab di lembar "Catat yang kumakan": belanja 14 hari terakhir (atau 30) yang belum habis, dengan **sisa perkiraan** = kemasan × isi bersih − yang sudah dicatat. Data kurang → "—"; melebihi isi → 0 + peringatan. Tandai "Habis/tidak dipakai".
+- Catatan konsumsi menyimpan `belanjaId` sebagai referensi dan snapshot sendiri.
+
+### Langkah 5: bagikan perbandingan sebagai gambar
+- Tombol "Bagikan gambar" di Bandingkan: PNG 1080 px dari canvas (nama dua produk, nutrien disorot & nutrien lain per kemasan, "Data dari label kemasan · bukan penilaian kesehatan", tanggal, peringatan status data). `navigator.share` dengan file bila didukung, selain itu unduh. Tidak ada yang dikirim ke server. Logika isi di `bagikan.js`.
+
+### Langkah 6: gula dalam sendok teh (fitur penelitian)
+- `gula-sendok.js`: "1 sdt ≈ 4 g", dibulatkan ke ½ sendok, nilai "<" → "< … sdt", nilai kecil → "< ½ sdt". **Default mati**; dinyalakan di Pengaturan atau Mode Peneliti. Field `varian_tampilan.gula` ('gram' / 'gram+sendok') untuk uji A/B v0.8. Alasan & studi Nutrients 2020 di decision log.
+
+### Uji
+- 181 unit test lolos (sebelumnya 144).
+- Uji browser Playwright (`npm run test:browser`, devDependency): 16/16 lolos di 390 px dan 1280 px. Job CI `browser` baru.
+- Versi 0.5.1; cache service worker `pilahgizi-v0.5.1`.
+
 ## v0.5.0 — 7 November 2026 · "Komposisi jujur" (teknis selesai; gate belum lolos)
 
 ### Langkah 1: skema katalog dua lapis (selesai, belum dipakai UI)

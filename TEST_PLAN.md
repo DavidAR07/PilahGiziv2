@@ -44,10 +44,10 @@
 | 8 | Keripik Kentang, sorot Natrium | Keripik Panggang ↓ 44%, "Tapi lebih tinggi: karbohidrat, protein" |
 | 9 | Mi Instan | "Tidak ada alternatif yang dipaksakan" |
 | 10 | Air Mineral | Lemak jenuh dan protein tampil — |
-| 11 | Catat yang kumakan → Simpan | Pindah ke Harian, gula bertambah sesuai porsi, keranjang tidak berubah |
+| 11 | Catat yang kumakan → Simpan | Pindah ke Harian, gula bertambah sesuai porsi, catatan belanja tidak berubah |
 | 12 | Bandingkan Biskuit Gandum vs Oat | 24 g vs 12 g per kemasan, peringatan ukuran sajian berbeda |
 | 13 | Ganti Produk A ke produk bersatuan lain | Produk B menyesuaikan satuan, label satuan di dropdown benar |
-| 14 | Keranjang: 2× Biskuit Gandum + 1× Air Mineral | Gula 48 g, lemak jenuh "Tidak lengkap · Tanpa data: Air Mineral" |
+| 14 | ＋ Keranjang: 2× Biskuit Gandum + 1× Air Mineral (tanggal hari ini) | Keranjang tanggal hari ini: gula 48 g, lemak jenuh "Tidak lengkap · Tanpa data: Air Mineral" (diganti alur per tanggal v0.5.1) |
 | 15 | Tombol kembali browser | Kembali ke halaman sebelumnya |
 | 16 | Tema gelap → muat ulang | Tema tetap gelap |
 | 17 | Buka dengan data v0.2.2 di browser yang sama | Produk buatan sendiri, keranjang, dan catatan dipertahankan; profil hipertensi → sorot Natrium |
@@ -82,3 +82,27 @@ Jalankan `python3 serve.py`, buka http://localhost:8000. Untuk 390 px pakai mode
 | 37 | Pengaturan → Mode peneliti → "Muat contoh label asli (belum diverifikasi)" | 16 produk tampil dengan badge "Contoh dari web · belum diverifikasi"; katalog utama, keranjang, dan catatan tidak berubah | ☐ | ☐ |
 | 38 | Buka contoh Koala March (gizi null) dan NU Green Tea (per 100 ml) | Angka "—", tidak ada tombol Catat/Keranjang/Bandingkan; tabel "seperti tercatat di sumber"; catatan kualitas data tampil | ☐ | ☐ |
 | 39 | Muat ulang halaman, lalu "Hapus katalog contoh" | Contoh tetap ada setelah muat ulang; setelah dihapus, tautan produk contoh kembali ke Scan; katalog utama utuh | ☐ | ☐ |
+
+
+## v0.5.1 — otomatis
+- `node --test tests/*.test.js`: 181 unit test, termasuk `tests/akses-deploy.test.js` (menjalankan `serve.py`: daftar blokir 404, daftar izin 200, tidak ada file repo lain yang lolos), `riwayat`, `belanja` (total per tanggal/rentang, migrasi, sisa), `bagikan`, `gula-sendok`, dan uji asap UI.
+- `npm run test:browser` (Playwright Chromium, `tests-browser/alur.mjs`): alur langkah 2–6 di **390 px dan 1280 px**, cek tidak ada gulir horizontal, teks elemen baru ≥ 13 px, tidak ada galat JavaScript, migrasi keranjang lama, PNG 1080 px. Tangkapan layar di `tests-browser/hasil/` (tidak di-commit; di CI diunggah sebagai artefak).
+
+## Manual v0.5.1 (cek di ponsel sungguhan & 390/1280 px)
+Yang **tidak** bisa diuji Playwright: dialog bagikan asli di ponsel, tampilan gambar di WhatsApp, kamera, Vercel produksi.
+
+| # | Langkah | Hasil yang diharapkan | 390 | 1280 |
+|---:|---|---|:-:|:-:|
+| 40 | **Setelah deploy**: buka `/CLAUDE.md`, `/docs/ROADMAP.md`, `/tests/ui-asap.test.js`, `/serve.py`, `/data/contoh_label_asli/contoh_label_asli.json` di situs Vercel | Semua 404 | ☐ | — |
+| 41 | **Setelah deploy**: Scan foto demo, Mode Peneliti → "Muat contoh label asli" | Pengenalan jalan (ONNX termuat); 16 contoh termuat dari `data/contoh/` | ☐ | ☐ |
+| 42 | Katalog → buka 2 produk; Scan → konfirmasi 1 produk; kembali ke Scan | Baris "Terakhir dilihat" (terbaru di kiri), bisa digeser di ponsel | ☐ | ☐ |
+| 43 | "Hapus riwayat" → muat ulang | Baris hilang dan tetap hilang | ☐ | ☐ |
+| 44 | Produk → ＋ Keranjang → jumlah 2, tanggal kemarin → Simpan | Keranjang tanggal kemarin berisi 2 kemasan; lencana tab hanya menghitung hari ini | ☐ | ☐ |
+| 45 | Keranjang: ubah "Tanggal beli" sebuah entri | Entri pindah ke tanggal baru; ringkasan 7 hari/bulan ini ikut berubah | ☐ | ☐ |
+| 46 | Buka dengan data v0.5.0 yang punya isi keranjang | Entri bertanggal hari ini dengan catatan "dipindahkan dari keranjang lama, tanggal beli tidak diketahui"; localStorage `keranjang_lama` berisi data asli | ☐ | ☐ |
+| 47 | Harian → ＋ Catat → "Dari keranjangku" → Pilih → 175 ml → Simpan | Catatan bertanda "dari keranjangku"; buka lagi: sisa berkurang; "Habis/tidak dipakai" menghilangkan barang | ☐ | ☐ |
+| 48 | Catat dari keranjang melebihi isi (mis. 1.000 ml dari 350 ml) | Sisa "0 ml" + peringatan, bukan angka negatif | ☐ | ☐ |
+| 49 | Bandingkan → "Bagikan gambar" di **ponsel** (Android Chrome / iOS Safari) | Lembar bagikan sistem muncul dengan file PNG; kirim ke WhatsApp → teks terbaca tanpa diperbesar | ☐ | — |
+| 50 | "Bagikan gambar" di desktop | Berkas `pilahgizi-perbandingan-YYYY-MM-DD.png` terunduh (lebar 1080 px) | — | ☐ |
+| 51 | Pengaturan → centang "Tampilkan gula juga sebagai sendok teh" | Produk/Bandingkan/Harian menampilkan ikon sendok + "≈ 8 sdt (1 sdt ≈ 4 g)" untuk Teh Lemon; matikan → hilang | ☐ | ☐ |
+| 52 | Tema gelap pada Keranjang, lembar "Dari keranjangku", ikon sendok | Terbaca, kontras cukup | ☐ | ☐ |

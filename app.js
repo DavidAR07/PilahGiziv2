@@ -1,4 +1,4 @@
-/* PilahGizi Web v0.5.0 — antarmuka sederhana berbasis porsi.
+/* PilahGizi Web v0.5.1 — antarmuka sederhana berbasis porsi.
    Perhitungan ada di nutrition.js (window.PGNutrition). Katalog bawaan adalah data fiktif.
    Pengenalan citra ML belum aktif: identitas produk selalu dipilih dan dikonfirmasi pengguna. */
 (() => {
@@ -10,7 +10,7 @@
   const SDT = window.PGSendok;
   const SKEMA = window.PGCatalogSchema, PEMECAH = window.PGIngredientParser, KAMUS = window.PGKamus, KONSIST = window.PGConsistency;
   const META = N.NUTRIENTS;
-  const VERSION = '0.5.0';
+  const VERSION = '0.5.1';
   const STORAGE_KEY = 'pilahgizi_v3';
   const LEGACY_KEYS = ['pilahgizi_mvp_v2', 'pilahgizi_mvp_v1'];
   /* Katalog contoh label asli (Mode Peneliti): disimpan TERPISAH dari katalog utama, tidak pernah ikut

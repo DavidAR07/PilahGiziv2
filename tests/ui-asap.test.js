@@ -54,7 +54,7 @@ const tunggu = ms => new Promise(r => setTimeout(r, ms));
 test('aplikasi termuat; katalog v2 hasil migrasi tersimpan di samping produk v0.4', () => {
   const app = bootApp();
   const s = app.simpanan();
-  assert.equal(s.version, '0.5.0');
+  assert.equal(s.version, '0.5.1');
   assert.equal(s.skema_katalog, 2);
   assert.equal(Object.keys(s.katalog_v2).length, s.products.length);
   assert.ok(s.products.every(p => typeof p.packageSize === 'number'), 'produk v0.4 tetap utuh');
