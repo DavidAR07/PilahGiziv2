@@ -10,7 +10,7 @@ const path = require('path');
 const vm = require('vm');
 
 const ROOT = path.join(__dirname, '..');
-const BERKAS = ['nutrition.js', 'riwayat.js', 'catalog-schema.js', 'catalog-migrate.js', 'ingredient-parser.js', 'ingredient-dictionary.js', 'consistency-check.js', 'recognition.js', 'vision.js', 'app.js'];
+const BERKAS = ['nutrition.js', 'riwayat.js', 'belanja.js', 'catalog-schema.js', 'catalog-migrate.js', 'ingredient-parser.js', 'ingredient-dictionary.js', 'consistency-check.js', 'recognition.js', 'vision.js', 'app.js'];
 
 function bootApp(simpananAwal = null, opsi = {}) {
   class El {
@@ -67,7 +67,14 @@ test('migrasi data v0.4 yang sudah tersimpan: produk, keranjang, catatan diperta
   const app = bootApp(v04);
   const s = app.simpanan();
   assert.equal(s.products.length, v04.products.length);
-  assert.deepEqual(s.basket, { 'user-lama': 2 });
+  assert.ok(!('basket' in s), 'keranjang akumulatif tidak dipakai lagi');
+  assert.deepEqual(s.keranjang_lama.isi, { 'user-lama': 2 }, 'data keranjang lama tidak dibuang');
+  assert.equal(s.belanja.length, 1);
+  assert.equal(s.belanja[0].productId, 'user-lama');
+  assert.equal(s.belanja[0].qty, 2);
+  assert.equal(s.belanja[0].catatan, 'dipindahkan dari keranjang lama, tanggal beli tidak diketahui');
+  assert.equal(s.skema_belanja, 1);
+  assert.equal(bootApp(s).simpanan().belanja.length, 1, 'migrasi hanya sekali');
   assert.equal(s.consumption.length, 1);
   assert.equal(s.focus, 'sodium');
   assert.equal(s.theme, 'dark');
@@ -206,4 +213,49 @@ test('v0.5.1 riwayat: buka dari Scan & Katalog → "Terakhir dilihat" di halaman
   app.aksi('riwayat-hapus');
   assert.equal(app.store.get('pilahgizi_riwayat_v1'), undefined);
   assert.ok(!/Terakhir dilihat/.test(app.els.page.innerHTML));
+});
+
+const klik = (app, dataset) => { for (const f of app.document._doc.click || []) f({ target: { closest: sel => (sel === '[data-act]' ? { dataset } : null) }, preventDefault() {} }); };
+
+test('v0.5.1 belanja: ＋ Keranjang → lembar catat belanja → halaman Keranjang per tanggal + ringkasan', () => {
+  const app = bootApp();
+  const d0 = new Date(), hariIni = `${d0.getFullYear()}-${String(d0.getMonth() + 1).padStart(2, '0')}-${String(d0.getDate()).padStart(2, '0')}`;
+  app.pindah('#product/demo-teh-lemon');
+  app.aksi('add-basket', 'demo-teh-lemon');
+  assert.match(app.els.sheet.innerHTML, /Catat belanja/);
+  assert.match(app.els.sheet.innerHTML, /Tanggal beli/);
+  app.document.getElementById('beli-date').value = hariIni;
+  for (const f of app.els.sheet.listeners.submit) f({ preventDefault() {} });
+  let s = app.simpanan();
+  assert.equal(s.belanja.length, 1);
+  assert.equal(s.belanja[0].qty, 1);
+  assert.equal(s.belanja[0].date, hariIni);
+  assert.equal(s.belanja[0].catalogSnapshot.id, 'demo-teh-lemon');
+  assert.equal(s.consumption.length, 0, 'belanja tidak masuk catatan konsumsi');
+  let html = app.pindah('#basket');
+  assert.match(html, /Teh Lemon/);
+  assert.match(teksSaja(html), /Total belanja tanggal ini/);
+  assert.match(teksSaja(html), /7 hari terakhir/);
+  assert.match(teksSaja(html), /Bulan ini/);
+  assert.match(teksSaja(html), /Gula total 32 g/);
+  const id = s.belanja[0].id;
+  klik(app, { act: 'beli-qty', id, d: '1' });
+  assert.equal(app.simpanan().belanja[0].qty, 2);
+  assert.match(teksSaja(app.els.page.innerHTML), /Gula total 64 g/);
+  // Ubah tanggal beli → entri pindah dari tanggal ini.
+  for (const f of app.els.page.listeners.change) f({ target: { id: '', dataset: { beliTgl: id }, value: '2026-11-01', closest: () => null } });
+  assert.equal(app.simpanan().belanja[0].date, '2026-11-01');
+  assert.match(teksSaja(app.els.page.innerHTML), /Belum ada belanja di tanggal ini/);
+});
+
+test('v0.5.1 belanja: entri bernilai kosong → "Tidak lengkap", bukan 0', () => {
+  const app = bootApp();
+  app.pindah('#product/demo-air-mineral');
+  app.aksi('add-basket', 'demo-air-mineral');
+  const d = new Date(), hariIni = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  app.document.getElementById('beli-date').value = hariIni;
+  for (const f of app.els.sheet.listeners.submit) f({ preventDefault() {} });
+  const t = teksSaja(app.pindah('#basket'));
+  assert.match(t, /Lemak jenuh Tidak lengkap/);
+  assert.match(t, /Tanpa data: Air Mineral/);
 });
