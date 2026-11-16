@@ -688,10 +688,97 @@
         <div class="duel"><div><small>${esc(a.name)} · 1 kemasan</small><strong>${val(pa, k)}</strong>${refBar(k, pa, 'short')}</div><div><small>${esc(b.name)} · 1 kemasan</small><strong>${val(pb, k)}</strong>${refBar(k, pb, 'short')}</div></div>
         <div class="insight">${verdict}</div>
         <div class="focus-switch"><span>Sorot:</span>${seg('focus', N.FOCUS_KEYS.map(key => [key, key === 'carbs' ? 'Karbo' : META[key].label.replace(' total', '')]), k)}</div>
+        <div class="row share-row"><button class="btn ghost" data-act="bagikan-gambar">Bagikan gambar</button><small class="muted">PNG per kemasan, dibuat di perangkat ini. Tanpa data pribadi.</small></div>
       </section>
       <section class="card"><div class="row between"><h3>Semua nutrien</h3>${seg('basis', [['package', 'Per kemasan'], ['serving', 'Per sajian'], ['100', `Per 100 ${u}`]], basis)}</div>
         <div class="table-wrap"><table class="table compare"><thead><tr><th>Nutrien</th><th>${esc(a.name)}</th><th>${esc(b.name)}</th></tr></thead><tbody>${rows}</tbody></table></div>
         ${notes.map(n => `<p class="hint warn-text">${esc(n)}</p>`).join('')}<p class="hint">— berarti tidak tercantum, bukan nol. Perbandingan satu nutrien bukan penilaian kesehatan keseluruhan.</p></section>`;
+  }
+
+  /* ---------- BAGIKAN PERBANDINGAN SEBAGAI GAMBAR (v0.5.1) ----------
+     Gambar PNG 1080 px dibuat dengan canvas di perangkat; tidak ada yang dikirim ke server. */
+  const FONT = (berat, ukuran) => `${berat} ${ukuran}px "DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif`;
+  /** Gambar (atau hanya ukur bila !gambar) isi perbandingan. Mengembalikan tinggi total. */
+  function tataGambar(ctx, isi, gambar) {
+    const W = PGBagikan.LEBAR, P = 72, GAP = 40, KOL = (W - 2 * P - GAP) / 2;
+    const C = { bg: '#f5f7f3', kartu: '#ffffff', hutan: '#1c4939', daun: '#b9d28c', teks: '#22322a', redup: '#5c6b61', garis: '#dfe7dc', sorot: '#e8f1df', warn: '#7a5410' };
+    const teks = (t, x, y, font, warna, align = 'left') => { if (!gambar) return; ctx.font = font; ctx.fillStyle = warna; ctx.textAlign = align; ctx.textBaseline = 'top'; ctx.fillText(t, x, y); };
+    const kotak = (x, y, w, h, warna, r = 24) => { if (!gambar) return; ctx.fillStyle = warna; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); ctx.fill(); };
+    const bungkus = (t, font, maks) => { ctx.font = font; return PGBagikan.bungkus(t, maks, s => ctx.measureText(s).width); };
+    let y = 0;
+    // Kepala
+    kotak(0, 0, W, 170, C.hutan, 0);
+    teks('PilahGizi', P, 40, FONT(800, 50), C.daun);
+    teks(isi.judul, P, 104, FONT(600, 34), '#ffffff');
+    y = 210;
+    // Dua produk
+    const tinggiProduk = isi.produk.map(pr => bungkus(pr.nama, FONT(700, 42), KOL).length * 52 + bungkus(pr.sub, FONT(400, 30), KOL).length * 40);
+    const hProduk = Math.max(...tinggiProduk) + 56;
+    isi.produk.forEach((pr, i) => {
+      const x = P + i * (KOL + GAP);
+      teks(i === 0 ? 'Produk A' : 'Produk B', x, y, FONT(700, 28), C.redup);
+      let yy = y + 44;
+      for (const l of bungkus(pr.nama, FONT(700, 42), KOL)) { teks(l, x, yy, FONT(700, 42), C.teks); yy += 52; }
+      for (const l of bungkus(pr.sub, FONT(400, 30), KOL)) { teks(l, x, yy, FONT(400, 30), C.redup); yy += 40; }
+    });
+    y += hProduk + 20;
+    // Nutrien yang disorot
+    const hSorot = 210;
+    kotak(P - 24, y, W - 2 * P + 48, hSorot, C.sorot);
+    teks(`${isi.sorot.label} · per kemasan`, P, y + 26, FONT(700, 32), C.hutan);
+    isi.produk.forEach((_, i) => teks(i === 0 ? isi.sorot.a : isi.sorot.b, P + i * (KOL + GAP), y + 82, FONT(800, 80), C.teks));
+    y += hSorot + 40;
+    // Nutrien lain
+    const KL = 360, KV = (W - 2 * P - KL) / 2;
+    teks('Nutrien lain · per kemasan', P, y, FONT(700, 32), C.redup);
+    teks('A', P + KL + KV - 24, y + 4, FONT(700, 28), C.redup, 'right');
+    teks('B', W - P, y + 4, FONT(700, 28), C.redup, 'right');
+    y += 56;
+    for (const r of isi.lain) {
+      if (gambar) { ctx.fillStyle = C.garis; ctx.fillRect(P, y, W - 2 * P, 2); }
+      teks(r.label, P, y + 20, FONT(500, 34), C.teks);
+      teks(r.a, P + KL + KV - 24, y + 20, FONT(700, 34), C.teks, 'right');
+      teks(r.b, W - P, y + 20, FONT(700, 34), C.teks, 'right');
+      y += 78;
+    }
+    y += 24;
+    // Catatan wajib, peringatan data, tanggal
+    if (gambar) { ctx.fillStyle = C.garis; ctx.fillRect(P, y, W - 2 * P, 2); }
+    y += 30;
+    for (const l of bungkus(isi.catatan, FONT(700, 32), W - 2 * P)) { teks(l, P, y, FONT(700, 32), C.hutan); y += 44; }
+    for (const c of [...isi.catatanLain, isi.status].filter(Boolean)) for (const l of bungkus(c, FONT(400, 28), W - 2 * P)) { teks(l, P, y, FONT(400, 28), c === isi.status ? C.warn : C.redup); y += 38; }
+    teks(`Dibuat ${isi.tanggal} · PilahGizi`, P, y + 8, FONT(400, 28), C.redup);
+    return y + 8 + 38 + 56;
+  }
+  function gambarPerbandingan(isi) {
+    const c = document.createElement('canvas'), ctx = c.getContext('2d');
+    c.width = PGBagikan.LEBAR; c.height = 10;
+    const h = Math.ceil(tataGambar(ctx, isi, false));
+    c.height = h;
+    ctx.fillStyle = '#f5f7f3'; ctx.fillRect(0, 0, c.width, h);
+    tataGambar(ctx, isi, true);
+    return c;
+  }
+  async function bagikanGambar() {
+    const a = byId(state.compare.a), b = byId(state.compare.b);
+    if (!a || !b || !window.PGBagikan) return toast('Pilih dua produk dulu.', 'error');
+    try {
+      const tanggal = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date());
+      const isi = PGBagikan.isiPerbandingan(a, b, state.focus, N, (v, k) => val(v, k), tanggal);
+      try { await document.fonts?.ready; } catch { /* abaikan */ }
+      const kanvas = gambarPerbandingan(isi);
+      const blob = await new Promise((res, rej) => kanvas.toBlob(x => (x ? res(x) : rej(new Error('Gambar gagal dibuat.'))), 'image/png'));
+      const nama = PGBagikan.namaBerkas(todayLocal());
+      const file = typeof File === 'function' ? new File([blob], nama, { type: 'image/png' }) : null;
+      if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ files: [file], title: 'Perbandingan PilahGizi' }); return; }
+        catch (err) { if (err && err.name === 'AbortError') return; /* lanjut unduh */ }
+      }
+      const url = URL.createObjectURL(blob);
+      const el = document.createElement('a'); el.href = url; el.download = nama; document.body.appendChild(el); el.click(); el.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      toast('Gambar diunduh.');
+    } catch (err) { toast(`Gambar tidak bisa dibuat: ${err.message}`, 'error'); }
   }
 
   /* ---------- KERANJANG = catatan belanja per tanggal (v0.5.1) ---------- */
@@ -1188,6 +1275,7 @@
     else if (act === 'contoh-hapus') { if (confirm('Hapus katalog contoh? Katalog utama tidak berubah.')) hapusContoh(); }
     else if (act === 'back') { if (history.length > 1) history.back(); else go('catalog'); }
     else if (act === 'add-basket') openBelanjaSheet(id);
+    else if (act === 'bagikan-gambar') bagikanGambar();
     else if (act === 'beli-qty') ubahBelanja(id, e => B.ubahJumlah(e, e.qty + Number(el.dataset.d)));
     else if (act === 'beli-habis') ubahBelanja(id, e => B.tandaiHabis(e, el.dataset.v !== '0'));
     else if (act === 'beli-del') { if (confirm('Hapus entri belanja ini? Catatan makan yang sudah ada tidak ikut terhapus.')) { state.belanja = state.belanja.filter(x => !x || x.id !== id); persist(); render(); toast('Entri belanja dihapus.'); } }

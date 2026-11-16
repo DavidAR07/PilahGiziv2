@@ -332,3 +332,5 @@ h4{font:800 14px Manrope,sans-serif;margin:16px 0 4px}
 .kk-chosen{padding:10px 12px;border-radius:12px;background:var(--surface-2);margin:10px 0}
 .kk-chosen p{margin:2px 0}
 .sheet .seg{margin:4px 0 10px}
+.share-row{align-items:center;gap:8px 12px;flex-wrap:wrap;margin-top:12px}
+.share-row small{font-size:13px}

@@ -10,7 +10,7 @@ const path = require('path');
 const vm = require('vm');
 
 const ROOT = path.join(__dirname, '..');
-const BERKAS = ['nutrition.js', 'riwayat.js', 'belanja.js', 'catalog-schema.js', 'catalog-migrate.js', 'ingredient-parser.js', 'ingredient-dictionary.js', 'consistency-check.js', 'recognition.js', 'vision.js', 'app.js'];
+const BERKAS = ['nutrition.js', 'riwayat.js', 'belanja.js', 'bagikan.js', 'catalog-schema.js', 'catalog-migrate.js', 'ingredient-parser.js', 'ingredient-dictionary.js', 'consistency-check.js', 'recognition.js', 'vision.js', 'app.js'];
 
 function bootApp(simpananAwal = null, opsi = {}) {
   class El {
@@ -292,4 +292,9 @@ test('v0.5.1 Harian: catat dari "Dari keranjangku" → belanjaId tersimpan, sisa
   klikSheet(sel => (sel === '[data-habis-beli]' ? { dataset: { habisBeli: beliId } } : null));
   assert.equal(app.simpanan().belanja[0].habis, true);
   assert.match(teksSaja(app.els.sheet.innerHTML), /Belum ada belanja/);
+});
+
+test('v0.5.1 Bandingkan: tombol "Bagikan gambar" ada', () => {
+  const app = bootApp();
+  assert.match(app.pindah('#compare'), /data-act="bagikan-gambar"/);
 });
