@@ -10,7 +10,7 @@ const path = require('path');
 const vm = require('vm');
 
 const ROOT = path.join(__dirname, '..');
-const BERKAS = ['nutrition.js', 'catalog-schema.js', 'catalog-migrate.js', 'ingredient-parser.js', 'ingredient-dictionary.js', 'consistency-check.js', 'recognition.js', 'vision.js', 'app.js'];
+const BERKAS = ['nutrition.js', 'riwayat.js', 'catalog-schema.js', 'catalog-migrate.js', 'ingredient-parser.js', 'ingredient-dictionary.js', 'consistency-check.js', 'recognition.js', 'vision.js', 'app.js'];
 
 function bootApp(simpananAwal = null, opsi = {}) {
   class El {
@@ -188,4 +188,22 @@ test('Mode Peneliti: muat contoh label asli sebagai katalog TERPISAH; badge, "â€
   const setelahHapus = app.pindah('#product/real-koala-march-strawberry-37g');
   assert.ok(!/Contoh dari web/.test(setelahHapus), 'produk contoh tidak bisa dibuka lagi');
   assert.match(setelahHapus, /Kenali produkmu/, 'kembali ke halaman Scan');
+});
+
+test('v0.5.1 riwayat: buka dari Scan & Katalog â†’ "Terakhir dilihat" di halaman Scan; hapus riwayat', () => {
+  const app = bootApp();
+  assert.ok(!/Terakhir dilihat/.test(app.pindah('#scan')), 'kosong: baris tidak tampil');
+  app.ctx.location.hash = '#catalog'; for (const f of app.ctx._win.popstate) f();
+  app.aksi('open-product', 'demo-teh-lemon');
+  app.pindah('#catalog');
+  app.aksi('open-product', 'demo-mi-instan');
+  const html = app.pindah('#scan');
+  assert.match(html, /Terakhir dilihat/);
+  assert.ok(html.indexOf('Mi Instan') < html.indexOf('Teh Lemon'), 'terbaru di depan');
+  const simpan = JSON.parse(app.store.get('pilahgizi_riwayat_v1'));
+  assert.deepEqual(simpan.map(e => e.productId), ['demo-mi-instan', 'demo-teh-lemon']);
+  assert.ok(!('riwayat' in app.simpanan()), 'riwayat tidak masuk data app/ekspor');
+  app.aksi('riwayat-hapus');
+  assert.equal(app.store.get('pilahgizi_riwayat_v1'), undefined);
+  assert.ok(!/Terakhir dilihat/.test(app.els.page.innerHTML));
 });

@@ -296,3 +296,14 @@ h4{font:800 14px Manrope,sans-serif;margin:16px 0 4px}
 .badge.contoh{background:var(--warn-bg);color:var(--warn);border:1px dashed var(--warn)}
 .contoh-list{list-style:none;padding:0;margin:8px 0 12px}
 .contoh-list li{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+
+/* ---------- v0.5.1: terakhir dilihat ---------- */
+.recent{margin:0 0 16px;min-width:0}
+.recent-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+.recent-head h2{font-size:16px}
+.recent-row{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch}
+.recent-item{flex:0 0 auto;max-width:200px;text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:9px 12px;scroll-snap-align:start;display:flex;flex-direction:column;gap:1px}
+.recent-item:hover{background:var(--surface-2)}
+.recent-item strong{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.recent-item small{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.recent .hint{margin-top:4px}

@@ -5,6 +5,7 @@
   'use strict';
   const N = window.PGNutrition;
   const M = window.PGMigrasi;
+  const RW = window.PGRiwayat;
   const SKEMA = window.PGCatalogSchema, PEMECAH = window.PGIngredientParser, KAMUS = window.PGKamus, KONSIST = window.PGConsistency;
   const META = N.NUTRIENTS;
   const VERSION = '0.5.0';
@@ -13,6 +14,8 @@
   /* Katalog contoh label asli (Mode Peneliti): disimpan TERPISAH dari katalog utama, tidak pernah ikut
      keranjang, catatan, bandingkan, alternatif, atau galeri. */
   const CONTOH_KEY = 'pilahgizi_contoh_v1';
+  /* Riwayat "Terakhir dilihat" (v0.5.1): hanya di perangkat, key terpisah, tidak ikut ekspor. */
+  const RIWAYAT_KEY = 'pilahgizi_riwayat_v1';
   const CONTOH_URL = 'data/contoh/contoh_label_asli.v2.json'; // salinan; data/contoh_label_asli/ tidak dideploy
   const SIM_NOTE = 'DATA SIMULASI/FIKTIF untuk pengujian fungsi PilahGizi. Bukan data label produk komersial.';
 
@@ -47,7 +50,7 @@
     productId: '', portion: { mode: 'package', custom: '' },
     catalog: { q: '', cat: 'Semua' },
     compare: { a: '', b: '', basis: 'package' },
-    dailyDate: todayLocal(), sheet: null
+    dailyDate: todayLocal(), sheet: null, riwayat: []
   };
   const page = document.getElementById('page');
   const sheetBackdrop = document.getElementById('sheet-backdrop');
@@ -169,6 +172,17 @@
     }
     const count = Object.values(state.basket).reduce((s, q) => s + q, 0);
     const el = document.getElementById('basket-count'); el.textContent = count; el.hidden = !count;
+  }
+  function muatRiwayat() {
+    try { state.riwayat = RW.bersihkan(JSON.parse(localStorage.getItem(RIWAYAT_KEY) || '[]')); } catch { state.riwayat = []; }
+  }
+  function simpanRiwayat() {
+    try { if (state.riwayat.length) localStorage.setItem(RIWAYAT_KEY, JSON.stringify(state.riwayat)); else localStorage.removeItem(RIWAYAT_KEY); } catch { /* tetap di memori */ }
+  }
+  /** Catat produk yang dibuka lewat Scan atau Katalog. Produk contoh (Mode Peneliti) tidak dicatat. */
+  function catatRiwayat(productId, via) {
+    if (!byId(productId)) return;
+    state.riwayat = RW.catat(state.riwayat, productId, via); simpanRiwayat();
   }
   function applyTheme(t) {
     state.theme = t === 'dark' ? 'dark' : 'light';
@@ -320,6 +334,7 @@
     const sel = byId(s.selectedId);
     const hasMl = state.vision.status === 'done' && state.vision.result;
     return `${head('Kenali produkmu', 'Foto kemasan, periksa kandidatnya, lalu lihat berapa gizi yang benar-benar kamu konsumsi.')}
+      ${riwayatMarkup()}
       <div class="grid-2">
         <section class="card"><div class="step"><span>1</span>Foto kemasan</div>
           <input id="photo-input" type="file" accept="image/png,image/jpeg,image/webp" capture="environment" hidden>${photo}
@@ -332,6 +347,13 @@
           <button class="btn primary block" data-act="confirm-scan" ${sel ? '' : 'disabled'}>${sel ? `Ya, ini ${esc(sel.name)} ${fmt(sel.packageSize, 0)} ${esc(unit(sel))} →` : 'Pilih produk dulu'}</button>
           <p class="hint">Cocokkan merek, varian, <b>dan ukuran</b> dengan kemasan di tanganmu.</p></section>
       </div>`;
+  }
+  function riwayatMarkup() {
+    const daftar = RW.yangAda(state.riwayat, id => !!byId(id));
+    if (!daftar.length) return '';
+    return `<section class="recent" aria-label="Terakhir dilihat"><div class="recent-head"><h2>Terakhir dilihat</h2><button class="text-btn danger" data-act="riwayat-hapus">Hapus riwayat</button></div>
+      <div class="recent-row">${daftar.map(e => { const p = byId(e.productId); return `<button type="button" class="recent-item" data-act="riwayat-buka" data-id="${esc(p.id)}"><strong>${esc(p.name)}</strong><small>${esc(p.variant)} · ${fmt(p.packageSize, 0)} ${esc(unit(p))}</small></button>`; }).join('')}</div>
+      <p class="hint">Disimpan di perangkat ini saja (maks. ${RW.MAKS} produk).</p></section>`;
   }
   function analyzePhoto(url) {
     const img = new Image();
@@ -1062,8 +1084,10 @@
     const act = el.dataset.act, id = el.dataset.id;
     if (act === 'choose-photo') document.getElementById('photo-input')?.click();
     else if (act === 'clear-photo') { if (state.scan.fileUrl) URL.revokeObjectURL(state.scan.fileUrl); state.scan.fileUrl = null; state.scan.fileName = ''; state.scan.quality = null; state.vision = { status: 'idle', message: '', result: null, timing: null }; render(); }
-    else if (act === 'confirm-scan' && byId(state.scan.selectedId)) go('product', { productId: state.scan.selectedId });
-    else if (act === 'open-product') go('product', { productId: id });
+    else if (act === 'confirm-scan' && byId(state.scan.selectedId)) { catatRiwayat(state.scan.selectedId, 'scan'); go('product', { productId: state.scan.selectedId }); }
+    else if (act === 'open-product') { if (state.page === 'catalog') catatRiwayat(id, 'katalog'); go('product', { productId: id }); }
+    else if (act === 'riwayat-buka') { catatRiwayat(id, 'scan'); go('product', { productId: id }); }
+    else if (act === 'riwayat-hapus') { if (confirm('Hapus riwayat "Terakhir dilihat" di perangkat ini?')) { state.riwayat = []; simpanRiwayat(); render(); toast('Riwayat dihapus.'); } }
     else if (act === 'contoh-muat') muatContoh();
     else if (act === 'contoh-hapus') { if (confirm('Hapus katalog contoh? Katalog utama tidak berubah.')) hapusContoh(); }
     else if (act === 'back') { if (history.length > 1) history.back(); else go('catalog'); }
@@ -1092,8 +1116,8 @@
     else if (act === 'export') exportData();
     else if (act === 'import') document.getElementById('import-input').click();
     else if (act === 'reset') {
-      if (!confirm('Reset menghapus produk tambahan, keranjang, dan catatan. Lanjutkan?')) return;
-      state.products = copy(seedProducts); lengkapiKatalogV2(null); state.basket = {}; state.consumption = []; persist(); toast('Data demo dikembalikan.'); go('scan');
+      if (!confirm('Reset menghapus produk tambahan, keranjang, catatan, dan riwayat. Lanjutkan?')) return;
+      state.products = copy(seedProducts); lengkapiKatalogV2(null); state.basket = {}; state.consumption = []; state.riwayat = []; simpanRiwayat(); persist(); toast('Data demo dikembalikan.'); go('scan');
     }
   });
   page.addEventListener('input', e => {
@@ -1162,7 +1186,7 @@
   document.getElementById('theme-toggle').addEventListener('click', () => { applyTheme(state.theme === 'dark' ? 'light' : 'dark'); persist(); });
   document.getElementById('import-input').addEventListener('change', e => importFile(e.target.files?.[0]));
 
-  load(); muatContohTersimpan(); loadLocalGallery();
+  load(); muatRiwayat(); muatContohTersimpan(); loadLocalGallery();
   loadShippedGallery().then(() => { if (['scan', 'research', 'settings'].includes(state.page)) render(); });
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname))) {
     navigator.serviceWorker.register('sw.js').catch(() => { /* opsional */ });
