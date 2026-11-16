@@ -7,6 +7,7 @@
   const M = window.PGMigrasi;
   const RW = window.PGRiwayat;
   const B = window.PGBelanja;
+  const SDT = window.PGSendok;
   const SKEMA = window.PGCatalogSchema, PEMECAH = window.PGIngredientParser, KAMUS = window.PGKamus, KONSIST = window.PGConsistency;
   const META = N.NUTRIENTS;
   const VERSION = '0.5.0';
@@ -51,7 +52,9 @@
     productId: '', portion: { mode: 'package', custom: '' },
     catalog: { q: '', cat: 'Semua' },
     compare: { a: '', b: '', basis: 'package' },
-    dailyDate: todayLocal(), belanjaDate: todayLocal(), sheet: null, riwayat: []
+    dailyDate: todayLocal(), belanjaDate: todayLocal(), sheet: null, riwayat: [],
+    /* Varian tampilan (v0.5.1): disiapkan untuk uji A/B Mode Uji Pengguna (v0.8). gula: 'gram' (bawaan) | 'gram+sendok'. */
+    varian: { gula: 'gram' }
   };
   const page = document.getElementById('page');
   const sheetBackdrop = document.getElementById('sheet-backdrop');
@@ -101,6 +104,16 @@
     if (p.status === 'verified') return '<span class="badge ok">Terverifikasi</span>';
     if (p.status === 'demo') return '<span class="badge sim">Data simulasi</span>';
     return '<span class="badge warn">Belum diverifikasi</span>';
+  }
+  /* Gula dalam sendok teh (fitur penelitian, default mati). Hanya tampil untuk varian 'gram+sendok'. */
+  const IKON_SDT = '<svg viewBox="0 0 24 48" class="sdt-i" aria-hidden="true"><ellipse cx="12" cy="11" rx="7.5" ry="10"/><rect x="10" y="20" width="4" height="26" rx="2"/></svg>';
+  const IKON_SDT_SETENGAH = '<svg viewBox="0 0 24 48" class="sdt-i" aria-hidden="true"><ellipse cx="12" cy="11" rx="6.7" ry="9.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M4.5 11 A7.5 10 0 0 0 19.5 11 Z"/><rect x="10" y="20" width="4" height="26" rx="2"/></svg>';
+  function sendokMarkup(gram, kurangDari = false, kecil = false) {
+    if (!SDT || state.varian.gula !== 'gram+sendok') return '';
+    const r = SDT.hitung(gram, { kurangDari });
+    if (!r) return '';
+    const ikon = IKON_SDT.repeat(r.penuh) + (r.setengah ? IKON_SDT_SETENGAH : '') + (r.lebih ? '<span class="sdt-lebih">…</span>' : '');
+    return `<div class="sdt ${kecil ? 'kecil' : ''}" role="img" aria-label="${esc(r.teks.replace('sdt', 'sendok teh'))}">${kecil ? '' : `<span class="sdt-ikon">${ikon}</span>`}<span class="sdt-teks">${esc(r.teks)}</span> <small class="muted">(${esc(SDT.ASUMSI)})</small></div>`;
   }
   function refBar(key, value, label = 'long') {
     const share = N.referenceShare(key, value), ref = N.DAILY_REFERENCE[key];
@@ -156,6 +169,7 @@
         state.consumption = Array.isArray(s.consumption) ? s.consumption : [];
         state.focus = N.FOCUS_KEYS.includes(s.focus) ? s.focus : 'sugar';
         state.theme = s.theme === 'dark' ? 'dark' : 'light';
+        state.varian = { gula: SDT.varianSah(s.varian_tampilan?.gula) };
         pindahBelanja = muatBelanja(s);
       } else {
         const legacyKey = LEGACY_KEYS.find(k => localStorage.getItem(k));
@@ -179,7 +193,7 @@
   let storageWarned = false;
   function persist(warn = true) {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: VERSION, products: state.products, skema_katalog: 2, katalog_v2: state.katalogV2, skema_belanja: 1, belanja: state.belanja, ...(state.keranjangLama ? { keranjang_lama: state.keranjangLama } : {}), consumption: state.consumption, focus: state.focus, theme: state.theme }));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: VERSION, products: state.products, skema_katalog: 2, katalog_v2: state.katalogV2, skema_belanja: 1, belanja: state.belanja, ...(state.keranjangLama ? { keranjang_lama: state.keranjangLama } : {}), consumption: state.consumption, focus: state.focus, theme: state.theme, varian_tampilan: state.varian }));
     } catch {
       if (warn && !storageWarned) { storageWarned = true; toast('Penyimpanan browser tidak tersedia. Jalankan lewat http://localhost:8000 agar data tersimpan.', 'error'); }
     }
@@ -464,7 +478,7 @@
     if (v !== null) return { v, teks: val(v, key) };
     const kd = kurangDariOf(p)[key];
     const t = kd !== undefined ? N.trace(p, key, amount, kd) : null;
-    if (t && t.ok && t.kurangDari) return { v: null, teks: `&lt; ${fmt(t.hasil)} ${META[key].unit}` };
+    if (t && t.ok && t.kurangDari) return { v: null, kd: t.hasil, teks: `&lt; ${fmt(t.hasil)} ${META[key].unit}` };
     return { v: null, teks: '—' };
   }
   function jejakMarkup(p, key, amount) {
@@ -587,7 +601,7 @@
     const fokus = nilaiPorsi(p, k, amount), focusVal = fokus.v;
     const tiles = N.KEYS.filter(key => key !== k).map(key => {
       const n = nilaiPorsi(p, key, amount);
-      return `<div class="tile"><small>${META[key].label}</small><strong>${n.teks}</strong>${key === 'sodium' || key === 'sugar' ? refBar(key, n.v, 'short') : ''}</div>`;
+      return `<div class="tile"><small>${META[key].label}</small><strong>${n.teks}</strong>${key === 'sugar' ? sendokMarkup(n.v ?? n.kd ?? null, n.v === null && n.kd !== undefined, true) : ''}${key === 'sodium' || key === 'sugar' ? refBar(key, n.v, 'short') : ''}</div>`;
     }).join('');
     const table = N.KEYS.map(key => `<tr><th>${META[key].label}</th><td>${val(N.perServing(p, key), key)}</td><td>${val(N.perPackage(p, key), key)}</td><td>${val(N.per100(p, key), key)}</td></tr>`).join('');
     const mismatch = N.servingsMismatch(p) ? `<p class="hint warn-text">Jumlah sajian tercatat (${fmt(p.servingsPerPackage)}) berbeda dengan isi ÷ ukuran sajian (${fmt(N.servingsInPackage(p))}). Total dihitung dari isi bersih.</p>` : '';
@@ -603,6 +617,7 @@
         <div class="focus-body">
           <div class="focus-label">${META[k].label} dalam ${amount === null ? 'jumlah yang diatur' : esc(portionLabel(p, amount))}</div>
           <div class="focus-value">${fokus.teks}</div>
+          ${k === 'sugar' ? sendokMarkup(fokus.v ?? fokus.kd ?? null, fokus.v === null && fokus.kd !== undefined) : ''}
           ${jejakMarkup(p, k, amount)}
           ${refBar(k, focusVal)}
           ${N.DAILY_REFERENCE[k] ? '' : `<small class="muted">Tidak ada acuan harian umum yang dipakai untuk ${META[k].label.toLowerCase()}.</small>`}
@@ -685,7 +700,7 @@
     if (a.category !== b.category) notes.push('Kategori berbeda.');
     return `${head('Bandingkan', 'Tanda ✓ menandai nilai yang lebih rendah per 100 g/ml (selisih sangat kecil dianggap setara).')}
       <section class="card">${pickers}
-        <div class="duel"><div><small>${esc(a.name)} · 1 kemasan</small><strong>${val(pa, k)}</strong>${refBar(k, pa, 'short')}</div><div><small>${esc(b.name)} · 1 kemasan</small><strong>${val(pb, k)}</strong>${refBar(k, pb, 'short')}</div></div>
+        <div class="duel"><div><small>${esc(a.name)} · 1 kemasan</small><strong>${val(pa, k)}</strong>${k === 'sugar' ? sendokMarkup(pa, false, true) : ''}${refBar(k, pa, 'short')}</div><div><small>${esc(b.name)} · 1 kemasan</small><strong>${val(pb, k)}</strong>${k === 'sugar' ? sendokMarkup(pb, false, true) : ''}${refBar(k, pb, 'short')}</div></div>
         <div class="insight">${verdict}</div>
         <div class="focus-switch"><span>Sorot:</span>${seg('focus', N.FOCUS_KEYS.map(key => [key, key === 'carbs' ? 'Karbo' : META[key].label.replace(' total', '')]), k)}</div>
         <div class="row share-row"><button class="btn ghost" data-act="bagikan-gambar">Bagikan gambar</button><small class="muted">PNG per kemasan, dibuat di perangkat ini. Tanpa data pribadi.</small></div>
@@ -826,7 +841,7 @@
     const d = state.dailyDate;
     const entries = state.consumption.filter(e => e.date === d).sort((x, y) => String(y.createdAt || '').localeCompare(String(x.createdAt || '')));
     const t = N.dailyTotals(entries);
-    const tile = key => `<div class="tile ${key === state.focus ? 'hl' : ''}"><small>${META[key].label}</small><strong>${t[key] === null ? 'Tidak lengkap' : val(t[key], key)}</strong>${refBar(key, t[key], 'short')}</div>`;
+    const tile = key => `<div class="tile ${key === state.focus ? 'hl' : ''}"><small>${META[key].label}</small><strong>${t[key] === null ? 'Tidak lengkap' : val(t[key], key)}</strong>${key === 'sugar' ? sendokMarkup(t[key], false, true) : ''}${refBar(key, t[key], 'short')}</div>`;
     const list = entries.length ? entries.map(e => `<div class="entry"><div><strong>${esc(e.productName || 'Produk')}</strong><small>${fmt(e.amount)} ${esc(e.unit)}${e.belanjaId ? ' · dari keranjangku' : ''}</small></div><div class="entry-val">${val(e.nutrients?.[state.focus] ?? null, state.focus)}<button class="text-btn danger" data-act="del-entry" data-id="${esc(e.id)}">Hapus</button></div></div>`).join('')
       : empty('◷', 'Belum ada catatan', 'Catat makanan atau minuman yang benar-benar kamu konsumsi.');
     return `${head('Catatan harian', 'Yang benar-benar kamu makan atau minum. Terpisah dari keranjang.', '<button class="btn primary" data-act="log">＋ Catat</button>')}
@@ -947,6 +962,10 @@
     return `<button class="back" data-act="back">← Kembali</button>
       ${head('Mode peneliti', 'Kelola foto referensi, ukur kinerja pengenalan, dan ekspor galeri untuk dirilis. Semua diproses di perangkat ini.')}
       ${contohMarkup()}
+      <section class="card"><h3>Varian tampilan (uji A/B, v0.8)</h3>
+        <p class="muted">Tampilan gula di perangkat ini. Nanti dipakai Mode Uji Pengguna untuk membandingkan dua kelompok.</p>
+        ${seg('varian-gula', SDT.VARIAN.map(v => [v, v === 'gram' ? 'Gram saja (bawaan)' : 'Gram + sendok teh']), state.varian.gula)}
+        <p class="hint">Asumsi ${esc(SDT.ASUMSI)}; dibulatkan ke ½ sendok; nilai "&lt;" ditulis "&lt; … sdt".</p></section>
       <section class="card"><h3>Status</h3>
         <p>Galeri yang dipakai scan: <b>${ag ? (ag.source === 'lokal' ? 'lokal (perangkat ini)' : 'bawaan (models/gallery.json)') : 'tidak ada'}</b>${ag ? ` · ${ag.g.references.length} foto · τ ${fmt(ag.g.thresholds.tau, 2)} · margin ${fmt(ag.g.thresholds.margin, 2)}` : ''}</p>
         <p class="muted">Galeri bawaan: ${sh ? `${sh.references.length} foto, ${Object.keys(R.gallerySummary(sh)).length} produk${sh.thresholds.calibration?.note ? ` · ${esc(sh.thresholds.calibration.note)}` : ''}` : esc(state.gallery.shippedNote || 'memuat…')}</p>
@@ -1045,6 +1064,9 @@
     return `${head('Pengaturan')}
       <section class="card"><h3>Nutrien yang disorot</h3><p class="muted">Dipakai di semua halaman untuk angka utama dan pencarian alternatif. Bisa diganti kapan saja.</p>
         ${seg('focus', N.FOCUS_KEYS.map(key => [key, META[key].label]), state.focus)}</section>
+      <section class="card"><h3>Gula dalam sendok teh <span class="badge sim">fitur penelitian</span></h3>
+        <label class="check"><input type="checkbox" data-sendok ${state.varian.gula === 'gram+sendok' ? 'checked' : ''}> Tampilkan gula juga sebagai sendok teh (${esc(SDT.ASUMSI)})</label>
+        <p class="hint">Bawaan: mati. Angka gram tetap jadi acuan; sendok teh dibulatkan ke ½ sendok. Penelitian menunjukkan visual gula bisa membuat orang menaksir gula berlebihan, jadi fitur ini sedang diuji.</p></section>
       ${formKatalogMarkup()}
       <section class="card"><h3>Pengenalan kemasan (ML)</h3><p class="muted">${activeGallery() ? `Aktif · galeri ${activeGallery().source} · ${activeGallery().g.references.length} foto referensi.` : 'Belum aktif: galeri foto referensi kosong.'} Model berjalan di perangkat; foto tidak dikirim ke server.</p>
         <button class="btn ghost" data-go="research">Buka mode peneliti →</button></section>
@@ -1257,6 +1279,7 @@
       else if (name === 'portion') state.portion.mode = v;
       else if (name === 'cat') state.catalog.cat = v;
       else if (name === 'basis') state.compare.basis = v;
+      else if (name === 'varian-gula') { state.varian.gula = SDT.varianSah(v); persist(); }
       render();
       if (name === 'portion' && v === 'custom') document.getElementById('custom-amount')?.focus();
       return;
@@ -1326,6 +1349,7 @@
     else if (t.id === 'unknown-input') { enrollFiles(t.files, 'unknown'); t.value = ''; }
     else if (t.id === 'gallery-import') importGallery(t.files?.[0]);
     else if (t.id === 'r-product') state.research.productId = t.value;
+    else if (t.dataset && 'sendok' in t.dataset) { state.varian.gula = t.checked ? 'gram+sendok' : 'gram'; persist(); render(); }
     else if (t.id === 'g-uselocal') { state.gallery.useLocal = t.checked; saveLocalGallery(); render(); }
     else if (t.id === 'compare-a') { state.compare.a = t.value; state.compare.b = ''; render(); }
     else if (t.id === 'compare-b') { state.compare.b = t.value; render(); }

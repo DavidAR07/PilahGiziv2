@@ -10,7 +10,7 @@ const path = require('path');
 const vm = require('vm');
 
 const ROOT = path.join(__dirname, '..');
-const BERKAS = ['nutrition.js', 'riwayat.js', 'belanja.js', 'bagikan.js', 'catalog-schema.js', 'catalog-migrate.js', 'ingredient-parser.js', 'ingredient-dictionary.js', 'consistency-check.js', 'recognition.js', 'vision.js', 'app.js'];
+const BERKAS = ['nutrition.js', 'riwayat.js', 'belanja.js', 'bagikan.js', 'gula-sendok.js', 'catalog-schema.js', 'catalog-migrate.js', 'ingredient-parser.js', 'ingredient-dictionary.js', 'consistency-check.js', 'recognition.js', 'vision.js', 'app.js'];
 
 function bootApp(simpananAwal = null, opsi = {}) {
   class El {
@@ -297,4 +297,18 @@ test('v0.5.1 Harian: catat dari "Dari keranjangku" → belanjaId tersimpan, sisa
 test('v0.5.1 Bandingkan: tombol "Bagikan gambar" ada', () => {
   const app = bootApp();
   assert.match(app.pindah('#compare'), /data-act="bagikan-gambar"/);
+});
+
+test('v0.5.1 sendok teh: default mati; dinyalakan di Pengaturan → tampil di produk, varian tersimpan', () => {
+  const app = bootApp();
+  assert.equal(app.simpanan().varian_tampilan.gula, 'gram');
+  assert.ok(!/class="sdt/.test(app.pindah('#product/demo-teh-lemon')), 'mati secara bawaan');
+  assert.match(app.pindah('#settings'), /Gula dalam sendok teh/);
+  for (const f of app.els.page.listeners.change) f({ target: { id: '', dataset: { sendok: '' }, checked: true, closest: () => null } });
+  assert.equal(app.simpanan().varian_tampilan.gula, 'gram+sendok');
+  const html = teksSaja(app.pindah('#product/demo-teh-lemon'));
+  assert.match(html, /32 g/);
+  assert.match(html, /≈ 8 sdt \(1 sdt ≈ 4 g\)/);
+  assert.match(app.pindah('#research'), /Varian tampilan \(uji A\/B, v0\.8\)/);
+  assert.equal(bootApp(app.simpanan()).simpanan().varian_tampilan.gula, 'gram+sendok', 'tersimpan setelah muat ulang');
 });

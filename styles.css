@@ -334,3 +334,12 @@ h4{font:800 14px Manrope,sans-serif;margin:16px 0 4px}
 .sheet .seg{margin:4px 0 10px}
 .share-row{align-items:center;gap:8px 12px;flex-wrap:wrap;margin-top:12px}
 .share-row small{font-size:13px}
+
+/* ---------- v0.5.1: gula dalam sendok teh (fitur penelitian) ---------- */
+.sdt{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:4px 0 8px;font-size:14px}
+.sdt-ikon{display:flex;flex-wrap:wrap;gap:2px;color:var(--forest-2);max-width:100%}
+.sdt-i{width:14px;height:28px;fill:currentColor}
+.sdt-lebih{font-weight:800}
+.sdt-teks{font-weight:700}
+.sdt small{font-size:13px}
+.sdt.kecil{margin:2px 0 4px;font-size:13px}
