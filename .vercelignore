@@ -1,0 +1,17 @@
+# PilahGizi — file yang IKUT dideploy ke Vercel (daftar izin).
+# Semua yang lain tidak diunggah, jadi Vercel mengembalikan 404 (mis. /CLAUDE.md, /docs/*, /tests/*,
+# /tools/*, /data/contoh_label_asli/*, /TEST_PLAN.md, /CHANGELOG.md, /PANDUAN.md, /.github/*, /*.py).
+# serve.py membaca file ini agar server lokal berperilaku sama. Uji: tests/akses-deploy.test.js.
+# Menambah file yang dibutuhkan aplikasi? Tambahkan baris "!" di bawah, lalu jalankan test.
+/*
+!/index.html
+!/styles.css
+!/*.js
+!/models
+!/vendor
+!/demo_kemasan
+!/data
+/data/*
+!/data/pilahgizi_katalog_uji_8_produk.json
+!/data/contoh
+!/vercel.json

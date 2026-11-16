@@ -13,7 +13,7 @@
   /* Katalog contoh label asli (Mode Peneliti): disimpan TERPISAH dari katalog utama, tidak pernah ikut
      keranjang, catatan, bandingkan, alternatif, atau galeri. */
   const CONTOH_KEY = 'pilahgizi_contoh_v1';
-  const CONTOH_URL = 'data/contoh_label_asli/contoh_label_asli.v2.json';
+  const CONTOH_URL = 'data/contoh/contoh_label_asli.v2.json'; // salinan; data/contoh_label_asli/ tidak dideploy
   const SIM_NOTE = 'DATA SIMULASI/FIKTIF untuk pengujian fungsi PilahGizi. Bukan data label produk komersial.';
 
   const seedProducts = [

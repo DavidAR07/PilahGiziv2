@@ -31,7 +31,7 @@ jobs:
       - name: contoh_label_asli.v2.json sinkron dengan skrip konversi
         run: |
           node tools/konversi_contoh_v2.js
-          git diff --exit-code data/contoh_label_asli/contoh_label_asli.v2.json
+          git diff --exit-code data/contoh_label_asli/contoh_label_asli.v2.json data/contoh/contoh_label_asli.v2.json
       - name: Laporan pemecah (SET PENGEMBANGAN — bukan angka gate; tidak menggagalkan CI)
         run: node tools/evaluasi_pemecah.js
       - name: Laporan cek konsistensi (untuk kurator; tidak menggagalkan CI)

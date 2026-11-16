@@ -142,7 +142,7 @@ test('Mode Peneliti: muat contoh label asli sebagai katalog TERPISAH; badge, "â€
   const diminta = [];
   const app = bootApp(null, { fetch: url => {
     diminta.push(url);
-    if (url !== 'data/contoh_label_asli/contoh_label_asli.v2.json') return Promise.resolve({ ok: false, status: 404, json: async () => null });
+    if (url !== 'data/contoh/contoh_label_asli.v2.json') return Promise.resolve({ ok: false, status: 404, json: async () => null });
     return Promise.resolve({ ok: true, status: 200, json: async () => JSON.parse(isiContoh) });
   } });
   const utamaSebelum = app.store.get('pilahgizi_v3');
@@ -151,7 +151,7 @@ test('Mode Peneliti: muat contoh label asli sebagai katalog TERPISAH; badge, "â€
 
   app.aksi('contoh-muat');
   await tunggu(50);
-  assert.ok(diminta.includes('data/contoh_label_asli/contoh_label_asli.v2.json'));
+  assert.ok(diminta.includes('data/contoh/contoh_label_asli.v2.json'));
   const contoh = JSON.parse(app.store.get('pilahgizi_contoh_v1'));
   assert.equal(Object.keys(contoh.katalog).length, 16);
   assert.equal(app.store.get('pilahgizi_v3'), utamaSebelum, 'katalog utama tidak berubah');

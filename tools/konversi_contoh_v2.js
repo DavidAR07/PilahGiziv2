@@ -17,6 +17,9 @@ const path = require('path');
 const ROOT = path.join(__dirname, '..');
 const MASUKAN = process.argv[2] || path.join(ROOT, 'data/contoh_label_asli/contoh_label_asli.json');
 const KELUARAN = process.argv[3] || path.join(ROOT, 'data/contoh_label_asli/contoh_label_asli.v2.json');
+/* Salinan yang dimuat aplikasi ("Muat contoh label asli"). data/contoh_label_asli/ tidak ikut dideploy
+   (.vercelignore), jadi aplikasi membaca salinan ini. Harus identik (dicek tests/akses-deploy.test.js). */
+const SALINAN_APP = path.join(ROOT, 'data/contoh/contoh_label_asli.v2.json');
 
 /* Kata kunci → kode alergen. Hanya untuk MENGUSULKAN; hasilnya selalu ditandai usulan_kurator. */
 const POLA_ALERGEN = [
@@ -318,8 +321,10 @@ function konversi(lama) {
 if (require.main === module) {
   const lama = JSON.parse(fs.readFileSync(MASUKAN, 'utf8'));
   const baru = konversi(lama);
-  fs.writeFileSync(KELUARAN, JSON.stringify(baru, null, 2) + '\n');
+  const isi = JSON.stringify(baru, null, 2) + '\n';
+  fs.writeFileSync(KELUARAN, isi);
   console.log(`Ditulis: ${path.relative(ROOT, KELUARAN)} (${baru.produk.length} produk)`);
+  if (!process.argv[3]) { fs.writeFileSync(SALINAN_APP, isi); console.log(`Disalin: ${path.relative(ROOT, SALINAN_APP)} (dimuat aplikasi)`); }
 }
 
 module.exports = { konversi, kodeAlergenDari, KOREKSI_KUNCI };
