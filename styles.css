@@ -343,3 +343,6 @@ h4{font:800 14px Manrope,sans-serif;margin:16px 0 4px}
 .sdt-teks{font-weight:700}
 .sdt small{font-size:13px}
 .sdt.kecil{margin:2px 0 4px;font-size:13px}
+.table.ringkas{min-width:0}
+.table.ringkas th,.table.ringkas td{padding:9px 6px;white-space:normal}
+.table.ringkas td{white-space:nowrap}

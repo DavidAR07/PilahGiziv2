@@ -1,0 +1,205 @@
+/* Uji browser PilahGizi v0.5.1 (Playwright, Chromium) — alur langkah 2–6 di lebar 390 px dan 1280 px.
+   Pakai: npm i && npx playwright install chromium && npm run test:browser
+   Menjalankan serve.py (python3) di port acak. Tangkapan layar disimpan di tests-browser/hasil/ (tidak di-commit).
+   Di luar `tests/*.test.js` agar `node --test` tetap tanpa dependensi npm. */
+import { chromium } from 'playwright';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const HASIL = path.join(ROOT, 'tests-browser/hasil');
+fs.mkdirSync(HASIL, { recursive: true });
+const PORT = 19000 + Math.floor(Math.random() * 900);
+const URL0 = `http://127.0.0.1:${PORT}/`;
+const LEBAR = [390, 1280];
+const hariIni = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })();
+
+const server = spawn('python3', [path.join(ROOT, 'serve.py'), String(PORT)], { env: { ...process.env, PILAHGIZI_SENYAP: '1' }, stdio: 'ignore' });
+const hasil = [];
+let gagal = 0;
+async function langkah(nama, fn) {
+  try { await fn(); hasil.push(`✔ ${nama}`); }
+  catch (err) { gagal++; hasil.push(`✖ ${nama}\n    ${String(err.message).split('\n').slice(0, 4).join('\n    ')}`); }
+}
+async function tungguServer() {
+  for (let i = 0; i < 60; i++) { try { const r = await fetch(URL0); if (r.ok) return; } catch { /* belum */ } await new Promise(r => setTimeout(r, 100)); }
+  throw new Error('serve.py tidak menyala');
+}
+/** Tidak ada gulir horizontal pada halaman. */
+async function tanpaGulirSamping(p, label) {
+  const { sw, iw } = await p.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: window.innerWidth }));
+  assert.ok(sw <= iw + 1, `${label}: lebar isi ${sw} px > layar ${iw} px`);
+}
+/** Teks minimal 13 px untuk elemen baru v0.5.1. */
+async function hurufMin(p, selektor, label) {
+  const kecil = await p.$$eval(selektor, els => els.flatMap(e => [e, ...e.querySelectorAll('*')])
+    .filter(e => e.childNodes.length && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) && e.getClientRects().length)
+    .map(e => [e.textContent.trim().slice(0, 30), parseFloat(getComputedStyle(e).fontSize)]).filter(([, f]) => f < 13));
+  assert.deepEqual(kecil, [], `${label}: teks < 13 px`);
+}
+async function foto(p, nama) { await p.screenshot({ path: path.join(HASIL, `${nama}.png`), fullPage: true }); }
+function ukuranPng(buf) { return { w: buf.readUInt32BE(16), h: buf.readUInt32BE(20) }; }
+
+await tungguServer();
+const browser = await chromium.launch();
+try {
+  for (const w of LEBAR) {
+    const ctx = await browser.newContext({ viewport: { width: w, height: w < 760 ? 844 : 900 }, acceptDownloads: true, serviceWorkers: 'block' });
+    const p = await ctx.newPage();
+    const galatHalaman = [];
+    p.on('pageerror', e => galatHalaman.push(e.message));
+    p.on('dialog', d => d.accept());
+    const buka = async hash => { await p.goto(URL0 + hash); await p.waitForSelector('#page > *'); };
+
+    await langkah(`[${w}px] L2 riwayat: buka dari Katalog & Scan → "Terakhir dilihat" → hapus`, async () => {
+      await buka('#scan');
+      assert.equal(await p.locator('.recent').count(), 0);
+      await buka('#catalog');
+      await p.click('.list-row[data-id="demo-mi-instan"]');
+      await p.waitForSelector('.focus-value');
+      await buka('#scan');
+      await p.click('[data-pick="demo-teh-lemon"]');
+      await p.click('[data-act="confirm-scan"]');
+      await p.waitForSelector('.focus-value');
+      await buka('#scan');
+      const item = await p.locator('.recent-item strong').allTextContents();
+      assert.deepEqual(item, ['Teh Lemon', 'Mi Instan']);
+      await tanpaGulirSamping(p, 'scan');
+      await hurufMin(p, '.recent', 'riwayat');
+      await foto(p, `${w}-l2-scan-riwayat`);
+      await p.click('[data-act="riwayat-hapus"]');
+      assert.equal(await p.locator('.recent').count(), 0);
+    });
+
+    await langkah(`[${w}px] L3 belanja: ＋ Keranjang → lembar → halaman Keranjang per tanggal + ringkasan`, async () => {
+      await buka('#product/demo-teh-lemon');
+      await p.click('[data-act="add-basket"]');
+      await p.waitForSelector('#beli-form');
+      assert.equal(await p.inputValue('#beli-date'), hariIni);
+      await p.click('[data-beli-d="1"]');
+      assert.equal(await p.textContent('#beli-qty'), '2');
+      await foto(p, `${w}-l3-lembar-belanja`);
+      await p.click('#beli-form button[type="submit"]');
+      await buka('#basket');
+      assert.equal(await p.locator('.beli-row').count(), 1);
+      const teks = await p.textContent('#page');
+      assert.match(teks, /2 kemasan/);
+      assert.match(teks, /7 hari terakhir/);
+      assert.match(teks, /Bulan ini/);
+      assert.match(teks, /64 g/);
+      assert.equal(await p.textContent('#basket-count'), '2');
+      await tanpaGulirSamping(p, 'keranjang');
+      // Tabel ringkasan muat tanpa gulir di dalam tabel (kolom "Bulan ini" terlihat).
+      const geser = await p.$eval('.table.ringkas', t => t.parentElement.scrollWidth - t.parentElement.clientWidth);
+      assert.ok(geser <= 1, `tabel ringkasan bergeser ${geser} px`);
+      await hurufMin(p, '.beli-row', 'baris belanja');
+      await foto(p, `${w}-l3-keranjang`);
+    });
+
+    await langkah(`[${w}px] L4 Harian: "Dari keranjangku" → pilih → simpan → sisa berkurang → habis`, async () => {
+      await buka('#daily');
+      await p.click('[data-act="log"]');
+      await p.click('#sheet [data-seg="sheet-sumber"][data-value="keranjang"]');
+      await p.waitForSelector('.kk-row');
+      assert.match(await p.textContent('.kk-row'), /Sisa \(perkiraan\): 700 ml dari 700 ml/);
+      await foto(p, `${w}-l4-keranjangku`);
+      await p.click('[data-pilih-beli]');
+      await p.fill('#log-amount', '175');
+      await p.click('#log-form button[type="submit"]');
+      await p.waitForSelector('.entry');
+      assert.match(await p.textContent('.entry'), /dari keranjangku/);
+      await p.click('[data-act="log"]');
+      await p.click('#sheet [data-seg="sheet-sumber"][data-value="keranjang"]');
+      assert.match(await p.textContent('.kk-row'), /525 ml dari 700 ml/);
+      await tanpaGulirSamping(p, 'lembar keranjangku');
+      await hurufMin(p, '#sheet', 'lembar catat');
+      await p.click('[data-habis-beli]');
+      assert.equal(await p.locator('.kk-row').count(), 0);
+      await p.click('#sheet [data-close]');
+      const simpan = await p.evaluate(() => JSON.parse(localStorage.getItem('pilahgizi_v3')));
+      assert.equal(simpan.consumption.length, 1);
+      assert.equal(simpan.consumption[0].belanjaId, simpan.belanja[0].id);
+      assert.equal(simpan.belanja[0].habis, true);
+    });
+
+    await langkah(`[${w}px] L5 Bagikan gambar: unduh PNG 1080 px (tanpa Web Share)`, async () => {
+      await buka('#compare');
+      await tanpaGulirSamping(p, 'bandingkan');
+      const [dl] = await Promise.all([p.waitForEvent('download'), p.click('[data-act="bagikan-gambar"]')]);
+      assert.match(dl.suggestedFilename(), /^pilahgizi-perbandingan-\d{4}-\d{2}-\d{2}\.png$/);
+      const berkas = path.join(HASIL, `${w}-l5-${dl.suggestedFilename()}`);
+      await dl.saveAs(berkas);
+      const { w: lebar, h } = ukuranPng(fs.readFileSync(berkas));
+      assert.equal(lebar, 1080); assert.ok(h > 900 && h < 2400, `tinggi ${h}`);
+    });
+
+    await langkah(`[${w}px] L5 Bagikan gambar: navigator.share dengan file bila didukung`, async () => {
+      await p.evaluate(() => {
+        window.__dibagikan = null;
+        Object.defineProperty(navigator, 'canShare', { configurable: true, value: d => Array.isArray(d.files) && d.files.length === 1 });
+        Object.defineProperty(navigator, 'share', { configurable: true, value: async d => { window.__dibagikan = { nama: d.files[0].name, tipe: d.files[0].type, ukuran: d.files[0].size }; } });
+      });
+      let unduh = false; p.once('download', () => { unduh = true; });
+      await p.click('[data-act="bagikan-gambar"]');
+      await p.waitForFunction(() => window.__dibagikan);
+      const b = await p.evaluate(() => window.__dibagikan);
+      assert.equal(b.tipe, 'image/png'); assert.ok(b.ukuran > 10000);
+      assert.equal(unduh, false, 'tidak mengunduh bila share berhasil');
+    });
+
+    await langkah(`[${w}px] L6 sendok teh: mati bawaan → nyalakan di Pengaturan → produk/bandingkan/harian`, async () => {
+      await buka('#product/demo-teh-lemon');
+      assert.equal(await p.locator('.sdt').count(), 0);
+      await buka('#settings');
+      await p.check('[data-sendok]');
+      await buka('#product/demo-teh-lemon');
+      assert.match(await p.textContent('.focus-body .sdt'), /≈ 8 sdt\s*\(1 sdt ≈ 4 g\)/);
+      await tanpaGulirSamping(p, 'produk + sendok');
+      await hurufMin(p, '.sdt', 'sendok');
+      await foto(p, `${w}-l6-produk-sendok`);
+      await buka('#compare');
+      assert.ok(await p.locator('.duel .sdt').count() >= 2);
+      await tanpaGulirSamping(p, 'bandingkan + sendok');
+      await buka('#daily');
+      await p.locator('.tile .sdt').first().waitFor();
+      await buka('#research');
+      assert.equal(await p.getAttribute('[data-seg="varian-gula"][data-value="gram+sendok"]', 'aria-checked'), 'true');
+      await p.click('[data-seg="varian-gula"][data-value="gram"]');
+      await buka('#product/demo-teh-lemon');
+      assert.equal(await p.locator('.sdt').count(), 0);
+    });
+
+    await langkah(`[${w}px] tidak ada galat JavaScript`, async () => { assert.deepEqual(galatHalaman, []); });
+    await ctx.close();
+  }
+
+  await langkah('migrasi keranjang lama di browser: entri bertanggal hari ini + catatan; data lama disimpan', async () => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+    const p = await ctx.newPage();
+    await p.goto(URL0 + '#scan');
+    await p.evaluate(() => { localStorage.clear(); localStorage.setItem('pilahgizi_v3', JSON.stringify({ version: '0.5.0', products: [], basket: { 'demo-mi-instan': 3, 'hilang': 1 }, consumption: [] })); });
+    await p.goto(URL0 + '#basket'); await p.reload();
+    await p.waitForSelector('.beli-row');
+    const t = await p.textContent('#page');
+    assert.match(t, /dipindahkan dari keranjang lama, tanggal beli tidak diketahui/);
+    assert.match(t, /tidak dipindahkan karena produknya tidak ada di katalog: hilang/);
+    const s = await p.evaluate(() => JSON.parse(localStorage.getItem('pilahgizi_v3')));
+    assert.deepEqual(s.keranjang_lama.isi, { 'demo-mi-instan': 3, hilang: 1 });
+    assert.equal(s.belanja[0].date, hariIni);
+    await ctx.close();
+  });
+
+  await langkah('file repo tertutup (404) & file aplikasi terbuka lewat serve.py', async () => {
+    for (const x of ['CLAUDE.md', 'docs/ROADMAP.md', 'tests/ui-asap.test.js', 'package.json']) assert.equal((await fetch(URL0 + x)).status, 404, x);
+    for (const x of ['app.js', 'belanja.js', 'gula-sendok.js', 'data/contoh/contoh_label_asli.v2.json']) assert.equal((await fetch(URL0 + x)).status, 200, x);
+  });
+} finally {
+  await browser.close();
+  server.kill();
+}
+console.log(hasil.join('\n'));
+console.log(`\n${hasil.length - gagal}/${hasil.length} lolos · tangkapan layar: ${path.relative(ROOT, HASIL)}/`);
+process.exit(gagal ? 1 : 0);

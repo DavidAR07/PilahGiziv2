@@ -22,3 +22,6 @@ data/dataset_*/
 # Sementara
 tmp/
 *.log
+
+# Hasil uji browser (tangkapan layar, PNG unduhan)
+tests-browser/hasil/

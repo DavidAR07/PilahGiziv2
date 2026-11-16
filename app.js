@@ -819,7 +819,7 @@
     const tgl = iso => new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short' }).format(new Date(`${iso}T12:00:00`));
     const tanpa = Math.max(r7.tanpaTanggal, rb.tanpaTanggal);
     return `<section class="card"><h3>Ringkasan belanja</h3>
-      <div class="table-wrap"><table class="table"><thead><tr><th>Nutrien</th><th>7 hari terakhir<br><small>${tgl(r7.awal)}–${tgl(r7.akhir)}</small></th><th>Bulan ini<br><small>${tgl(rb.awal)}–${tgl(rb.akhir)}</small></th></tr></thead>
+      <div class="table-wrap"><table class="table ringkas"><thead><tr><th>Nutrien</th><th>7 hari terakhir<br><small>${tgl(r7.awal)}–${tgl(r7.akhir)}</small></th><th>Bulan ini<br><small>${tgl(rb.awal)}–${tgl(rb.akhir)}</small></th></tr></thead>
       <tbody><tr><th>Kemasan</th><td>${r7.count}</td><td>${rb.count}</td></tr>${N.KEYS.map(key => `<tr class="${key === state.focus ? 'hl' : ''}"><th>${META[key].label}</th><td>${sel(r7, key)}</td><td>${sel(rb, key)}</td></tr>`).join('')}</tbody></table></div>
       ${tanpa ? `<p class="hint warn-text">Termasuk ${tanpa} entri dari keranjang lama yang tanggal belinya tidak diketahui (dicatat pada tanggal pemindahan). Ubah tanggalnya bila ingat.</p>` : ''}
       <p class="hint">Total isi yang dibeli, bukan yang dimakan. "Tidak lengkap" = ada produk yang tidak mencantumkan nutrien itu; tidak dianggap nol.</p></section>`;

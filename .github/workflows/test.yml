@@ -1,5 +1,5 @@
 # CI PilahGizi: menjalankan semua unit test (Node, tanpa dependensi npm).
-# Uji browser (Playwright, 390/1280 px) belum ada; lihat TEST_PLAN.md untuk daftar cek manual.
+# Job "browser": Playwright (devDependency di package.json) menjalankan tests-browser/alur.mjs di 390 & 1280 px.
 name: Test
 
 on:
@@ -36,3 +36,22 @@ jobs:
         run: node tools/evaluasi_pemecah.js
       - name: Laporan cek konsistensi (untuk kurator; tidak menggagalkan CI)
         run: node tools/cek_konsistensi.js
+
+  browser:
+    name: Uji browser (Playwright, 390 & 1280 px)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Pasang Playwright (devDependency saja; aplikasi tetap tanpa build step)
+        run: npm ci && npx playwright install --with-deps chromium
+      - name: Alur v0.5.1 langkah 2–6
+        run: npm run test:browser
+      - name: Simpan tangkapan layar
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tangkapan-layar
+          path: tests-browser/hasil/
