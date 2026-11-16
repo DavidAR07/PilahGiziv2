@@ -740,7 +740,7 @@
     const entries = state.consumption.filter(e => e.date === d).sort((x, y) => String(y.createdAt || '').localeCompare(String(x.createdAt || '')));
     const t = N.dailyTotals(entries);
     const tile = key => `<div class="tile ${key === state.focus ? 'hl' : ''}"><small>${META[key].label}</small><strong>${t[key] === null ? 'Tidak lengkap' : val(t[key], key)}</strong>${refBar(key, t[key], 'short')}</div>`;
-    const list = entries.length ? entries.map(e => `<div class="entry"><div><strong>${esc(e.productName || 'Produk')}</strong><small>${fmt(e.amount)} ${esc(e.unit)}</small></div><div class="entry-val">${val(e.nutrients?.[state.focus] ?? null, state.focus)}<button class="text-btn danger" data-act="del-entry" data-id="${esc(e.id)}">Hapus</button></div></div>`).join('')
+    const list = entries.length ? entries.map(e => `<div class="entry"><div><strong>${esc(e.productName || 'Produk')}</strong><small>${fmt(e.amount)} ${esc(e.unit)}${e.belanjaId ? ' · dari keranjangku' : ''}</small></div><div class="entry-val">${val(e.nutrients?.[state.focus] ?? null, state.focus)}<button class="text-btn danger" data-act="del-entry" data-id="${esc(e.id)}">Hapus</button></div></div>`).join('')
       : empty('◷', 'Belum ada catatan', 'Catat makanan atau minuman yang benar-benar kamu konsumsi.');
     return `${head('Catatan harian', 'Yang benar-benar kamu makan atau minum. Terpisah dari keranjang.', '<button class="btn primary" data-act="log">＋ Catat</button>')}
       <div class="date-nav"><button class="icon-btn" data-act="day" data-d="-1" aria-label="Hari sebelumnya">‹</button><input type="date" id="daily-date" value="${esc(d)}" aria-label="Pilih tanggal"><span>${esc(longDate(d))}</span><button class="icon-btn" data-act="day" data-d="1" aria-label="Hari berikutnya">›</button></div>
@@ -753,19 +753,43 @@
     const p = byId(productId) || byId(state.productId) || state.products[0];
     if (!p) return toast('Katalog kosong.', 'error');
     const amount = state.page === 'product' && p.id === state.productId ? portionAmount(p) : Number(p.servingSize);
-    state.sheet = { productId: p.id, amount: amount || Number(p.servingSize), date: state.page === 'daily' ? state.dailyDate : todayLocal(), lockProduct: state.page === 'product' };
+    state.sheet = { kind: 'log', sumber: 'katalog', hari: 14, belanjaId: null, productId: p.id, amount: amount || Number(p.servingSize), date: state.page === 'daily' ? state.dailyDate : todayLocal(), lockProduct: state.page === 'product' };
     renderSheet(); sheetBackdrop.hidden = false;
     setTimeout(() => sheet.querySelector('#log-amount')?.focus(), 50);
+  }
+  /** Entri belanja yang dipilih di tab "Dari keranjangku" (null bila tidak ada). */
+  function belanjaSheet() { const s = state.sheet; return s && s.belanjaId ? belanjaSah().find(e => e.id === s.belanjaId) || null : null; }
+  /** Produk untuk lembar catat: snapshot entri belanja bila dipilih dari keranjang, selain itu katalog. */
+  function produkSheet() { const e = belanjaSheet(); return e ? e.catalogSnapshot : byId(state.sheet.productId); }
+  function sisaTeks(r) {
+    if (!r.ok) return `Sisa (perkiraan): — <small class="muted">${r.alasan === 'isi_tidak_diketahui' ? 'isi bersih tidak diketahui' : 'ada catatan dengan satuan berbeda'}</small>`;
+    return `Sisa (perkiraan): <b>${fmt(r.sisa)} ${esc(r.satuan)}</b> dari ${fmt(r.isi)} ${esc(r.satuan)}${r.lebih ? `<br><small class="warn-text">Yang dicatat (${fmt(r.terpakai)} ${esc(r.satuan)}) melebihi isi yang dibeli; sisa ditulis 0.</small>` : ''}`;
+  }
+  function keranjangkuMarkup(s) {
+    const daftar = B.keranjangku(state.belanja, state.consumption, todayLocal(), s.hari);
+    const pilihHari = `<div class="row between"><span class="muted">Belanja ${s.hari} hari terakhir</span>${seg('sheet-hari', [['14', '14 hari'], ['30', '30 hari']], String(s.hari))}</div>`;
+    if (!daftar.length) return `${pilihHari}${empty('▣', 'Belum ada belanja', `Tidak ada belanja yang belum habis dalam ${s.hari} hari terakhir. Catat belanja dari halaman produk (＋ Keranjang).`)}`;
+    return `${pilihHari}<div class="pick-list">${daftar.map(({ entri: e, sisa }) => `<div class="kk-row">
+        <div class="kk-main"><strong>${esc(e.productName)}</strong><small>${e.qty} kemasan · dibeli ${esc(longDate(e.date))}${e.tanggalTidakDiketahui ? ' (tanggal tidak diketahui)' : ''}</small><small>${sisaTeks(sisa)}</small></div>
+        <div class="kk-act"><button type="button" class="btn sm primary" data-pilih-beli="${esc(e.id)}">Pilih</button><button type="button" class="text-btn" data-habis-beli="${esc(e.id)}">Habis/tidak dipakai</button></div></div>`).join('')}</div>
+      <p class="hint">Sisa = isi yang dibeli − yang sudah dicatat dari belanja itu. Ini perkiraan; yang dibagi atau terbuang tidak tercatat.</p>`;
   }
   function renderSheet() {
     const s = state.sheet; if (!s) return;
     if (s.kind === 'belanja') return renderBelanjaSheet();
-    const p = byId(s.productId), u = unit(p), k = state.focus;
+    const tabs = seg('sheet-sumber', [['katalog', 'Dari katalog'], ['keranjang', 'Dari keranjangku']], s.sumber);
+    if (s.sumber === 'keranjang' && !belanjaSheet()) {
+      sheet.innerHTML = `<div class="sheet-head"><h2 id="sheet-title">Catat yang kumakan</h2><button class="icon-btn" data-close aria-label="Tutup">×</button></div>${tabs}${keranjangkuMarkup(s)}`;
+      return;
+    }
+    const e = s.sumber === 'keranjang' ? belanjaSheet() : null;
+    const p = produkSheet(), u = unit(p), k = state.focus;
     const quick = [['½ sajian', p.servingSize / 2], ['1 sajian', p.servingSize], ['½ kemasan', p.packageSize / 2], ['1 kemasan', p.packageSize]];
     const preview = s.amount > 0 ? N.KEYS.filter(key => N.forAmount(p, key, s.amount) !== null).slice(0, 6).map(key => `<span class="chip ${key === k ? 'strong' : ''}">${META[key].label}: ${val(N.forAmount(p, key, s.amount), key)}</span>`).join('') : '';
-    sheet.innerHTML = `<div class="sheet-head"><h2 id="sheet-title">Catat yang kumakan</h2><button class="icon-btn" data-close aria-label="Tutup">×</button></div>
+    const kepala = e ? `<div class="kk-chosen"><p><strong>${esc(e.productName)}</strong> <span class="muted">· dari belanja ${esc(longDate(e.date))}</span></p><p class="muted">${sisaTeks(B.sisa(e, state.consumption))}</p><button type="button" class="text-btn" data-ganti-beli>Ganti barang</button></div>` : '';
+    sheet.innerHTML = `<div class="sheet-head"><h2 id="sheet-title">Catat yang kumakan</h2><button class="icon-btn" data-close aria-label="Tutup">×</button></div>${tabs}
       <form id="log-form">
-        ${s.lockProduct ? `<p><strong>${esc(fullName(p))}</strong> <span class="muted">· ${fmt(p.packageSize, 0)} ${esc(u)}</span></p>` : `<label for="log-product">Produk</label><select class="input" id="log-product">${state.products.map(x => `<option value="${esc(x.id)}" ${x.id === p.id ? 'selected' : ''}>${esc(fullName(x))} · ${fmt(x.packageSize, 0)} ${esc(unit(x))}</option>`).join('')}</select>`}
+        ${e ? kepala : s.lockProduct ? `<p><strong>${esc(fullName(p))}</strong> <span class="muted">· ${fmt(p.packageSize, 0)} ${esc(u)}</span></p>` : `<label for="log-product">Produk</label><select class="input" id="log-product">${state.products.map(x => `<option value="${esc(x.id)}" ${x.id === p.id ? 'selected' : ''}>${esc(fullName(x))} · ${fmt(x.packageSize, 0)} ${esc(unit(x))}</option>`).join('')}</select>`}
         <label>Jumlah</label><div class="chips">${quick.map(([l, v]) => `<button type="button" class="chip btn-chip ${Math.abs(v - s.amount) < 1e-9 ? 'on' : ''}" data-amount="${v}">${l}</button>`).join('')}</div>
         <div class="custom-amount"><input class="input" id="log-amount" inputmode="decimal" value="${esc(fmt(s.amount, 2).replace(/\./g, ''))}" aria-label="Jumlah dalam ${esc(u)}" required><span>${esc(u)}</span></div>
         <div class="chips preview">${preview}</div>
@@ -1233,6 +1257,25 @@
 
   sheet.addEventListener('click', e => {
     if (e.target.closest('[data-close]')) return closeSheet();
+    const sg = e.target.closest('[data-seg]');
+    if (sg && state.sheet?.kind === 'log') {
+      if (sg.dataset.seg === 'sheet-sumber') { state.sheet.sumber = sg.dataset.value; state.sheet.belanjaId = null; }
+      else if (sg.dataset.seg === 'sheet-hari') state.sheet.hari = Number(sg.dataset.value) === 30 ? 30 : 14;
+      return renderSheet();
+    }
+    const pb = e.target.closest('[data-pilih-beli]');
+    if (pb && state.sheet) {
+      const en = belanjaSah().find(x => x.id === pb.dataset.pilihBeli); if (!en) return;
+      state.sheet.belanjaId = en.id; state.sheet.amount = Number(en.catalogSnapshot?.servingSize) || 0;
+      return renderSheet();
+    }
+    const hb = e.target.closest('[data-habis-beli]');
+    if (hb && state.sheet) {
+      const i = state.belanja.findIndex(x => x && x.id === hb.dataset.habisBeli);
+      if (i >= 0) { state.belanja[i] = B.tandaiHabis(state.belanja[i], true); persist(); toast('Ditandai habis/tidak dipakai. Bisa dibatalkan di halaman Keranjang.'); }
+      return renderSheet();
+    }
+    if (e.target.closest('[data-ganti-beli]') && state.sheet) { state.sheet.belanjaId = null; return renderSheet(); }
     const bd = e.target.closest('[data-beli-d]');
     if (bd && state.sheet?.kind === 'belanja') { state.sheet.qty = Math.max(1, Math.min(999, state.sheet.qty + Number(bd.dataset.beliD))); state.sheet.date = document.getElementById('beli-date').value || state.sheet.date; return renderSheet(); }
     const q = e.target.closest('[data-amount]');
@@ -1244,7 +1287,7 @@
   sheet.addEventListener('input', e => {
     if (e.target.id === 'log-amount') {
       state.sheet.amount = num(e.target.value) || 0;
-      const p = byId(state.sheet.productId), k = state.focus;
+      const p = produkSheet(), k = state.focus;
       sheet.querySelector('.preview').innerHTML = state.sheet.amount > 0 ? N.KEYS.filter(key => N.forAmount(p, key, state.sheet.amount) !== null).map(key => `<span class="chip ${key === k ? 'strong' : ''}">${META[key].label}: ${val(N.forAmount(p, key, state.sheet.amount), key)}</span>`).join('') : '';
       sheet.querySelectorAll('[data-amount]').forEach(b => b.classList.toggle('on', Math.abs(Number(b.dataset.amount) - state.sheet.amount) < 1e-9));
     }
@@ -1258,10 +1301,13 @@
       state.belanja.push(entri); state.belanjaDate = date; persist(); closeSheet();
       return toast(`Belanja dicatat: ${entri.qty} × ${p.name} (${longDate(date)}).`);
     }
-    const p = byId(state.sheet.productId), amount = num(document.getElementById('log-amount').value), date = document.getElementById('log-date').value;
+    const p = produkSheet(), beli = state.sheet.sumber === 'keranjang' ? belanjaSheet() : null;
+    const amount = num(document.getElementById('log-amount').value), date = document.getElementById('log-date').value;
     if (!(amount > 0)) return toast('Isi jumlah yang dikonsumsi.', 'error');
     const entry = N.makeConsumptionEntry(p, amount, date);
     if (!entry) return toast('Tidak dapat menghitung: periksa satuan dan tanggal.', 'error');
+    // Catatan konsumsi tetap terpisah dengan snapshot sendiri; belanjaId hanya referensi.
+    if (beli) entry.belanjaId = beli.id;
     state.consumption.push(entry); state.dailyDate = date; persist(); closeSheet();
     toast(`Tercatat: ${fmt(amount)} ${p.servingUnit} ${p.name}.`);
     if (state.page === 'daily') render(); else go('daily');

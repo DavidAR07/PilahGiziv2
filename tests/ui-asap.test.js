@@ -259,3 +259,37 @@ test('v0.5.1 belanja: entri bernilai kosong → "Tidak lengkap", bukan 0', () =>
   assert.match(t, /Lemak jenuh Tidak lengkap/);
   assert.match(t, /Tanpa data: Air Mineral/);
 });
+
+test('v0.5.1 Harian: catat dari "Dari keranjangku" → belanjaId tersimpan, sisa berkurang, tandai habis', () => {
+  const app = bootApp();
+  const d0 = new Date(), hariIni = `${d0.getFullYear()}-${String(d0.getMonth() + 1).padStart(2, '0')}-${String(d0.getDate()).padStart(2, '0')}`;
+  app.pindah('#product/demo-teh-lemon');
+  app.aksi('add-basket', 'demo-teh-lemon');
+  app.document.getElementById('beli-date').value = hariIni;
+  for (const f of app.els.sheet.listeners.submit) f({ preventDefault() {} });
+  const beliId = app.simpanan().belanja[0].id;
+  app.pindah('#daily');
+  app.aksi('log');
+  const klikSheet = target => { for (const f of app.els.sheet.listeners.click) f({ target: { closest: sel => target(sel) } }); };
+  klikSheet(sel => (sel === '[data-seg]' ? { dataset: { seg: 'sheet-sumber', value: 'keranjang' } } : null));
+  const t1 = teksSaja(app.els.sheet.innerHTML);
+  assert.match(t1, /Dari keranjangku/);
+  assert.match(t1, /Teh Lemon/);
+  assert.match(t1, /Sisa \(perkiraan\): 350 ml dari 350 ml/);
+  klikSheet(sel => (sel === '[data-pilih-beli]' ? { dataset: { pilihBeli: beliId } } : null));
+  app.document.getElementById('log-amount').value = '175';
+  app.document.getElementById('log-date').value = hariIni;
+  for (const f of app.els.sheet.listeners.submit) f({ preventDefault() {} });
+  const s = app.simpanan();
+  assert.equal(s.consumption.length, 1);
+  assert.equal(s.consumption[0].belanjaId, beliId);
+  assert.ok(s.consumption[0].catalogSnapshot, 'snapshot konsumsi sendiri');
+  assert.equal(s.belanja.length, 1, 'belanja tetap terpisah');
+  assert.match(teksSaja(app.els.page.innerHTML), /dari keranjangku/);
+  app.aksi('log');
+  klikSheet(sel => (sel === '[data-seg]' ? { dataset: { seg: 'sheet-sumber', value: 'keranjang' } } : null));
+  assert.match(teksSaja(app.els.sheet.innerHTML), /Sisa \(perkiraan\): 175 ml dari 350 ml/);
+  klikSheet(sel => (sel === '[data-habis-beli]' ? { dataset: { habisBeli: beliId } } : null));
+  assert.equal(app.simpanan().belanja[0].habis, true);
+  assert.match(teksSaja(app.els.sheet.innerHTML), /Belum ada belanja/);
+});

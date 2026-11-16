@@ -76,3 +76,40 @@ test('bersihkan membuang entri rusak', () => {
   assert.deepEqual(B.bersihkan([ok, null, { id: 'x' }, { ...ok, qty: 0 }, { ...ok, date: 'x' }]), [ok]);
   assert.deepEqual(B.bersihkan('rusak'), []);
 });
+
+/* ---------- langkah 4: sisa perkiraan ---------- */
+const kons = (belanjaId, amount, unit = 'ml') => ({ id: `c-${Math.random()}`, belanjaId, amount, unit, date: '2026-11-16', nutrients: {} });
+test('sisa = jumlah kemasan × isi bersih − yang sudah dicatat dari entri itu', () => {
+  const e = B.buatEntri(teh, 2, '2026-11-16', t0); // 2 × 350 ml = 700 ml
+  const r = B.sisa(e, [kons(e.id, 175), kons(e.id, 100), kons('lain', 500), { amount: 50 }]);
+  assert.equal(r.ok, true); assert.equal(r.isi, 700); assert.equal(r.terpakai, 275); assert.equal(r.sisa, 425);
+  assert.equal(r.lebih, false); assert.equal(r.satuan, 'ml'); assert.equal(r.jumlahCatatan, 2);
+  assert.equal(B.sisa(e, []).sisa, 700);
+});
+test('konsumsi melebihi isi → sisa 0 + tanda lebih (bukan negatif)', () => {
+  const e = B.buatEntri(teh, 1, '2026-11-16', t0);
+  const r = B.sisa(e, [kons(e.id, 300), kons(e.id, 200)]);
+  assert.equal(r.ok, true); assert.equal(r.sisa, 0); assert.equal(r.lebih, true); assert.equal(r.terpakai, 500);
+  const pas = B.sisa(e, [kons(e.id, 350)]);
+  assert.equal(pas.sisa, 0); assert.equal(pas.lebih, false);
+});
+test('data kurang → sisa null ("—"), bukan tebakan', () => {
+  const e = B.buatEntri(rusak, 1, '2026-11-16', t0); // isi bersih kosong
+  const r = B.sisa(e, [kons(e.id, 30, 'g')]);
+  assert.equal(r.ok, false); assert.equal(r.sisa, null); assert.equal(r.alasan, 'isi_tidak_diketahui');
+  const t = B.buatEntri(teh, 1, '2026-11-16', t0);
+  const beda = B.sisa(t, [kons(t.id, 100, 'g')]);
+  assert.equal(beda.ok, false); assert.equal(beda.sisa, null); assert.equal(beda.alasan, 'satuan_berbeda');
+});
+test('keranjangku: default 14 hari terakhir, tanpa yang habis, terbaru dulu, beserta sisa', () => {
+  const a = B.buatEntri(teh, 1, '2026-11-16', t0);
+  const b = B.buatEntri(air, 1, '2026-11-03', t0);   // hari ke-14 (batas, masih masuk)
+  const c = B.buatEntri(teh, 1, '2026-11-02', t0);   // hari ke-15 → tidak
+  const d = B.tandaiHabis(B.buatEntri(air, 1, '2026-11-15', t0));
+  const nanti = B.buatEntri(teh, 1, '2026-11-20', t0); // tanggal depan → tidak
+  const r = B.keranjangku([c, b, a, d, nanti], [kons(a.id, 175)], '2026-11-16');
+  assert.deepEqual(r.map(x => x.entri.date), ['2026-11-16', '2026-11-03']);
+  assert.equal(r[0].sisa.sisa, 175);
+  assert.equal(B.keranjangku([c, b, a], [], '2026-11-16', 30).length, 3);
+  assert.equal(B.tandaiHabis(d, false).habis, false);
+});

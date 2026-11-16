@@ -324,3 +324,11 @@ h4{font:800 14px Manrope,sans-serif;margin:16px 0 4px}
   .beli-ctrl{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between}
   .beli-tgl{align-items:flex-start}
 }
+.kk-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.kk-main{min-width:0;display:flex;flex-direction:column;gap:2px}
+.kk-main small{font-size:13px;color:var(--muted)}
+.kk-main small b{color:var(--text)}
+.kk-act{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:0 0 auto}
+.kk-chosen{padding:10px 12px;border-radius:12px;background:var(--surface-2);margin:10px 0}
+.kk-chosen p{margin:2px 0}
+.sheet .seg{margin:4px 0 10px}
