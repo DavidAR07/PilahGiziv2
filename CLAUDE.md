@@ -21,7 +21,7 @@ PilahGizi adalah web app (statis, tanpa build step) yang mengenali kemasan makan
 ## Struktur
 | Path | Isi |
 |---|---|
-| `index.html`, `styles.css`, `app.js` | UI (vanilla JS, satu file app ± 122 KB — rencana dipecah per halaman) |
+| `index.html`, `styles.css`, `app.js` | UI (vanilla JS, satu file app ± 140 KB — rencana dipecah per halaman) |
 | `nutrition.js` | Mesin hitung gizi murni (browser + Node). Hitung langsung dari basis per sajian |
 | `recognition.js` | Logika pengenalan murni: kNN, aturan terima τ/margin, validasi silang tanpa kebocoran, saran ambang |
 | `catalog-schema.js` | Validator skema katalog v2 (lapis 1/lapis 2, gizi multi-tabel). Murni, UMD. Acuan: `docs/data_dictionary.md` |
@@ -30,10 +30,12 @@ PilahGizi adalah web app (statis, tanpa build step) yang mengenali kemasan makan
 | `consistency-check.js` | Cek konsistensi angka label (skema v2). CLI: `tools/cek_konsistensi.js` |
 | `catalog-migrate.js` | Migrasi v0.4 → v2 (`katalog_v2` di samping `products`) + adaptor `keTampilanV04` |
 | `riwayat.js` | Riwayat "Terakhir dilihat" (murni, UMD) |
+| `navigasi.js` | Navigasi murni (v0.5.2): hash, subhalaman, induk, rantai link langsung, tujuan tombol Kembali. Keadaan per halaman disimpan di `history.state`, bukan localStorage |
+| `ux-bantu.js` | Bantuan UX murni (v0.5.2): hapus + "Urungkan", teks progres unduhan model |
 | `belanja.js` | Catatan belanja per tanggal: entri + snapshot, total tanggal/rentang, migrasi keranjang lama, sisa perkiraan "Dari keranjangku" (murni, UMD) |
 | `bagikan.js` | Isi gambar "Bagikan perbandingan" + pembungkus teks (murni); penggambaran canvas di `app.js` |
 | `gula-sendok.js` | Gula sebagai sendok teh (1 sdt ≈ 4 g, ½ sendok, "<"), varian A/B. Fitur penelitian, default mati |
-| `vision.js` | Inferensi ONNX Runtime Web (WASM, 1 thread) |
+| `vision.js` | Inferensi ONNX Runtime Web (WASM, 1 thread). Sejak v0.5.2 mengunduh model + `.wasm` sendiri (progres) lalu memberi buffer ke ORT (`wasmBinary`) |
 | `models/embedder.onnx` | MobileNetV3-Small (timm, ImageNet, Apache-2.0) → embedding 1024-d, ternormalisasi L2 |
 | `models/gallery.json` | Galeri referensi + ambang. **Saat ini DEMO SINTETIS** |
 | `models/MODEL_CARD.md` | Hasil & batasan model |
@@ -49,13 +51,13 @@ PilahGizi adalah web app (statis, tanpa build step) yang mengenali kemasan makan
 | `data/contoh_label_asli/` | 16 contoh label produk asli dari web + kunci jawaban pemecah + `cek_konsistensi.js`. `contoh_label_asli.v2.json` = versi skema v2 (dibuat `tools/konversi_contoh_v2.js`; file lama jangan diubah). **Belum diverifikasi ke kemasan** |
 | `tests-browser/alur.mjs` | Uji browser Playwright (devDependency di `package.json`), 390 & 1280 px. Hasil di `tests-browser/hasil/` (tidak di-commit) |
 | `tests/` | Unit test Node (`node:test`). `tests/fixtures/katalog_fiktif.json` = kasus uji **FIKTIF**. `ui-asap.test.js` = app.js di DOM tiruan (bukan uji browser) |
-| `docs/` | Brief, roadmap, decision log, `data_dictionary.md` (skema v2, pemecah, kamus), `LAPORAN_v0.5.md`, `LAPORAN_v0.5.1.md` |
+| `docs/` | Brief, roadmap, decision log, `data_dictionary.md` (skema v2, pemecah, kamus), `LAPORAN_v0.5.md`, `LAPORAN_v0.5.1.md`, `LAPORAN_v0.5.2.md` |
 
 ## Perintah
 ```bash
 python serve.py                     # http://localhost:8000  (Mac: python3)
-node --test tests/*.test.js        # 181 test, harus lolos semua (juga dijalankan CI; butuh python3 untuk tests/akses-deploy)
-npm i && npx playwright install chromium && npm run test:browser   # uji browser 390/1280 px (16 cek)
+node --test tests/*.test.js        # 197 test, harus lolos semua (juga dijalankan CI; butuh python3 untuk tests/akses-deploy)
+npm i && npx playwright install chromium && npm run test:browser   # uji browser 390/1280 px (38 cek)
 node tools/evaluasi_pemecah.js     # SET PENGEMBANGAN (bukan angka gate) + FIKTIF
 node tools/validasi_katalog.js data/contoh_label_asli/contoh_label_asli.v2.json tests/fixtures/katalog_fiktif.json [--rinci]
 node tools/konversi_contoh_v2.js    # buat ulang contoh_label_asli.v2.json
@@ -73,29 +75,51 @@ Deploy: push ke GitHub → Vercel men-deploy otomatis (paket Hobby, non-komersia
 - Teks UI singkat dan netral, minimal 13 px, ramah ponsel (tab bawah di ≤ 760 px).
 - Jangan commit foto mentah, foto pengguna, atau bobot `.pth`/`.pt` (lihat `.gitignore`). **Foto mentah disimpan di `data/raw/` dan tidak pernah di-commit**; foto peserta di `data/foto_pengguna/`, dataset di `data/dataset_*/`.
 
-## Status saat ini (checkpoint akhir sesi 16 Nov 2026)
-**Selesai hari ini (v0.5.1, fitur pendukung; commit lokal "v0.5.1 langkah 1–7", belum di-push):**
-- (1) File repo tertutup dari situs: `.vercelignore` daftar izin + `serve.py` sama + `tests/akses-deploy.test.js`. Contoh label dimuat dari `data/contoh/`.
-- (2) Riwayat "Terakhir dilihat" di Scan (`riwayat.js`, key `pilahgizi_riwayat_v1`).
-- (3) Keranjang = catatan belanja per tanggal (`belanja.js`), ringkasan 7 hari & bulan ini, migrasi keranjang lama (`keranjang_lama` disimpan).
-- (4) Harian: tab "Dari keranjangku" + sisa perkiraan + tandai habis; konsumsi menyimpan `belanjaId`.
-- (5) Bandingkan: "Bagikan gambar" PNG 1080 px (share/unduh, tanpa server).
-- (6) Gula dalam sendok teh (fitur penelitian, default mati, `varian_tampilan.gula`).
-- (7) Dokumen: decision log, ROADMAP, CHANGELOG, TEST_PLAN (#40–52), laporan `docs/LAPORAN_v0.5.1.md`.
-- Test: **181/181 unit lolos**; uji browser Playwright **16/16 lolos** (390 & 1280 px). Job CI `browser` baru (belum pernah jalan di GitHub).
+## Status saat ini (checkpoint akhir sesi 17 Nov 2026)
+**Selesai hari ini (v0.5.2, kenyamanan pengguna; commit lokal "v0.5.2 UX: Bagian A/B/C" + dokumen, belum di-push):**
+- (A) Navigasi: "← Kembali" di Produk, Bandingkan-dari-produk, Pengaturan, Mode Peneliti. Kembali (layar & browser) memulihkan:
+  - porsi dan pasangan Bandingkan;
+  - gulir dan lipatan;
+  - foto/kandidat/kata kunci.
+
+  Link langsung mengisi rantai induk. Back menutup lembar. Ada tombol "Scan produk lain".
+- (B) Perbaikan kecil:
+  - catat tetap di produk + "Lihat Harian";
+  - hapus + "Urungkan";
+  - lembar konfirmasi pengganti `confirm()`;
+  - gulir ke kandidat di ponsel;
+  - kolom "Atur" tanpa render ulang;
+  - tukar A ↔ B dan "Hari ini";
+  - target sentuh 44 px;
+  - progres unduhan model ± 17 MB;
+  - tombol di halaman kosong.
+- (C) Audit 390/1280 px:
+  - tabel gizi/Bandingkan muat di ponsel;
+  - tombol "Ya, ini …" menempel;
+  - notifikasi di atas lembar;
+  - tab asal produk;
+  - "habis" bisa diurungkan.
+
+  Temuan desain hanya didaftar di `docs/LAPORAN_v0.5.2.md`.
+- Test: **197/197 unit lolos**; uji browser Playwright **38/38 lolos** (390 & 1280 px).
+- Sebelumnya (v0.5.1, sudah di-push): `.vercelignore` daftar izin, riwayat, belanja per tanggal, "Dari keranjangku", bagikan gambar, sendok teh.
 
 **Masih berlaku dari v0.5.0:**
 - **Gate v0.5.0 BELUM LOLOS.** Menunggu 10 label fisik dari David → kunci jawaban → pemecah dijalankan sekali (§10.7 `docs/data_dictionary.md`).
-- Keputusan "OTOMATIS — perlu ditinjau David" di `docs/decision_log.md`: 14 dari v0.5.0 + yang baru dari v0.5.1 (lihat `docs/LAPORAN_v0.5.1.md`).
+- Keputusan "OTOMATIS — perlu ditinjau David" di `docs/decision_log.md`: 14 dari v0.5.0 + 11 dari v0.5.1 + 8 dari v0.5.2 (bertanggal 2026-11-17).
 
-**Langkah berikutnya yang paling konkret:** David push, lalu (a) buka `/CLAUDE.md` di situs Vercel → harus 404 dan Scan tetap jalan (cek #40–41), (b) lihat tab Actions (job `unit` dan `browser`), (c) coba "Bagikan gambar" di ponsel → WhatsApp (#49), (d) lengkapi nama F6–F12 di decision log.
+**Langkah berikutnya yang paling konkret:** David push v0.5.2, lalu di **ponsel sungguhan**:
+- (a) jalankan TEST_PLAN #53–60, terutama tombol back fisik Android (#58: Chrome bisa melewati entri riwayat yang dibuat tanpa interaksi);
+- (b) cek #63, unduhan model pertama dengan progres. `wasmBinary` belum diuji di Safari iOS;
+- (c) cek #40–41 dan #49 dari v0.5.1 yang belum dicentang;
+- (d) lihat tab Actions (job `unit` dan `browser`).
 
 ## Untuk sesi berikutnya
 **Perintah pertama yang dijalankan:**
 ```bash
 git status -sb && git log --oneline -3 && node --test tests/*.test.js
 ```
-Harus: tidak ada perubahan tak ter-commit, 181 test lolos. Bila `node_modules/` ada: `npm run test:browser` (16 lolos). Lalu baca `docs/LAPORAN_v0.5.1.md` dan baris "OTOMATIS" di `docs/decision_log.md`.
+Harus: tidak ada perubahan tak ter-commit, 197 test lolos. Bila `node_modules/` ada: `npm run test:browser` (38 lolos). Lalu baca `docs/LAPORAN_v0.5.2.md` dan baris "OTOMATIS" di `docs/decision_log.md`.
 
 **Belum selesai:**
 - Gate v0.5.0 (10 label fisik, set tertahan pemecah; jangan tandai lolos sebelum David selesai mencocokkan).
@@ -103,10 +127,19 @@ Harus: tidak ada perubahan tak ter-commit, 181 test lolos. Bila `node_modules/` 
 - Penjumlahan nilai "<" di keranjang/harian ("5 g + <1 g = <6 g") — belum diterapkan (`nutrition.js`/`belanja.js` memperlakukan "<" sebagai data kosong).
 - Form katalog hanya satu tabel "per sajian"; impor berkas skema v2 ke katalog utama belum ada.
 - Glosarium lama di "Komposisi & kamus bahan" (`ingredientsMarkup`) belum diganti pemecah + kamus baru.
-- `app.js` makin besar (± 122 KB) — rencana dipecah per halaman (ROADMAP 0.6).
+- `app.js` makin besar (± 140 KB) — rencana dipecah per halaman (ROADMAP 0.6).
+- Temuan UX yang hanya didaftar (v0.5.2):
+  - lembar "＋ Catat" dari Harian tanpa pencarian produk;
+  - tombol Kembali ikut tergulir;
+  - total "0" di keranjang kosong;
+  - tabel galeri peneliti bergulir samping;
+  - progres unduhan model saat daftarkan foto;
+  - "Hapus riwayat" terlalu mencolok.
+
+  Lihat `docs/LAPORAN_v0.5.2.md`.
 
 **Pertanyaan terbuka untuk David:**
-1. Keputusan OTOMATIS mana yang disetujui/diubah/dibatalkan (v0.5.0 dan v0.5.1)? Prioritas v0.5.1: `.vercelignore` daftar izin (bukan vercel.json), riwayat tidak ikut ekspor, migrasi keranjang, sisa memakai snapshot belanja, isi tambahan di gambar bagikan, sendok teh default mati.
+1. Keputusan OTOMATIS mana yang disetujui/diubah/dibatalkan (v0.5.0, v0.5.1, v0.5.2)? Prioritas v0.5.2: induk link langsung (Produk → Katalog), Pengaturan punya Kembali, `CACHE` service worker tidak dinaikkan, unduhan model lewat `wasmBinary`, hapus langsung + Urungkan 5 detik. Prioritas v0.5.1: `.vercelignore` daftar izin (bukan vercel.json), riwayat tidak ikut ekspor, migrasi keranjang, sisa memakai snapshot belanja, isi tambahan di gambar bagikan, sendok teh default mati.
 2. Apa nama F6–F12 (ditunda)? Daftarnya tidak ada di repo.
 3. Kapan 10 label fisik siap, dan produk mana?
 4. Tugas regulasi siapa: PerBPOM 6/2024 (Pasal 49 & 9), golongan BTP + kode INS kamus, acuan %AKG 2150 kkal?

@@ -106,3 +106,51 @@ Yang **tidak** bisa diuji Playwright: dialog bagikan asli di ponsel, tampilan ga
 | 50 | "Bagikan gambar" di desktop | Berkas `pilahgizi-perbandingan-YYYY-MM-DD.png` terunduh (lebar 1080 px) | — | ☐ |
 | 51 | Pengaturan → centang "Tampilkan gula juga sebagai sendok teh" | Produk/Bandingkan/Harian menampilkan ikon sendok + "≈ 8 sdt (1 sdt ≈ 4 g)" untuk Teh Lemon; matikan → hilang | ☐ | ☐ |
 | 52 | Tema gelap pada Keranjang, lembar "Dari keranjangku", ikon sendok | Terbaca, kontras cukup | ☐ | ☐ |
+
+## v0.5.2 — otomatis
+- `node --test tests/*.test.js`: 197 unit test. Baru:
+  - `navigasi` (hash, subhalaman, induk, rantai link langsung, tujuan Kembali, riwayat awal);
+  - `ux-bantu` (hapus/urungkan, teks progres unduhan);
+  - uji asap UI (tombol Kembali, Scan produk lain, B1/B2/B3/B6/B7/B10).
+- `npm run test:browser`: 38 cek di 390 px dan 1280 px. Bagian A:
+  - scan → produk → bandingkan → Kembali (layar) → Kembali (browser), dengan porsi, kata kunci, dan pilihan pulih;
+  - katalog → produk → alternatif → produk lain → Kembali dua kali, dengan porsi "Atur" dan posisi gulir pulih;
+  - link langsung `#compare` / `#product/…`, lalu back tetap di situs;
+  - lembar + back;
+  - Mode Peneliti → Kembali;
+  - Scan produk lain.
+
+  Bagian B:
+  - foto demo → bilah progres unduhan → kandidat, dan di 390 px digulir ke kandidat;
+  - catat tetap di produk + Lihat Harian;
+  - hapus + Urungkan;
+  - kolom "Atur" tidak dirender ulang;
+  - tukar A ↔ B, Hari ini, dan tombol halaman kosong;
+  - target sentuh ≥ 44×44 px di 8 halaman + 2 lembar (390 px).
+
+  Bagian C: tab asal, tabel muat, notifikasi di atas lembar, tombol konfirmasi Scan terlihat.
+
+## Manual v0.5.2 (ponsel sungguhan + 390/1280 px)
+Yang tidak bisa dibuktikan Playwright:
+- tombol back **fisik Android** dan gestur geser iOS;
+- intervensi riwayat Chrome (entri yang dibuat tanpa interaksi bisa dilewati tombol back browser);
+- kamera asli;
+- unduhan model lewat jaringan seluler.
+
+| # | Langkah | Hasil yang diharapkan | 390 | 1280 |
+|---:|---|---|:-:|:-:|
+| 53 | Scan foto → pilih kandidat → konfirmasi → ⇄ Bandingkan → "← Kembali" → tombol back ponsel | Kembali ke produk dengan porsi yang sama; back lagi → Scan dengan foto, kandidat, dan kata kunci tetap ada | ☐ | ☐ |
+| 54 | Scan → produk → "Catat yang kumakan" → Simpan → tombol back | Tetap di produk dengan notifikasi "Tercatat · Lihat Harian"; back → kembali ke Scan (bukan ke lembar/Harian) | ☐ | ☐ |
+| 55 | Katalog (cari "keripik") → produk → gulir ke "Pilihan seukuran" → Lihat → back → back | Produk pertama di posisi gulir semula; lalu Katalog dengan kata kunci "keripik" | ☐ | ☐ |
+| 56 | Produk → ＋ Keranjang → Simpan → Harian → ＋ Catat → "Dari keranjangku" → Pilih → Simpan | Catatan "dari keranjangku"; notifikasi tidak menutupi tombol lembar | ☐ | ☐ |
+| 57 | Pengaturan → "Buka mode peneliti" → "← Kembali" | Kembali ke Pengaturan | ☐ | ☐ |
+| 58 | Buka link langsung `…/#compare` di tab baru → tombol back ponsel/browser | Pindah ke Scan, tidak keluar situs. **Catat bila Chrome tetap keluar** (intervensi riwayat) | ☐ | ☐ |
+| 59 | Buka lembar mana pun (Catat, Belanja, konfirmasi) → tombol back ponsel | Lembar tertutup; halaman tetap | ☐ | ☐ |
+| 60 | Produk → "◎ Scan produk lain" | Foto lama hilang, kamera belakang langsung terbuka | ☐ | — |
+| 61 | Harian/Keranjang → Hapus entri → "Urungkan" dalam 5 detik | Entri kembali; tanpa dialog | ☐ | ☐ |
+| 62 | Reset/Impor/Hapus riwayat | Lembar konfirmasi bergaya aplikasi (bukan dialog browser); Batal tidak mengubah apa pun | ☐ | ☐ |
+| 63 | Hapus data situs → Scan foto pertama kali di jaringan seluler | Bilah progres "x dari ± 17 MB" + "hanya sekali"; foto kedua tanpa unduhan | ☐ | ☐ |
+| 64 | Produk → porsi "Atur" → ketik "250", pindahkan kursor ke tengah, ketik angka | Kursor tidak melompat; keyboard tidak tertutup | ☐ | ☐ |
+| 65 | Bandingkan → "⇅ Tukar A ↔ B" | A dan B bertukar; tabel ikut | ☐ | ☐ |
+| 66 | Harian/Keranjang → mundur 3 hari → "Hari ini" | Kembali ke hari ini; tombol nonaktif saat sudah hari ini | ☐ | ☐ |
+| 67 | Tema gelap: lembar konfirmasi, notifikasi beraksi, bilah progres, tombol Kembali | Terbaca, kontras cukup | ☐ | ☐ |

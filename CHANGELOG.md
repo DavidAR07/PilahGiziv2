@@ -1,5 +1,45 @@
 # Changelog
 
+## v0.5.2 — 17 November 2026 · kenyamanan pengguna (UX), tanpa fitur besar
+Commit lokal "v0.5.2 UX: Bagian A/B/C". Tidak ada perubahan pada `ingredient-parser.js`, logika gizi (`nutrition.js`), atau skema data. Keputusan "OTOMATIS — perlu ditinjau David" ada di `docs/decision_log.md`.
+
+### Bagian A — navigasi & tombol Kembali
+- `navigasi.js` (murni, UMD): hash, subhalaman, induk, rantai induk untuk link langsung, tujuan tombol Kembali, riwayat awal.
+- "← Kembali" muncul otomatis di Produk, Bandingkan (bila dibuka dari produk), Pengaturan, dan Mode Peneliti.
+- Kembali, baik tombol di layar maupun back browser/Android, memulihkan keadaan sebelumnya:
+  - produk dan porsi yang dipilih (termasuk jumlah "Atur"), serta pasangan Bandingkan;
+  - posisi gulir dan bagian lipat yang terbuka;
+  - foto scan, kandidat, dan kata kunci Scan/Katalog (tetap di memori).
+- Link langsung (`#compare`, `#product/…`, `#research`) mengisi rantai induk (Scan → Katalog → Produk), jadi Kembali pertama tidak keluar situs.
+- Lembar (sheet) yang terbuka ditutup oleh tombol back, bukan pindah halaman.
+- Tombol "◎ Scan produk lain" di halaman produk: foto, kandidat, dan kata kunci lama dikosongkan, lalu kamera/pemilih foto langsung dibuka.
+
+### Bagian B — masalah kecil
+- B1: setelah "Catat yang kumakan", pengguna tetap di halaman produk. Muncul notifikasi "Tercatat · Lihat Harian".
+- B2: hapus catatan harian/belanja langsung terhapus, lalu muncul notifikasi "Dihapus · Urungkan" (5 detik). Logika ada di `ux-bantu.js`.
+- B3: ketujuh `confirm()` bawaan diganti lembar konfirmasi bergaya aplikasi. Batal, ×, Esc, ketuk latar, atau tombol back = batal.
+- B4: di ponsel, halaman digulir otomatis ke daftar kandidat begitu hasil model keluar.
+- B5: kolom porsi "Atur" hanya mengganti bagian yang bergantung pada porsi, jadi kursor tidak melompat. `render()` juga menjaga fokus kolom teks yang sedang diketik.
+- B6: tombol "⇅ Tukar A ↔ B" di Bandingkan. Produk asal tetap A.
+- B7: tombol "Hari ini" di navigasi tanggal Harian dan Keranjang.
+- B8: semua target sentuh minimal 44×44 px di layar ≤ 760 px (dicek otomatis).
+- B9: unduhan model pertama (± 17 MB) menampilkan bilah progres dan pesan "hanya sekali". `vision.js` mengunduh model + runtime sendiri, lalu memberikan bufernya ke ONNX Runtime (`wasmBinary`) agar tidak diunduh dua kali.
+- B10: daftar/halaman kosong selalu punya satu tombol tindakan berikutnya.
+
+### Bagian C — audit alur (390 & 1280 px)
+- Tabel gizi lengkap dan tabel Bandingkan muat di 390 px. Sebelumnya kolom produk B terdorong keluar layar.
+- Ponsel: tombol "Ya, ini …" di Scan menempel di atas tab bawah setelah kandidat dipilih.
+- Notifikasi pindah ke atas saat lembar terbuka, agar tidak menutupi tombol lembar.
+- Tab yang menyala di halaman produk mengikuti tab asal (Katalog/Scan).
+- "Habis/tidak dipakai" di lembar catat bisa langsung diurungkan.
+- Notifikasi catat belanja dipersingkat.
+- Temuan yang lebih besar hanya didaftar di `docs/LAPORAN_v0.5.2.md`.
+
+### Uji
+- 197 unit test lolos (sebelumnya 181). Baru: `tests/navigasi.test.js`, `tests/ux-bantu.test.js`, dan uji asap UI untuk A/B.
+- Uji browser Playwright: 38/38 lolos di 390 px dan 1280 px (sebelumnya 16), termasuk back browser, link langsung, lembar + back, unduhan model dengan progres, dan target sentuh 44 px.
+- Versi 0.5.2. Cache service worker **tidak** dinaikkan (`pilahgizi-v0.5.1`) karena model/runtime tidak berubah.
+
 ## v0.5.1 — 16 November 2026 · fitur pendukung (gate v0.5.0 tetap belum lolos)
 Setiap langkah punya commit lokal "v0.5.1 langkah N". Keputusan "OTOMATIS — perlu ditinjau David" ada di `docs/decision_log.md`.
 
