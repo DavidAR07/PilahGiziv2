@@ -348,3 +348,35 @@ h4{font:800 14px Manrope,sans-serif;margin:16px 0 4px}
 .table.ringkas{min-width:0}
 .table.ringkas th,.table.ringkas td{padding:9px 6px;white-space:normal}
 .table.ringkas td{white-space:nowrap}
+
+/* ---------- v0.5.2: kenyamanan pengguna ---------- */
+.toast.ada-aksi{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 6px 6px 15px}
+.toast-aksi{flex:0 0 auto;min-height:44px;min-width:44px;padding:0 14px;border:0;border-radius:10px;background:rgba(255,255,255,.16);color:#fff;font-weight:800;font-size:14px}
+.toast-aksi:hover{background:rgba(255,255,255,.26)}
+.btn.danger-solid{background:var(--bad);color:#fff}
+html[data-theme="dark"] .btn.danger-solid{color:#2a1210}
+.konfirmasi-aksi{margin-top:16px}
+.unduh{margin-top:8px}
+.unduh-bar{height:8px;border-radius:8px;background:color-mix(in srgb,var(--muted) 20%,transparent);overflow:hidden;max-width:320px}
+.unduh-bar i{display:block;height:100%;background:var(--forest-2);transition:width .2s}
+.unduh small{display:block;margin-top:4px;font-size:13px;color:var(--muted)}
+.ml-box.busy{align-items:flex-start}
+#kandidat{scroll-margin-top:76px}
+.vs-pick .tukar{align-self:end;white-space:nowrap}
+.hari-ini{margin-left:4px}
+@media (max-width:760px){
+  /* Target sentuh minimal 44×44 px (B8). */
+  .btn,.btn.sm,.icon-btn,.qty button,.seg button,.btn-chip,.text-btn,.link,.back,.brand,.toast-aksi{min-height:44px}
+  .icon-btn,.qty button{width:44px;height:44px}
+  .text-btn{display:inline-flex;align-items:center;justify-content:center;min-width:44px;padding:0 6px}
+  .text-btn.danger{padding:0 8px}
+  .link{display:inline-flex;align-items:center}
+  .btn-chip{display:inline-flex;align-items:center;padding:0 14px}
+  .seg button{display:inline-flex;align-items:center}
+  .date-nav input,.beli-tgl .input{min-height:44px}
+  .check{min-height:44px;align-items:center}
+  .check input{width:22px;height:22px;flex:0 0 22px}
+  .fold summary{min-height:44px;align-items:center}
+  .vs-pick .tukar{justify-self:start}
+  .tab{min-height:44px}
+}

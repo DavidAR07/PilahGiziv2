@@ -71,7 +71,8 @@ try {
       await hurufMin(p, '.recent', 'riwayat');
       await foto(p, `${w}-l2-scan-riwayat`);
       await p.click('[data-act="riwayat-hapus"]');
-      assert.equal(await p.locator('.recent').count(), 0);
+      await p.click('#sheet [data-konfirmasi="ya"]');   // v0.5.2: lembar konfirmasi, bukan confirm()
+      await p.waitForSelector('.recent', { state: 'detached' });
     });
 
     await langkah(`[${w}px] L3 belanja: ＋ Keranjang → lembar → halaman Keranjang per tanggal + ringkasan`, async () => {
@@ -267,6 +268,106 @@ try {
       assert.match(p.url(), /#scan$/);
       assert.equal(await p.locator('#drop').count(), 1, 'foto lama dikosongkan');
       await tanpaGulirSamping(p, 'scan');
+    });
+
+    /* ---------- v0.5.2 Bagian B ---------- */
+    await langkah(`[${w}px] B9/B4 foto → progres unduhan model → kandidat (ponsel: digulir ke kandidat); foto tetap ada setelah Kembali`, async () => {
+      await buka('#scan');
+      await p.evaluate(() => {
+        // Catat apakah bilah progres sempat tampil (unduhan lokal bisa sangat cepat).
+        window.__progres = [];
+        new MutationObserver(() => { const el = document.querySelector('.unduh small'); if (el) window.__progres.push(el.textContent); }).observe(document.getElementById('page'), { childList: true, subtree: true });
+      });
+      await p.setInputFiles('#photo-input', path.join(ROOT, 'demo_kemasan/demo-teh-lemon.png'));
+      await p.waitForSelector('.ml-list .pick', { timeout: 60000 });
+      const progres = await p.evaluate(() => window.__progres);
+      assert.ok(progres.length > 0, 'bilah progres tampil');
+      assert.match(progres[progres.length - 1], /dari 1\d,\d MB · \d+%/);
+      if (w < 760) {
+        await p.waitForTimeout(800);
+        const atas = await p.$eval('#kandidat', el => el.getBoundingClientRect().top);
+        assert.ok(atas >= 0 && atas < 140, `kandidat di atas layar (top ${atas})`);
+      }
+      await foto(p, `${w}-b4-kandidat`);
+      await p.click('.ml-list .pick');
+      await p.click('[data-act="confirm-scan"]');
+      await p.waitForSelector('.focus-value');
+      await p.goBack();
+      await p.waitForSelector('.ml-list .pick');
+      assert.equal(await p.locator('.photo img').count(), 1, 'foto & kandidat tetap ada setelah Kembali');
+      // Model sudah dimuat: tidak ada unduhan lagi di sesi ini.
+      assert.equal(await p.evaluate(() => PGVision.isLoaded()), true);
+    });
+
+    await langkah(`[${w}px] B1 catat dari produk → tetap di produk + "Lihat Harian"; B2 hapus → Urungkan`, async () => {
+      await buka('#product/demo-mi-instan');
+      await p.click('.actions [data-act="log"]');
+      await p.click('#log-form button[type="submit"]');
+      await p.waitForSelector('.toast-aksi');
+      assert.match(p.url(), /#product\/demo-mi-instan$/);
+      assert.equal(await p.textContent('.toast-aksi'), 'Lihat Harian');
+      await foto(p, `${w}-b1-tercatat`);
+      await p.click('.toast-aksi');
+      await p.waitForSelector('.entry');
+      const n = await p.locator('.entry').count();
+      await p.locator('.entry [data-act="del-entry"]').first().click();
+      assert.equal(await p.locator('.entry').count(), n - 1, 'langsung terhapus, tanpa dialog');
+      await p.click('.toast-aksi:text("Urungkan")');
+      assert.equal(await p.locator('.entry').count(), n, 'dikembalikan');
+    });
+
+    await langkah(`[${w}px] B5 kolom "Atur": kursor tidak melompat, elemen input tidak diganti`, async () => {
+      await buka('#product/demo-teh-lemon');
+      await p.click('[data-seg="portion"][data-value="custom"]');
+      await p.evaluate(() => { document.getElementById('custom-amount').__lama = true; });
+      await p.type('#custom-amount', '250');
+      assert.equal(await p.evaluate(() => document.getElementById('custom-amount').__lama === true && document.activeElement.id === 'custom-amount'), true);
+      assert.match(await p.textContent('.focus-value'), /22,9 g/);
+      await p.keyboard.press('ArrowLeft'); await p.keyboard.press('ArrowLeft'); await p.keyboard.type('1');
+      assert.equal(await p.inputValue('#custom-amount'), '2150', 'sisipan di tengah tetap di posisi kursor');
+    });
+
+    await langkah(`[${w}px] B6 tukar A ↔ B; B7 "Hari ini"; B10 kosong → tombol tindakan`, async () => {
+      await buka('#product/demo-teh-lemon');
+      await p.click('.actions [data-act="compare-from"]');
+      const b0 = await p.inputValue('#compare-b');
+      await p.click('[data-act="compare-swap"]');
+      assert.equal(await p.inputValue('#compare-a'), b0);
+      assert.equal(await p.inputValue('#compare-b'), 'demo-teh-lemon');
+      await tanpaGulirSamping(p, 'bandingkan + tukar');
+      await buka('#daily');
+      assert.equal(await p.isDisabled('[data-act="day-today"]'), true);
+      await p.click('[data-act="day"][data-d="-1"]'); await p.click('[data-act="day"][data-d="-1"]');
+      await p.click('[data-act="day-today"]');
+      assert.match(await p.textContent('.date-nav span'), /^Hari ini/);
+      await tanpaGulirSamping(p, 'harian');
+      await p.click('[data-act="day"][data-d="-5"], [data-act="day"][data-d="-1"]');
+      await p.waitForSelector('.empty [data-act="log"]');
+      await buka('#catalog');
+      await p.fill('#catalog-search', 'tidak-ada-xyz');
+      await p.click('[data-act="katalog-reset"]');
+      assert.equal(await p.locator('.list-row').count(), 8);
+    });
+
+    await langkah(`[${w}px] B8 target sentuh ≥ 44×44 px (ponsel)`, async () => {
+      if (w >= 760) return;
+      const cek = async label => {
+        const kecil = await p.$$eval('#page button, #page a[href], #page summary, #page select, #page input:not([type=hidden]):not([type=checkbox]), #page label.check, .tabs .tab, .topbar button, .topbar a, #sheet button, .toast-aksi', els => els
+          .filter(e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden')
+          .map(e => { const r = e.getBoundingClientRect(); return [e.textContent.trim().slice(0, 24) || e.id || e.className, Math.round(r.width), Math.round(r.height)]; })
+          .filter(([, lw, lh]) => lw < 44 || lh < 44));
+        assert.deepEqual(kecil, [], `${label}: target < 44 px`);
+      };
+      for (const h of ['#scan', '#catalog', '#product/demo-teh-lemon', '#compare', '#basket', '#daily', '#settings', '#research']) {
+        await buka(h);
+        await p.$$eval('#page details', ds => ds.forEach(d => { d.open = true; }));
+        await cek(h);
+      }
+      await buka('#product/demo-teh-lemon');
+      await p.click('.actions [data-act="log"]');
+      await cek('lembar catat');
+      await p.click('#sheet [data-seg="sheet-sumber"][data-value="keranjang"]');
+      await cek('lembar keranjangku');
     });
 
     await langkah(`[${w}px] tidak ada galat JavaScript`, async () => { assert.deepEqual(galatHalaman, []); });
