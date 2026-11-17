@@ -172,6 +172,103 @@ try {
       assert.equal(await p.locator('.sdt').count(), 0);
     });
 
+    /* ---------- v0.5.2 Bagian A: navigasi & tombol Kembali ---------- */
+    const porsiAktif = () => p.getAttribute('[data-seg="portion"][aria-checked="true"]', 'data-value');
+    await langkah(`[${w}px] A scan → produk → bandingkan → Kembali (layar) → Kembali (browser): keadaan pulih`, async () => {
+      await buka('#scan');
+      await p.fill('#scan-search', 'teh');
+      await p.click('[data-pick="demo-teh-lemon"]');
+      await p.click('[data-act="confirm-scan"]');
+      await p.waitForSelector('.focus-value');
+      assert.equal(await p.locator('.backbar .back').count(), 1, 'produk punya Kembali');
+      await p.click('[data-seg="portion"][data-value="half"]');
+      await p.click('.actions [data-act="compare-from"]');
+      await p.waitForSelector('#compare-a');
+      assert.equal(await p.inputValue('#compare-a'), 'demo-teh-lemon', 'produk asal = A');
+      assert.equal(await p.locator('.backbar .back').count(), 1, 'Bandingkan dari produk punya Kembali');
+      await foto(p, `${w}-a-bandingkan-kembali`);
+      await p.click('.backbar .back');
+      await p.waitForSelector('.focus-value');
+      assert.equal(await porsiAktif(), 'half', 'porsi yang dipilih pulih');
+      await p.goBack();
+      await p.waitForSelector('#scan-search');
+      assert.equal(await p.inputValue('#scan-search'), 'teh', 'kata kunci pulih');
+      assert.equal(await p.getAttribute('[data-pick="demo-teh-lemon"]', 'aria-pressed'), 'true', 'pilihan kandidat pulih');
+      assert.match(p.url(), /#scan$/);
+    });
+
+    await langkah(`[${w}px] A katalog → produk → alternatif → produk lain → Kembali dua kali; posisi gulir pulih`, async () => {
+      await buka('#catalog');
+      await p.fill('#catalog-search', 'teh');
+      await p.click('.list-row[data-id="demo-teh-lemon"]');
+      await p.waitForSelector('.alt');
+      await p.click('[data-seg="portion"][data-value="custom"]');
+      await p.fill('#custom-amount', '100');
+      await p.locator('.alt [data-act="open-product"]').first().scrollIntoViewIfNeeded();
+      const y0 = await p.evaluate(() => window.scrollY);
+      await p.locator('.alt [data-act="open-product"]').first().click();
+      await p.waitForFunction(() => /Teh Hijau/.test(document.querySelector('.product-head h1')?.textContent || ''));
+      assert.equal(await p.evaluate(() => window.scrollY), 0, 'produk baru mulai dari atas');
+      await p.click('.backbar .back');
+      await p.waitForFunction(() => /Teh Lemon/.test(document.querySelector('.product-head h1')?.textContent || ''));
+      assert.equal(await porsiAktif(), 'custom');
+      assert.equal(await p.inputValue('#custom-amount'), '100', 'jumlah "Atur" pulih');
+      const y1 = await p.evaluate(() => window.scrollY);
+      assert.ok(Math.abs(y1 - y0) <= 2, `gulir pulih: ${y1} vs ${y0}`);
+      await p.goBack();
+      await p.waitForSelector('#catalog-search');
+      assert.equal(await p.inputValue('#catalog-search'), 'teh');
+      assert.equal(await p.locator('.list-row').count(), 2, 'hasil pencarian tetap');
+    });
+
+    await langkah(`[${w}px] A link langsung: #compare dan #product/… → back/Kembali tetap di situs`, async () => {
+      await p.goto('about:blank');
+      await buka('#compare');
+      await p.goBack();
+      assert.ok(p.url().startsWith(URL0), `masih di situs: ${p.url()}`);
+      assert.match(p.url(), /#scan$/);
+      await p.waitForSelector('#scan-search');
+      await p.goto('about:blank');
+      await buka('#product/demo-mi-instan');
+      await p.click('.backbar .back');
+      await p.waitForSelector('#catalog-search');
+      assert.match(p.url(), /#catalog$/);
+      await p.goBack();
+      assert.match(p.url(), /#scan$/, 'induk Katalog = Scan, masih di situs');
+    });
+
+    await langkah(`[${w}px] A lembar terbuka + back browser → lembar tertutup, halaman tetap`, async () => {
+      await buka('#product/demo-teh-lemon');
+      await p.click('.actions [data-act="add-basket"]');
+      await p.waitForSelector('#beli-form');
+      await p.goBack();
+      await p.waitForSelector('#sheet-backdrop', { state: 'hidden' });
+      assert.match(p.url(), /#product\/demo-teh-lemon$/);
+      await p.waitForSelector('.focus-value');
+      // Tutup dengan × lalu back → pindah ke halaman sebelumnya, bukan tertahan di entri lembar.
+      await p.click('.actions [data-act="log"]');
+      await p.waitForSelector('#log-form');
+      await p.click('#sheet [data-close]');
+      await p.waitForSelector('#sheet-backdrop', { state: 'hidden' });
+      await p.waitForFunction(() => !history.state?.lembar);
+      assert.match(p.url(), /#product\/demo-teh-lemon$/);
+    });
+
+    await langkah(`[${w}px] A Mode Peneliti → Kembali → Pengaturan; Scan produk lain membuka pemilih foto`, async () => {
+      await buka('#settings');
+      await p.click('[data-go="research"]');
+      await p.waitForSelector('#r-product');
+      await p.click('.backbar .back');
+      await p.waitForSelector('#product-form', { state: 'attached' });
+      assert.match(p.url(), /#settings$/);
+      await buka('#product/demo-teh-lemon');
+      const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.click('.actions [data-act="scan-lain"]')]);
+      assert.ok(fc, 'pemilih foto terbuka');
+      assert.match(p.url(), /#scan$/);
+      assert.equal(await p.locator('#drop').count(), 1, 'foto lama dikosongkan');
+      await tanpaGulirSamping(p, 'scan');
+    });
+
     await langkah(`[${w}px] tidak ada galat JavaScript`, async () => { assert.deepEqual(galatHalaman, []); });
     await ctx.close();
   }

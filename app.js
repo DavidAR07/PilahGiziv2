@@ -8,6 +8,7 @@
   const RW = window.PGRiwayat;
   const B = window.PGBelanja;
   const SDT = window.PGSendok;
+  const NAV = window.PGNavigasi;
   const SKEMA = window.PGCatalogSchema, PEMECAH = window.PGIngredientParser, KAMUS = window.PGKamus, KONSIST = window.PGConsistency;
   const META = N.NUTRIENTS;
   const VERSION = '0.5.1';
@@ -51,7 +52,7 @@
     scan: { fileUrl: null, fileName: '', quality: null, query: '', selectedId: '' },
     productId: '', portion: { mode: 'package', custom: '' },
     catalog: { q: '', cat: 'Semua' },
-    compare: { a: '', b: '', basis: 'package' },
+    compare: { a: '', b: '', basis: 'package', dari: '' },
     dailyDate: todayLocal(), belanjaDate: todayLocal(), sheet: null, riwayat: [],
     /* Varian tampilan (v0.5.1): disiapkan untuk uji A/B Mode Uji Pengguna (v0.8). gula: 'gram' (bawaan) | 'gram+sendok'. */
     varian: { gula: 'gram' }
@@ -219,27 +220,114 @@
     document.querySelector('meta[name="theme-color"]').content = state.theme === 'dark' ? '#111914' : '#1c4939';
   }
 
-  /* ---------- navigasi (mendukung tombol kembali) ---------- */
+  /* ---------- navigasi (v0.5.2) ----------
+     Logika murni ada di navigasi.js. Setiap entri history.state menyimpan halaman + keadaan yang dipulihkan saat
+     Kembali (porsi, pasangan Bandingkan, posisi gulir, bagian lipat yang terbuka). Keadaan Scan (foto, kandidat,
+     kata kunci) dan kata kunci Katalog tetap di memori sehingga tidak hilang saat berpindah halaman.
+     Lembar (sheet) yang terbuka punya entri sendiri: tombol back browser menutup lembar, bukan pindah halaman. */
   const TABS = { scan: 'scan', product: 'scan', catalog: 'catalog', compare: 'compare', basket: 'basket', daily: 'daily', settings: 'settings', research: 'settings' };
+  let navIdx = 0;               // idx entri riwayat saat ini (0 = entri pertama di situs ini)
+  let lembarDiRiwayat = false;  // lembar terbuka punya entri riwayat sendiri
+  let abaikanPop = 0;           // popstate yang dipicu history.back() milik aplikasi sendiri (menutup lembar)
+  let setelahPop = null;        // dijalankan setelah popstate tersebut tiba
+  function lokasiKini() {
+    return { page: state.page, productId: state.page === 'product' ? state.productId : undefined, dari: state.page === 'compare' ? state.compare.dari || undefined : undefined };
+  }
+  function scrollKini() { return Math.max(0, Math.round(window.scrollY || window.pageYOffset || 0)); }
+  function lipatKini() { return [...page.querySelectorAll('details')].map(d => !!d.open); }
+  function entriKini(tambahan = {}) {
+    const lipat = lipatKini();
+    return NAV.entri(lokasiKini(), navIdx, {
+      portion: state.page === 'product' ? copy(state.portion) : undefined,
+      compare: state.page === 'compare' ? { a: state.compare.a, b: state.compare.b, basis: state.compare.basis } : undefined,
+      scroll: scrollKini(), lipat: lipat.some(Boolean) ? lipat : undefined, ...tambahan
+    });
+  }
+  /** Simpan keadaan halaman yang sedang dibuka ke entri riwayatnya (dipanggil sebelum pindah). */
+  function simpanEntriKini() {
+    try { history.replaceState(entriKini({ lembar: lembarDiRiwayat || undefined }), ''); } catch { /* abaikan */ }
+  }
   function go(pageName, opts = {}) {
+    if (state.sheet) closeSheet({ tanpaRiwayat: true });
+    const sebelum = lokasiKini();
+    const tujuan = { page: pageName, productId: pageName === 'product' ? opts.productId || state.productId : undefined, dari: pageName === 'compare' ? opts.dari || undefined : undefined };
+    const sama = NAV.samaLokasi(sebelum, tujuan);
+    // Simpan keadaan halaman lama (porsi, gulir, …) SEBELUM state diubah ke halaman tujuan.
+    if (!opts.replace && !sama) simpanEntriKini();
     if (opts.productId) { state.productId = opts.productId; state.portion = { mode: 'package', custom: '' }; }
+    if (pageName === 'compare') state.compare.dari = opts.dari || '';
     state.page = pageName;
-    const hash = pageName === 'product' ? `#product/${encodeURIComponent(state.productId)}` : `#${pageName}`;
-    if (location.hash !== hash) history[opts.replace ? 'replaceState' : 'pushState'](null, '', hash);
+    if (!opts.replace && sama) { render(); window.scrollTo({ top: 0 }); return; }
+    try {
+      if (opts.replace) history.replaceState(NAV.entri(tujuan, navIdx), '', NAV.hashDari(tujuan));
+      else { navIdx += 1; history.pushState(NAV.entri(tujuan, navIdx), '', NAV.hashDari(tujuan)); }
+    } catch { /* riwayat tidak tersedia; tetap tampilkan halaman */ }
     render(); window.scrollTo({ top: 0 });
   }
-  function readHash() {
-    const [name, id] = location.hash.replace(/^#/, '').split('/');
-    if (name === 'product' && byIdSemua(decodeURIComponent(id || ''))) { state.page = 'product'; if (state.productId !== decodeURIComponent(id)) { state.productId = decodeURIComponent(id); state.portion = { mode: 'package', custom: '' }; } }
-    else state.page = TABS[name] && name !== 'product' ? name : 'scan';
+  /** Tombol "← Kembali" di layar: sama dengan back browser bila ada entri sebelumnya di situs ini; selain itu ke induk. */
+  function kembali() {
+    const t = NAV.tujuanKembali(history.state, lokasiKini());
+    if (t.jenis === 'mundur' && typeof history.back === 'function') history.back();
+    else if (t.jenis === 'ganti' || t.jenis === 'mundur') {
+      const ke = t.ke || NAV.induk(lokasiKini()) || { page: 'scan' };
+      go(ke.page, { productId: ke.productId, replace: true });
+    }
   }
-  window.addEventListener('popstate', () => { readHash(); closeSheet(); render(); });
+  function readHash() {
+    const lok = NAV.bacaHash(location.hash);
+    if (lok.page === 'product' && byIdSemua(lok.productId)) { state.page = 'product'; if (state.productId !== lok.productId) { state.productId = lok.productId; state.portion = { mode: 'package', custom: '' }; } }
+    else { state.page = lok.page === 'product' ? 'scan' : lok.page; if (state.page === 'compare') state.compare.dari = ''; }
+  }
+  function pulihkanTampilan(st) {
+    const lipat = Array.isArray(st.lipat) ? st.lipat : null;
+    if (lipat) page.querySelectorAll('details').forEach((d, i) => { if (i < lipat.length) d.open = !!lipat[i]; });
+    const y = Number(st.scroll) || 0;
+    window.scrollTo({ top: y });
+    // Gambar/isi bisa menggeser tinggi halaman setelah render; ulangi sekali di frame berikutnya.
+    if (y && typeof requestAnimationFrame === 'function') requestAnimationFrame(() => window.scrollTo({ top: y }));
+  }
+  /** Terapkan entri riwayat (back/forward, atau muat ulang). Entri tanpa state (hash diketik manual) → baca hash. */
+  function terapkanEntri(st) {
+    if (NAV.sah(st) && (st.page !== 'product' || byIdSemua(st.productId))) {
+      navIdx = st.idx;
+      state.page = st.page;
+      if (st.page === 'product') {
+        state.productId = st.productId;
+        const m = st.portion && ['serving', 'half', 'package', 'custom'].includes(st.portion.mode) ? st.portion.mode : 'package';
+        state.portion = { mode: m, custom: st.portion && typeof st.portion.custom === 'string' ? st.portion.custom : '' };
+      }
+      if (st.page === 'compare') {
+        state.compare.dari = st.dari || '';
+        if (st.compare) { if (byId(st.compare.a)) state.compare.a = st.compare.a; if (byId(st.compare.b)) state.compare.b = st.compare.b; if (['package', 'serving', '100'].includes(st.compare.basis)) state.compare.basis = st.compare.basis; }
+      }
+      if (st.lembar) { try { history.replaceState({ ...st, lembar: undefined }, ''); } catch { /* abaikan */ } }
+      render(); pulihkanTampilan(st);
+      return;
+    }
+    readHash();
+    navIdx += 1;
+    try { history.replaceState(NAV.entri(lokasiKini(), navIdx), ''); } catch { /* abaikan */ }
+    render(); window.scrollTo({ top: 0 });
+  }
+  window.addEventListener('popstate', e => {
+    if (abaikanPop > 0) { abaikanPop -= 1; const f = setelahPop; setelahPop = null; if (f) f(); return; }
+    const st = e && 'state' in e ? e.state : history.state;
+    if (state.sheet) {
+      // Tombol back browser saat lembar terbuka: tutup lembarnya saja.
+      closeSheet({ dariPop: true });
+      if (NAV.sah(st) && NAV.samaLokasi(NAV.lokasiDari(st), lokasiKini())) { navIdx = st.idx; return; }
+    }
+    terapkanEntri(st);
+  });
 
+  function backMarkup() {
+    return NAV.adalahSubhalaman(lokasiKini()) ? '<div class="backbar"><button type="button" class="back" data-act="back">← Kembali</button></div>' : '';
+  }
   function render() {
     const active = TABS[state.page];
     document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.go === active));
     const views = { scan: renderScan, product: renderProduct, catalog: renderCatalog, compare: renderCompare, basket: renderBasket, daily: renderDaily, settings: renderSettings, research: renderResearch };
-    page.innerHTML = (views[state.page] || renderScan)();
+    page.innerHTML = backMarkup() + (views[state.page] || renderScan)();
     document.title = `${{ scan: 'Scan', product: byIdSemua(state.productId)?.name || 'Produk', catalog: 'Katalog', compare: 'Bandingkan', basket: 'Keranjang', daily: 'Harian', settings: 'Pengaturan', research: 'Mode peneliti' }[state.page]} — PilahGizi`;
   }
   function head(title, sub = '', action = '') {
@@ -405,6 +493,14 @@
       } catch { /* abaikan; pemeriksaan bersifat opsional */ }
     };
     img.src = url;
+  }
+  /** Kosongkan foto, hasil pengenalan, dan pilihan kandidat (kata kunci pencarian tetap kecuali diminta). */
+  function kosongkanScan(jugaKataKunci = false) {
+    if (state.scan.fileUrl) URL.revokeObjectURL(state.scan.fileUrl);
+    state.scan.fileUrl = null; state.scan.fileName = ''; state.scan.quality = null;
+    state.scan.selectedId = ''; state.scan.manualPick = false;
+    if (jugaKataKunci) state.scan.query = '';
+    state.vision = { status: 'idle', message: '', result: null, timing: null };
   }
   function handlePhoto(file) {
     if (!file) return;
@@ -605,8 +701,7 @@
     }).join('');
     const table = N.KEYS.map(key => `<tr><th>${META[key].label}</th><td>${val(N.perServing(p, key), key)}</td><td>${val(N.perPackage(p, key), key)}</td><td>${val(N.per100(p, key), key)}</td></tr>`).join('');
     const mismatch = N.servingsMismatch(p) ? `<p class="hint warn-text">Jumlah sajian tercatat (${fmt(p.servingsPerPackage)}) berbeda dengan isi ÷ ukuran sajian (${fmt(N.servingsInPackage(p))}). Total dihitung dari isi bersih.</p>` : '';
-    return `<button class="back" data-act="back">← Kembali</button>
-      <section class="product-head"><div><div class="row">${badge(p)}${p.nutriLevel ? `<span class="badge nl nl-${esc(p.nutriLevel)}">Nutri-Level di label: ${esc(p.nutriLevel)}</span>` : ''}</div>
+    return `<section class="product-head"><div><div class="row">${badge(p)}${p.nutriLevel ? `<span class="badge nl nl-${esc(p.nutriLevel)}">Nutri-Level di label: ${esc(p.nutriLevel)}</span>` : ''}</div>
         <h1>${esc(fullName(p))}</h1><p class="muted">${esc(p.brand)} · ${esc(p.category)} · isi ${fmt(p.packageSize, 0)} ${esc(u)} · ${fmt(N.servingsInPackage(p))} sajian</p></div></section>
 
       <section class="card focus-card">
@@ -629,7 +724,9 @@
           <button class="btn primary" data-act="log" data-id="${esc(p.id)}">Catat yang kumakan</button>
           <button class="btn ghost" data-act="add-basket" data-id="${esc(p.id)}">＋ Keranjang</button>
           <button class="btn ghost" data-act="compare-from" data-id="${esc(p.id)}">⇄ Bandingkan</button>
+          <button class="btn ghost" data-act="scan-lain">◎ Scan produk lain</button>
         </div>`}
+        ${p.contoh ? '<div class="row actions"><button class="btn ghost" data-act="scan-lain">◎ Scan produk lain</button></div>' : ''}
         <p class="hint">Bilah = perkiraan terhadap batas harian dewasa menurut Permenkes 30/2013 (gula 50 g, natrium 2.000 mg). Bukan target pribadi.</p>
       </section>
 
@@ -856,7 +953,7 @@
     if (!p) return toast('Katalog kosong.', 'error');
     const amount = state.page === 'product' && p.id === state.productId ? portionAmount(p) : Number(p.servingSize);
     state.sheet = { kind: 'log', sumber: 'katalog', hari: 14, belanjaId: null, productId: p.id, amount: amount || Number(p.servingSize), date: state.page === 'daily' ? state.dailyDate : todayLocal(), lockProduct: state.page === 'product' };
-    renderSheet(); sheetBackdrop.hidden = false;
+    renderSheet(); bukaLembar();
     setTimeout(() => sheet.querySelector('#log-amount')?.focus(), 50);
   }
   /** Entri belanja yang dipilih di tab "Dari keranjangku" (null bila tidak ada). */
@@ -899,12 +996,35 @@
         <div class="row end"><button type="button" class="btn ghost" data-close>Batal</button><button class="btn primary" type="submit">Simpan</button></div>
       </form>`;
   }
-  function closeSheet() { state.sheet = null; sheetBackdrop.hidden = true; sheet.innerHTML = ''; }
+  /** Tampilkan lembar dan beri entri riwayat sendiri, agar tombol back browser menutup lembar. */
+  function bukaLembar() {
+    sheetBackdrop.hidden = false;
+    if (lembarDiRiwayat) return;
+    try {
+      simpanEntriKini();
+      history.pushState(entriKini({ idx: navIdx + 1, lembar: true }), '');
+      if (history.state && history.state.lembar) { navIdx += 1; lembarDiRiwayat = true; }
+    } catch { /* tanpa riwayat: lembar tetap bisa ditutup dengan × / Batal / Esc */ }
+  }
+  /** Tutup lembar. opsi.dariPop: dipanggil karena tombol back (entri lembar sudah hilang).
+      opsi.lalu: dijalankan setelah entri lembar dilepas dari riwayat (aman untuk pindah halaman). */
+  function closeSheet(opsi = {}) {
+    const s = state.sheet;
+    state.sheet = null; sheetBackdrop.hidden = true; sheet.innerHTML = '';
+    const selesai = () => { if (s && s.kind === 'konfirmasi' && typeof s.selesai === 'function') s.selesai(!!opsi.ya); if (opsi.lalu) opsi.lalu(); };
+    const adaEntri = lembarDiRiwayat; lembarDiRiwayat = false;
+    if (adaEntri && !opsi.dariPop) navIdx = Math.max(0, navIdx - 1);
+    if (adaEntri && !opsi.dariPop && !opsi.tanpaRiwayat && typeof history.back === 'function') {
+      abaikanPop += 1; setelahPop = selesai; history.back();
+      return;
+    }
+    selesai();
+  }
   /* ---------- SHEET: catat belanja (v0.5.1) ---------- */
   function openBelanjaSheet(productId) {
     const p = byId(productId); if (!p) return;
     state.sheet = { kind: 'belanja', productId: p.id, qty: 1, date: todayLocal() };
-    renderSheet(); sheetBackdrop.hidden = false;
+    renderSheet(); bukaLembar();
   }
   function renderBelanjaSheet() {
     const s = state.sheet, p = byId(s.productId), k = state.focus;
@@ -959,8 +1079,7 @@
     }).join('');
     const orphan = [...new Set(g.references.map(r => r.productId))].filter(id => !byId(id));
     const t = rs.lastTiming, sh = state.gallery.shipped;
-    return `<button class="back" data-act="back">← Kembali</button>
-      ${head('Mode peneliti', 'Kelola foto referensi, ukur kinerja pengenalan, dan ekspor galeri untuk dirilis. Semua diproses di perangkat ini.')}
+    return `${head('Mode peneliti', 'Kelola foto referensi, ukur kinerja pengenalan, dan ekspor galeri untuk dirilis. Semua diproses di perangkat ini.')}
       ${contohMarkup()}
       <section class="card"><h3>Varian tampilan (uji A/B, v0.8)</h3>
         <p class="muted">Tampilan gula di perangkat ini. Nanti dipakai Mode Uji Pengguna untuk membandingkan dua kelompok.</p>
@@ -1296,7 +1415,12 @@
     else if (act === 'riwayat-hapus') { if (confirm('Hapus riwayat "Terakhir dilihat" di perangkat ini?')) { state.riwayat = []; simpanRiwayat(); render(); toast('Riwayat dihapus.'); } }
     else if (act === 'contoh-muat') muatContoh();
     else if (act === 'contoh-hapus') { if (confirm('Hapus katalog contoh? Katalog utama tidak berubah.')) hapusContoh(); }
-    else if (act === 'back') { if (history.length > 1) history.back(); else go('catalog'); }
+    else if (act === 'back') kembali();
+    else if (act === 'scan-lain') {
+      // Mulai dari awal: foto lama, kandidat, dan pilihan dikosongkan, lalu kamera/berkas langsung dibuka.
+      kosongkanScan(true); go('scan');
+      document.getElementById('photo-input')?.click();
+    }
     else if (act === 'add-basket') openBelanjaSheet(id);
     else if (act === 'bagikan-gambar') bagikanGambar();
     else if (act === 'beli-qty') ubahBelanja(id, e => B.ubahJumlah(e, e.qty + Number(el.dataset.d)));
@@ -1304,8 +1428,8 @@
     else if (act === 'beli-del') { if (confirm('Hapus entri belanja ini? Catatan makan yang sudah ada tidak ikut terhapus.')) { state.belanja = state.belanja.filter(x => !x || x.id !== id); persist(); render(); toast('Entri belanja dihapus.'); } }
     else if (act === 'beli-day') { state.belanjaDate = shiftDate(state.belanjaDate, Number(el.dataset.d)); render(); }
     else if (act === 'log') openLogSheet(id);
-    else if (act === 'compare-from') { state.compare.a = id; state.compare.b = ''; go('compare'); }
-    else if (act === 'compare-pair') { state.compare.a = el.dataset.a; state.compare.b = el.dataset.b; go('compare'); }
+    else if (act === 'compare-from') { state.compare.a = id; state.compare.b = ''; go('compare', { dari: id }); }
+    else if (act === 'compare-pair') { state.compare.a = el.dataset.a; state.compare.b = el.dataset.b; go('compare', { dari: state.page === 'product' ? state.productId : '' }); }
     else if (act === 'day') { state.dailyDate = shiftDate(state.dailyDate, Number(el.dataset.d)); render(); }
     else if (act === 'del-entry') { state.consumption = state.consumption.filter(x => x.id !== id); persist(); render(); toast('Catatan dihapus.'); }
     else if (act === 'g-enroll') document.getElementById('enroll-input').click();
@@ -1420,9 +1544,9 @@
     if (!entry) return toast('Tidak dapat menghitung: periksa satuan dan tanggal.', 'error');
     // Catatan konsumsi tetap terpisah dengan snapshot sendiri; belanjaId hanya referensi.
     if (beli) entry.belanjaId = beli.id;
-    state.consumption.push(entry); state.dailyDate = date; persist(); closeSheet();
+    state.consumption.push(entry); state.dailyDate = date; persist();
     toast(`Tercatat: ${fmt(amount)} ${p.servingUnit} ${p.name}.`);
-    if (state.page === 'daily') render(); else go('daily');
+    closeSheet({ lalu: () => { if (state.page === 'daily') render(); else go('daily'); } });
   });
   sheetBackdrop.addEventListener('click', e => { if (e.target === sheetBackdrop) closeSheet(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && state.sheet) closeSheet(); });
@@ -1434,5 +1558,17 @@
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname))) {
     navigator.serviceWorker.register('sw.js').catch(() => { /* opsional */ });
   }
-  readHash(); history.replaceState(null, '', state.page === 'product' ? `#product/${encodeURIComponent(state.productId)}` : `#${state.page}`); render();
+  /* Riwayat awal: muat ulang → pulihkan entri; link langsung (mis. #compare, #product/…) → isi rantai induk
+     (Scan → Katalog → Produk) agar Kembali pertama tetap di dalam situs. */
+  try { if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; } catch { /* abaikan */ }
+  readHash();
+  const rencana = NAV.rencanaAwal(history.state, lokasiKini());
+  if (rencana.pulihkan) terapkanEntri(rencana.pulihkan);
+  else {
+    try {
+      rencana.isi.forEach((en, i) => history[i === 0 ? 'replaceState' : 'pushState'](en, '', NAV.hashDari(en)));
+      navIdx = rencana.isi[rencana.isi.length - 1].idx;
+    } catch { navIdx = 0; }
+    render();
+  }
 })();

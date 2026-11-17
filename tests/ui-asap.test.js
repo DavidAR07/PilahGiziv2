@@ -10,7 +10,7 @@ const path = require('path');
 const vm = require('vm');
 
 const ROOT = path.join(__dirname, '..');
-const BERKAS = ['nutrition.js', 'riwayat.js', 'belanja.js', 'bagikan.js', 'gula-sendok.js', 'catalog-schema.js', 'catalog-migrate.js', 'ingredient-parser.js', 'ingredient-dictionary.js', 'consistency-check.js', 'recognition.js', 'vision.js', 'app.js'];
+const BERKAS = ['nutrition.js', 'navigasi.js', 'riwayat.js', 'belanja.js', 'bagikan.js', 'gula-sendok.js', 'catalog-schema.js', 'catalog-migrate.js', 'ingredient-parser.js', 'ingredient-dictionary.js', 'consistency-check.js', 'recognition.js', 'vision.js', 'app.js'];
 
 function bootApp(simpananAwal = null, opsi = {}) {
   class El {
@@ -311,4 +311,38 @@ test('v0.5.1 sendok teh: default mati; dinyalakan di Pengaturan → tampil di pr
   assert.match(html, /≈ 8 sdt \(1 sdt ≈ 4 g\)/);
   assert.match(app.pindah('#research'), /Varian tampilan \(uji A\/B, v0\.8\)/);
   assert.equal(bootApp(app.simpanan()).simpanan().varian_tampilan.gula, 'gram+sendok', 'tersimpan setelah muat ulang');
+});
+
+test('v0.5.2 navigasi: tombol Kembali di subhalaman saja; Bandingkan dari produk → Kembali ke produk itu', () => {
+  const app = bootApp();
+  const adaKembali = html => /data-act="back"/.test(html);
+  for (const h of ['#scan', '#catalog', '#compare', '#basket', '#daily']) assert.ok(!adaKembali(app.pindah(h)), `tab utama ${h} tanpa Kembali`);
+  for (const h of ['#product/demo-teh-lemon', '#research', '#settings']) assert.ok(adaKembali(app.pindah(h)), `${h} punya Kembali`);
+  const produk = app.pindah('#product/demo-teh-lemon');
+  assert.match(produk, /data-act="scan-lain"/, 'tombol Scan produk lain');
+  app.aksi('compare-from', 'demo-teh-lemon');
+  assert.ok(adaKembali(app.els.page.innerHTML), 'Bandingkan dari produk punya Kembali');
+  assert.match(app.els.page.innerHTML, /<option value="demo-teh-lemon" selected>/, 'produk asal jadi A');
+  // Tanpa riwayat di situs (state kosong) → Kembali ke induk = produk asal.
+  app.aksi('back');
+  assert.match(app.els.page.innerHTML, /class="focus-value"/);
+  assert.match(app.els.page.innerHTML, /Teh Lemon/);
+  // Produk dibuka lewat link langsung → induk = Katalog.
+  app.pindah('#product/demo-mi-instan');
+  app.aksi('back');
+  assert.match(teksSaja(app.els.page.innerHTML), /Katalog/);
+});
+
+test('v0.5.2 Scan produk lain: foto & kandidat lama dikosongkan, pemilih foto dibuka', () => {
+  const app = bootApp();
+  app.pindah('#scan');
+  let diklik = 0;
+  app.document.getElementById('photo-input').click = () => { diklik++; };
+  for (const f of app.document._doc.click || []) f({ target: { closest: sel => (sel === '[data-pick]' ? { dataset: { pick: 'demo-teh-lemon' } } : null) }, preventDefault() {} });
+  assert.match(app.els.page.innerHTML, /Ya, ini Teh Lemon/);
+  app.aksi('confirm-scan');
+  app.aksi('scan-lain');
+  assert.equal(diklik, 1);
+  assert.match(app.els.page.innerHTML, /Kenali produkmu/);
+  assert.match(app.els.page.innerHTML, /Pilih produk dulu/, 'pilihan lama dikosongkan');
 });

@@ -105,7 +105,9 @@ html[data-theme="dark"] .btn-chip.on{background:var(--leaf);color:#14261b}
 .pick-main{display:flex;flex-direction:column;min-width:0}.pick-main small{color:var(--muted);font-size:13px}
 
 /* ---------- produk ---------- */
-.back{border:0;background:none;color:var(--muted);font-weight:700;padding:0;margin-bottom:10px}
+.backbar{margin:-4px 0 12px}
+.back{display:inline-flex;align-items:center;gap:6px;min-height:44px;border:1px solid var(--line);background:var(--surface);color:var(--forest-2);font-weight:700;font-size:15px;padding:0 16px;border-radius:12px}
+.back:hover{background:var(--surface-2)}
 .product-head{margin-bottom:14px}.product-head h1{margin:8px 0 2px}
 .focus-card{padding:0;overflow:hidden}
 .focus-top{padding:16px 18px 0}.focus-top label{margin-top:0}
