@@ -370,6 +370,40 @@ try {
       await cek('lembar keranjangku');
     });
 
+    /* ---------- v0.5.2 Bagian C: temuan audit yang diperbaiki ---------- */
+    await langkah(`[${w}px] C tab menyala = asal produk; tabel muat di layar; notifikasi tidak menutupi lembar; tombol konfirmasi scan terlihat`, async () => {
+      const tabAktif = () => p.getAttribute('.tabs .tab.active', 'data-go');
+      await buka('#catalog');
+      await p.click('.list-row[data-id="demo-mi-instan"]');
+      await p.waitForSelector('.focus-value');
+      assert.equal(await tabAktif(), 'catalog', 'produk dari Katalog → tab Katalog');
+      await buka('#scan');
+      await p.click('[data-pick="demo-teh-hijau"]');
+      await p.click('[data-act="confirm-scan"]');
+      await p.waitForSelector('.focus-value');
+      assert.equal(await tabAktif(), 'scan', 'produk dari Scan → tab Scan');
+      // Tabel gizi lengkap & tabel Bandingkan tidak bergeser (kolom B tidak tersembunyi).
+      await p.click('summary:text("Tabel gizi lengkap")');
+      const geser = sel => p.$eval(sel, t => t.parentElement.scrollWidth - t.parentElement.clientWidth);
+      assert.ok(await geser('details[open] .table') <= 1, 'tabel gizi lengkap bergeser');
+      await p.click('.actions [data-act="compare-from"]');
+      assert.ok(await geser('.table.compare') <= 1, 'tabel Bandingkan bergeser');
+      // Notifikasi saat lembar terbuka berada di atas, tidak menutupi tombol lembar.
+      await buka('#product/demo-teh-lemon');
+      await p.click('.actions [data-act="add-basket"]');
+      await p.click('#beli-form button[type="submit"]');
+      await p.click('.actions [data-act="log"]');
+      await p.evaluate(() => { const t = document.createElement('div'); t.className = 'toast'; t.textContent = 'uji'; document.getElementById('toast-region').appendChild(t); });
+      const [toastBawah, lembarAtas] = await Promise.all([p.$eval('#toast-region', e => e.getBoundingClientRect().bottom), p.$eval('#sheet', e => e.getBoundingClientRect().top)]);
+      if (w < 760) assert.ok(toastBawah <= lembarAtas, `notifikasi (${toastBawah}) di atas lembar (${lembarAtas})`);
+      await p.click('#sheet [data-close]');
+      // Ponsel: tombol "Ya, ini …" terlihat tanpa menggulir melewati daftar manual.
+      await buka('#scan');
+      await p.click('[data-pick="demo-air-mineral"]');
+      const r = await p.$eval('[data-act="confirm-scan"]', e => e.getBoundingClientRect());
+      if (w < 760) assert.ok(r.bottom <= 844 - 70 && r.top > 0, `tombol konfirmasi terlihat (top ${r.top}, bottom ${r.bottom})`);
+    });
+
     await langkah(`[${w}px] tidak ada galat JavaScript`, async () => { assert.deepEqual(galatHalaman, []); });
     await ctx.close();
   }

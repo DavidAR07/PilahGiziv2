@@ -242,6 +242,7 @@
      Lembar (sheet) yang terbuka punya entri sendiri: tombol back browser menutup lembar, bukan pindah halaman. */
   const TABS = { scan: 'scan', product: 'scan', catalog: 'catalog', compare: 'compare', basket: 'basket', daily: 'daily', settings: 'settings', research: 'settings' };
   let navIdx = 0;               // idx entri riwayat saat ini (0 = entri pertama di situs ini)
+  let tabProduk = 'catalog';    // tab yang menyala di halaman produk = tab asal (Scan/Katalog/…); link langsung → Katalog
   let lembarDiRiwayat = false;  // lembar terbuka punya entri riwayat sendiri
   let abaikanPop = 0;           // popstate yang dipicu history.back() milik aplikasi sendiri (menutup lembar)
   let setelahPop = null;        // dijalankan setelah popstate tersebut tiba
@@ -255,6 +256,7 @@
     return NAV.entri(lokasiKini(), navIdx, {
       portion: state.page === 'product' ? copy(state.portion) : undefined,
       compare: state.page === 'compare' ? { a: state.compare.a, b: state.compare.b, basis: state.compare.basis } : undefined,
+      tab: state.page === 'product' ? tabProduk : undefined,
       scroll: scrollKini(), lipat: lipat.some(Boolean) ? lipat : undefined, ...tambahan
     });
   }
@@ -271,6 +273,7 @@
     if (!opts.replace && !sama) simpanEntriKini();
     if (opts.productId) { state.productId = opts.productId; state.portion = { mode: 'package', custom: '' }; }
     if (pageName === 'compare') state.compare.dari = opts.dari || '';
+    if (pageName === 'product' && sebelum.page !== 'product') tabProduk = TABS[sebelum.page] && sebelum.page !== 'research' ? TABS[sebelum.page] : 'catalog';
     state.page = pageName;
     if (!opts.replace && sama) { render(); window.scrollTo({ top: 0 }); return; }
     try {
@@ -310,6 +313,7 @@
         state.productId = st.productId;
         const m = st.portion && ['serving', 'half', 'package', 'custom'].includes(st.portion.mode) ? st.portion.mode : 'package';
         state.portion = { mode: m, custom: st.portion && typeof st.portion.custom === 'string' ? st.portion.custom : '' };
+        if (typeof st.tab === 'string' && st.tab) tabProduk = st.tab;
       }
       if (st.page === 'compare') {
         state.compare.dari = st.dari || '';
@@ -339,7 +343,7 @@
     return NAV.adalahSubhalaman(lokasiKini()) ? '<div class="backbar"><button type="button" class="back" data-act="back">← Kembali</button></div>' : '';
   }
   function render() {
-    const active = TABS[state.page];
+    const active = state.page === 'product' ? tabProduk : TABS[state.page];
     document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.go === active));
     const views = { scan: renderScan, product: renderProduct, catalog: renderCatalog, compare: renderCompare, basket: renderBasket, daily: renderDaily, settings: renderSettings, research: renderResearch };
     // Kolom teks yang sedang diketik tetap fokus (dan kursornya tetap) setelah render ulang, mis. saat hasil model tiba.
@@ -500,7 +504,7 @@
           ${hasMl ? '<div class="sub-head">Atau cari manual</div>' : ''}
           <input class="input" id="scan-search" type="search" placeholder="Cari nama, merek, atau ukuran…" value="${esc(s.query)}" autocomplete="off">
           <div class="pick-list" id="pick-list">${candidatesMarkup()}</div>
-          <button class="btn primary block" data-act="confirm-scan" ${sel ? '' : 'disabled'}>${sel ? `Ya, ini ${esc(sel.name)} ${fmt(sel.packageSize, 0)} ${esc(unit(sel))} →` : 'Pilih produk dulu'}</button>
+          <button class="btn primary block konfirmasi-scan" data-act="confirm-scan" ${sel ? '' : 'disabled'}>${sel ? `Ya, ini ${esc(sel.name)} ${fmt(sel.packageSize, 0)} ${esc(unit(sel))} →` : 'Pilih produk dulu'}</button>
           <p class="hint">Cocokkan merek, varian, <b>dan ukuran</b> dengan kemasan di tanganmu.</p></section>
       </div>`;
   }
@@ -1068,6 +1072,7 @@
   /** Tampilkan lembar dan beri entri riwayat sendiri, agar tombol back browser menutup lembar. */
   function bukaLembar() {
     sheetBackdrop.hidden = false;
+    document.body.classList.add('lembar-terbuka');   // notifikasi pindah ke atas agar tidak menutupi isi lembar
     if (lembarDiRiwayat) return;
     try {
       simpanEntriKini();
@@ -1080,6 +1085,7 @@
   function closeSheet(opsi = {}) {
     const s = state.sheet;
     state.sheet = null; sheetBackdrop.hidden = true; sheet.innerHTML = '';
+    document.body.classList.remove('lembar-terbuka');
     const selesai = () => { if (s && s.kind === 'konfirmasi' && typeof s.selesai === 'function') s.selesai(!!opsi.ya); if (opsi.lalu) opsi.lalu(); };
     const adaEntri = lembarDiRiwayat; lembarDiRiwayat = false;
     if (adaEntri && !opsi.dariPop) navIdx = Math.max(0, navIdx - 1);
@@ -1600,7 +1606,14 @@
     const hb = e.target.closest('[data-habis-beli]');
     if (hb && state.sheet) {
       const i = state.belanja.findIndex(x => x && x.id === hb.dataset.habisBeli);
-      if (i >= 0) { state.belanja[i] = B.tandaiHabis(state.belanja[i], true); persist(); toast('Ditandai habis/tidak dipakai. Bisa dibatalkan di halaman Keranjang.'); }
+      if (i >= 0) {
+        const bid = state.belanja[i].id;
+        state.belanja[i] = B.tandaiHabis(state.belanja[i], true); persist();
+        toast('Ditandai habis/tidak dipakai.', '', { aksi: { label: 'Urungkan', fn: () => {
+          const j = state.belanja.findIndex(x => x && x.id === bid);
+          if (j >= 0) { state.belanja[j] = B.tandaiHabis(state.belanja[j], false); persist(); if (state.sheet) renderSheet(); else render(); }
+        } } });
+      }
       return renderSheet();
     }
     if (e.target.closest('[data-ganti-beli]') && state.sheet) { state.sheet.belanjaId = null; return renderSheet(); }
@@ -1627,7 +1640,7 @@
       const entri = B.buatEntri(p, state.sheet.qty, date);
       if (!entri) return toast('Periksa jumlah dan tanggal beli.', 'error');
       state.belanja.push(entri); state.belanjaDate = date; persist(); closeSheet();
-      return toast(`Belanja dicatat: ${entri.qty} × ${p.name} (${longDate(date)}).`);
+      return toast(`Belanja dicatat: ${entri.qty} × ${p.name}${date === todayLocal() ? ' (hari ini)' : ` (${longDate(date)})`}.`);
     }
     const p = produkSheet(), beli = state.sheet.sumber === 'keranjang' ? belanjaSheet() : null;
     const amount = num(document.getElementById('log-amount').value), date = document.getElementById('log-date').value;

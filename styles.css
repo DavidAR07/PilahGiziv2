@@ -380,3 +380,16 @@ html[data-theme="dark"] .btn.danger-solid{color:#2a1210}
   .vs-pick .tukar{justify-self:start}
   .tab{min-height:44px}
 }
+@media (max-width:760px){
+  /* C: tabel gizi & Bandingkan muat di 390 px (kolom produk B tidak tersembunyi). Tabel galeri peneliti tetap bergulir. */
+  .table:not(.gtable){min-width:0}
+  .table:not(.gtable) th,.table:not(.gtable) td{padding:9px 6px}
+  .table:not(.gtable) thead th{white-space:normal;vertical-align:bottom}
+  .table.compare td{white-space:normal}
+}
+/* C: notifikasi di atas saat lembar terbuka (tidak menutupi tombol lembar) */
+body.lembar-terbuka .toast-region{top:calc(12px + env(safe-area-inset-top));bottom:auto}
+@media (max-width:760px){
+  /* C: tombol "Ya, ini …" tetap terlihat di atas tab bawah saat kandidat sudah dipilih */
+  .konfirmasi-scan:not(:disabled){position:sticky;bottom:calc(78px + env(safe-area-inset-bottom));z-index:5;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+}
