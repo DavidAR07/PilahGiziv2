@@ -105,6 +105,42 @@ test('cadangan profil memulihkan produk dari form tanpa isi bersih', async () =>
   assert.deepEqual(profil.consumption, consumption);
 });
 
+test('impor Tamu dari profil menyimpan katalog dan catatan dalam satu penulisan', async () => {
+  const app = bootApp(null);
+  const awal = JSON.parse(app.store.get('pilahgizi_v4'));
+  awal.profil.aktif = { ...app.ctx.PGProfil.ruang(), nama: 'Profil Lama', berat: [] };
+  const tujuan = bootApp(null, { store: { pilahgizi_v4: JSON.stringify(awal) } });
+  tujuan.aksi('pilih-profil', 'aktif');
+  const sebelum = tujuan.store.get('pilahgizi_v4');
+  const produk = { ...fixtureV04[0], id: 'fiktif-impor' };
+  const consumption = [{ id: 'catatan-impor', date: '2026-11-01', nutrients: { sugar: 0 } }];
+  const cadangan = { products: [produk], consumption };
+  let tersisa = 0, upaya = 0;
+  const setItem = tujuan.ctx.localStorage.setItem;
+  tujuan.ctx.localStorage.setItem = (key, raw) => {
+    if (key === 'pilahgizi_v4') {
+      upaya++;
+      if (tersisa-- <= 0) throw new Error('QuotaExceededError');
+    }
+    setItem(key, raw);
+  };
+  const impor = async () => {
+    tujuan.els['import-input'].listeners.change[0]({ target: { files: [{ text: async () => JSON.stringify(cadangan) }] } });
+    await tunggu(0);
+    await jawabKonfirmasi(tujuan);
+  };
+  await impor();
+  assert.equal(tujuan.store.get('pilahgizi_v4'), sebelum);
+  assert.equal(tujuan.els['profil-nav'].textContent, 'PL');
+  assert.doesNotMatch(tujuan.pindah('#catalog'), /fiktif-impor/);
+  tersisa = 1; upaya = 0;
+  await impor();
+  assert.equal(upaya, 1);
+  assert.equal(tujuan.simpanan().products[0].id, produk.id);
+  assert.deepEqual(tujuan.simpanan().consumption, consumption);
+  assert.equal(tujuan.els['profil-nav'].textContent, 'Masuk');
+});
+
 test('instalasi baru memuat delapan label fisik v2 dan proyeksi v0.4 untuk perhitungan', () => {
   const app = bootApp(null);
   const s = app.simpanan();

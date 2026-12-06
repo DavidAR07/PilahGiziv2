@@ -153,19 +153,20 @@
   /* Belanja (v0.5.1): catatan per tanggal di `belanja`, terpisah dari `consumption`.
      Keranjang lama {productId: qty} dipindahkan sekali menjadi entri bertanggal hari migrasi; isi mentahnya
      tetap disimpan di `keranjang_lama` (tidak dibuang). Mengembalikan jumlah entri yang dipindahkan. */
-  function muatBelanja(s) {
+  function siapkanBelanja(s, products) {
     if (Array.isArray(s.belanja)) {
-      state.belanja = s.belanja;
-      state.keranjangLama = s.keranjang_lama && typeof s.keranjang_lama === 'object' ? s.keranjang_lama : null;
-      return 0;
+      return { belanja: s.belanja, keranjang_lama: s.keranjang_lama && typeof s.keranjang_lama === 'object' ? s.keranjang_lama : null };
     }
-    state.belanja = []; state.keranjangLama = null;
     const lama = s.basket && typeof s.basket === 'object' && !Array.isArray(s.basket) && Object.keys(s.basket).length ? s.basket : null;
-    if (!lama) return 0;
-    const r = B.migrasiKeranjang(lama, state.products, todayLocal());
-    state.belanja = r.entri;
-    state.keranjangLama = { isi: copy(lama), dipindahkan: todayLocal(), tidakDipindah: r.tidakDipindah };
-    return r.entri.length;
+    if (!lama) return { belanja: [], keranjang_lama: null };
+    const tanggal = todayLocal(), r = B.migrasiKeranjang(lama, products, tanggal);
+    return { belanja: r.entri, keranjang_lama: { isi: copy(lama), dipindahkan: tanggal, tidakDipindah: r.tidakDipindah } };
+  }
+  function muatBelanja(s) {
+    const { belanja, keranjang_lama } = siapkanBelanja(s, state.products);
+    state.belanja = belanja;
+    state.keranjangLama = keranjang_lama;
+    return Array.isArray(s.belanja) ? 0 : belanja.length;
   }
   function belanjaSah() { return B.bersihkan(state.belanja); }
   function focusFromLegacyProfile(profile) {
@@ -243,19 +244,26 @@
   }
   let storageWarned = false;
   function persist() {
-    const { data, raw, gagal } = penyimpanan;
+    const { data } = penyimpanan;
     data.katalog = { products: state.products, katalog_v2: state.katalogV2, skema_katalog: 2 };
     Object.assign(data.perangkat, { version: VERSION, theme: state.theme, varian_tampilan: state.varian });
     Object.assign(ruangAktif(), { belanja: state.belanja, skema_belanja: 1, keranjang_lama: state.keranjangLama, consumption: state.consumption, focus: state.focus });
+    perbaruiLencanaBelanja();
+    return tulisData(data);
+  }
+  function tulisData(data) {
+    const { raw, gagal } = penyimpanan;
     const hasil = gagal ? { gagal } : P.tulis(localStorage, raw, data);
     if (hasil.gagal || hasil.konflik) {
       if (!storageWarned) toast(hasil.konflik ? 'Data berubah di tab lain. Muat ulang sebelum menyimpan perubahan.' : 'Perubahan belum disimpan. Penyimpanan tidak tersedia, penuh, atau rusak.', 'error');
       storageWarned = true;
     } else { penyimpanan.raw = hasil.raw; storageWarned = false; }
+    return !hasil.gagal && !hasil.konflik;
+  }
+  function perbaruiLencanaBelanja() {
     // Lencana tab: jumlah kemasan yang dicatat dibeli hari ini.
     const count = B.total(B.diTanggal(belanjaSah(), todayLocal())).count;
     const el = document.getElementById('basket-count'); el.textContent = count; el.hidden = !count;
-    return !hasil.gagal && !hasil.konflik;
   }
   function muatRiwayat() {
     try {
@@ -426,7 +434,7 @@
   function simpanSesi() {
     try { sessionStorage.setItem(P.SESI, JSON.stringify({ profilAktif, institusi: institusiTamu })); } catch { /* sesi tetap di memori */ }
   }
-  function pindahProfil(id) {
+  function pindahProfil(id, simpan = true) {
     if (id && !Object.hasOwn(penyimpanan.data.profil, id)) return;
     profilAktif = id;
     const r = ruangAktif();
@@ -442,7 +450,7 @@
     hariBerat = 30;
     muatRiwayat();
     simpanSesi();
-    persist();
+    if (simpan) persist(); else perbaruiLencanaBelanja();
   }
   function renderMasuk() {
     const daftar = Object.entries(penyimpanan.data.profil).map(([id, p]) => `<button class="profil-pilih" data-act="pilih-profil" data-id="${esc(id)}">${avatarMarkup(id, p.nama)}<span><strong>${esc(p.nama)}</strong><small>${id === profilAktif ? 'Profil aktif' : 'Profil di perangkat ini'}</small></span>${ikon('right')}</button>`).join('');
@@ -1766,20 +1774,24 @@
         ? `Membuat profil baru “${profilImpor.nama}” dengan ${profilImpor.consumption.length} catatan konsumsi, ${profilImpor.belanja.length} catatan belanja, dan ${profilImpor.berat.length} pengukuran berat.`
         : 'Catatan ruang Tamu akan diganti. Profil tersimpan tidak berubah.';
       if (!(await konfirmasi({ judul: `Impor ${products.length} produk?`, teks: `${dampak} Katalog bersama akan diganti. Ekspor dulu bila ingin menyimpan salinannya.`, ya: 'Impor & ganti', bahaya: true }))) return;
+      const lama = penyimpanan.data;
+      const berikut = { ...lama, katalog: { products, katalog_v2: katalogV2, skema_katalog: 2 } };
+      let id = '';
+      if (profilImpor) {
+        id = idProfil();
+        berikut.profil = { ...lama.profil, [id]: { ...profilImpor, skema_belanja: 1, keranjang_lama: profilImpor.keranjang_lama ?? null,
+          focus: N.FOCUS_KEYS.includes(profilImpor.focus) ? profilImpor.focus : 'sugar' } };
+      } else {
+        berikut.tamu = { ...lama.tamu, ...siapkanBelanja(data, products), skema_belanja: 1, consumption: catatanSah(data.consumption),
+          focus: N.FOCUS_KEYS.includes(data.focus) ? data.focus : data.profile ? focusFromLegacyProfile(data.profile) : lama.tamu.focus };
+      }
+      if (!tulisData(berikut)) return;
+      penyimpanan.data = berikut;
       state.products = products;
       state.katalogV2 = katalogV2;
-      if (profilImpor) {
-        const id = idProfil();
-        penyimpanan.data.profil[id] = profilImpor;
-        pindahProfil(id);
-        return go('profil');
-      }
-      if (profilAktif) pindahProfil('');
-      if (Array.isArray(data.belanja)) { state.belanja = data.belanja; state.keranjangLama = data.keranjang_lama && typeof data.keranjang_lama === 'object' ? data.keranjang_lama : null; }
-      else muatBelanja({ basket: data.basket });
-      state.consumption = catatanSah(data.consumption);
-      if (N.FOCUS_KEYS.includes(data.focus)) state.focus = data.focus; else if (data.profile) state.focus = focusFromLegacyProfile(data.profile);
-      go('catalog'); if (persist()) toast(`${products.length} produk diimpor.`);
+      pindahProfil(id, false);
+      go(id ? 'profil' : 'catalog');
+      if (!id) toast(`${products.length} produk diimpor.`);
     } catch (err) { toast(err.message || 'File tidak dapat dibaca.', 'error'); }
     finally { document.getElementById('import-input').value = ''; }
   }
