@@ -351,7 +351,7 @@
     const lipat = lipatKini();
     return NAV.entri(lokasiKini(), navIdx, {
       portion: state.page === 'product' ? copy(state.portion) : undefined,
-      compare: state.page === 'compare' ? { a: state.compare.a, b: state.compare.b, c: state.compare.c, d: state.compare.d, basis: state.compare.basis } : undefined,
+      compare: state.page === 'compare' ? { ...state.compare } : undefined,
       tab: state.page === 'product' ? tabProduk : undefined,
       scroll: scrollKini(), lipat: lipat.some(Boolean) ? lipat : undefined, ...tambahan
     });
@@ -369,7 +369,10 @@
     // Simpan keadaan halaman lama (porsi, gulir, …) SEBELUM state diubah ke halaman tujuan.
     if (!opts.replace && !sama) simpanEntriKini();
     if (opts.productId) { state.productId = opts.productId; state.portion = { mode: 'package', custom: '' }; }
-    if (pageName === 'compare') state.compare.dari = opts.dari || '';
+    if (pageName === 'compare') {
+      state.compare.dari = opts.dari || '';
+      state.compare.nutrien = N.FOCUS_KEYS.includes(opts.nutrien) ? opts.nutrien : '';
+    }
     if (pageName === 'product' && sebelum.page !== 'product') tabProduk = TABS[sebelum.page] && sebelum.page !== 'research' ? TABS[sebelum.page] : 'catalog';
     state.page = pageName;
     if (!opts.replace && sama) { render(); window.scrollTo({ top: 0 }); return; }
@@ -391,7 +394,7 @@
   function readHash() {
     const lok = NAV.bacaHash(location.hash);
     if (lok.page === 'product' && byIdSemua(lok.productId)) { state.page = 'product'; if (state.productId !== lok.productId) { state.productId = lok.productId; state.portion = { mode: 'package', custom: '' }; } }
-    else { state.page = lok.page === 'product' ? 'scan' : lok.page; if (state.page === 'compare') state.compare.dari = ''; }
+    else { state.page = lok.page === 'product' ? 'scan' : lok.page; if (state.page === 'compare') { state.compare.dari = ''; state.compare.nutrien = ''; } }
   }
   function pulihkanTampilan(st) {
     const lipat = Array.isArray(st.lipat) ? st.lipat : null;
@@ -415,6 +418,7 @@
       }
       if (st.page === 'compare') {
         state.compare.dari = st.dari || '';
+        state.compare.nutrien = N.FOCUS_KEYS.includes(st.compare?.nutrien) ? st.compare.nutrien : '';
         if (st.compare) { for (const k of ['a', 'b', 'c', 'd']) if (byId(st.compare[k])) state.compare[k] = st.compare[k]; if (['package', 'serving', '100'].includes(st.compare.basis)) state.compare.basis = st.compare.basis; }
       }
       if (st.lembar) { try { history.replaceState({ ...st, lembar: undefined }, ''); } catch { /* abaikan */ } }
@@ -907,7 +911,7 @@
     const ukuran = `per 100 ${esc(unit(p))}`;
     const baris = daftar.slice(0, 3).map(({ p: c, beda }) => `<div class="alt"><div class="alt-main"><strong>${esc(fullName(c))}</strong>
       <span>${val(beda.a, k)} ${ikon('next')} <b>${val(beda.b, k)}</b> ${ukuran}</span></div>
-      <div class="row"><button class="btn sm ghost" data-act="compare-pair" data-a="${esc(p.id)}" data-b="${esc(c.id)}">Bandingkan</button><button class="btn sm ghost" data-act="open-product" data-id="${esc(c.id)}">Lihat</button></div></div>`).join('');
+      <div class="row"><button class="btn sm ghost" data-act="compare-pair" data-a="${esc(p.id)}" data-b="${esc(c.id)}" data-nutrien="${k}">Bandingkan</button><button class="btn sm ghost" data-act="open-product" data-id="${esc(c.id)}">Lihat</button></div></div>`).join('');
     return `<section class="card lorong-pilihan"><span class="pg-kicker">ANGKA PADA BASIS SAMA</span><h2>Pilihan serupa</h2>
       ${seg('lorong-nutrien', [['sugar', 'Gula total'], ['sodium', 'Natrium']], k)}
       ${baris || '<p class="muted">Belum ada pilihan dengan angka lebih rendah pada kategori, kondisi, dan satuan yang cocok di katalog ini.</p>'}
@@ -1240,9 +1244,10 @@
     const a = byId(c.a), b = byId(c.b);
     if (a && (!b || b.id === a.id || unit(b) !== unit(a))) c.b = (N.comparableProducts(a, state.products)[0] || state.products.find(p => p.id !== a.id && unit(p) === unit(a)))?.id || '';
   }
+  function fokusBandingkan() { return state.compare.nutrien || state.focus; }
   function renderCompare() {
     ensureCompare();
-    const a = byId(state.compare.a), b = byId(state.compare.b), basis = state.compare.basis, k = state.focus;
+    const a = byId(state.compare.a), b = byId(state.compare.b), basis = state.compare.basis, k = fokusBandingkan();
     const opt = (p, sel) => `<option value="${esc(p.id)}" ${p.id === sel ? 'selected' : ''}>${esc(fullName(p))} · ${fmt(p.packageSize, 0)} ${esc(unit(p))}</option>`;
     const selA = `<select class="input" id="compare-a" aria-label="Produk A">${state.products.map(p => opt(p, a?.id)).join('')}</select>`;
     const partners = a ? state.products.filter(p => p.id !== a.id && unit(p) === unit(a)) : [];
@@ -1359,7 +1364,7 @@
     if (!a || !b || !window.PGBagikan) return toast('Pilih dua produk dulu.', 'error');
     try {
       const tanggal = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date());
-      const isi = PGBagikan.isiPerbandingan(a, b, state.focus, N, (v, k) => val(v, k), tanggal);
+      const isi = PGBagikan.isiPerbandingan(a, b, fokusBandingkan(), N, (v, k) => val(v, k), tanggal);
       try { await document.fonts?.ready; } catch { /* abaikan */ }
       const kanvas = gambarPerbandingan(isi);
       const blob = await new Promise((res, rej) => kanvas.toBlob(x => (x ? res(x) : rej(new Error('Gambar gagal dibuat.'))), 'image/png'));
@@ -2091,7 +2096,10 @@
     const segEl = e.target.closest('[data-seg]');
     if (segEl && page.contains(segEl)) {
       const v = segEl.dataset.value, name = segEl.dataset.seg;
-      if (name === 'focus') { state.focus = v; persist(); }
+      if (name === 'focus') {
+        if (state.page === 'compare' && state.compare.nutrien) state.compare.nutrien = v;
+        else { state.focus = v; persist(); }
+      }
       else if (name === 'portion') state.portion.mode = v;
       else if (name === 'cat') state.catalog.cat = v;
       else if (name === 'basis') state.compare.basis = v;
@@ -2219,7 +2227,7 @@
       const c = state.compare, a = byId(c.a), b = byId(c.b);
       if (a && b && unit(a) === unit(b)) { [c.a, c.b] = [c.b, c.a]; render(); }
     }
-    else if (act === 'compare-pair') { state.compare.a = el.dataset.a; state.compare.b = el.dataset.b; go('compare', { dari: state.page === 'product' ? state.productId : '' }); }
+    else if (act === 'compare-pair') { state.compare.a = el.dataset.a; state.compare.b = el.dataset.b; go('compare', { dari: state.page === 'product' ? state.productId : '', nutrien: el.dataset.nutrien }); }
     else if (act === 'day') { state.dailyDate = shiftDate(state.dailyDate, Number(el.dataset.d)); render(); }
     else if (act === 'del-entry') hapusDenganUrungkan('consumption', id, 'Catatan dihapus.');
     else if (act === 'g-enroll') document.getElementById('enroll-input').click();
