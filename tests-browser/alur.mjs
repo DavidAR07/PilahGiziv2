@@ -799,6 +799,7 @@ try {
         await p.click('#theme-toggle');
         await foto(p, `${w}-v07-produk-gelap`);
         await p.click('#theme-toggle');
+        await buka('#product/buavita-mangga-245ml');
         await p.click('.lorong-pilihan [data-value="sodium"]');
         await p.locator('.lorong-pilihan [data-act="compare-pair"]').first().click();
         await cocok('.table.compare tr.hl th', /Natrium/);
