@@ -684,9 +684,12 @@
         const akg = v.akg ? `${v.akg.kualifier === '<' ? '&lt; ' : ''}${fmt(v.akg.nilai)}% AKG` : '';
         return angka ? angka + (akg ? ` <small class="muted">(${akg})</small>` : '') : akg || '—';
       };
-      const takaran = t.takaran_saji ? `takaran ${fmt(t.takaran_saji.nilai)} ${esc(t.takaran_saji.satuan)}` : 'takaran —';
+      const basis = t.kolom_tercetak || LABEL_BASIS[t.basis] || t.basis;
+      const tercetak = t.takaran_saji?.tercetak;
+      const takaran = tercetak || (t.takaran_saji ? `takaran ${fmt(t.takaran_saji.nilai)} ${t.takaran_saji.satuan}` : 'takaran —');
+      const judul = tercetak?.startsWith(`${basis}:`) ? tercetak : `${basis} · ${takaran}`;
       const spk = t.sajian_per_kemasan ? ` · ${t.sajian_per_kemasan.kira_kira ? 'sekitar ' : ''}${fmt(t.sajian_per_kemasan.nilai)} sajian per kemasan` : '';
-      return `<p class="muted"><b>${esc(LABEL_BASIS[t.basis] || t.basis)}</b> · ${esc(LABEL_KONDISI[t.kondisi] || t.kondisi)} · ${takaran}${spk}</p>
+      return `<p class="muted"><b>${esc(judul)}</b> · ${esc(LABEL_KONDISI[t.kondisi] || t.kondisi)}${spk}</p>
         <div class="table-wrap"><table class="table"><tbody>${kunci.map(k => `<tr><th>${esc(LABEL_NUTRIEN_V2[k] || k)}</th><td>${sel(t.nilai?.[k])}</td></tr>`).join('')}
         ${(t.nutrien_tambahan || []).map(v => `<tr><th>${esc(v.nama_tercetak)}</th><td>${sel(v)}</td></tr>`).join('')}</tbody></table></div>
         ${t.acuan_akg_kkal ? `<p class="hint">Acuan %AKG label: ${fmt(t.acuan_akg_kkal)} kkal.</p>` : ''}`;

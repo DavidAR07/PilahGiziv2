@@ -26,7 +26,7 @@
       gizi: [{
         kolom_tercetak: kolom, basis: 'per_sajian', kondisi: 'sebagaimana_dijual',
         takaran_saji: { nilai: takaran, satuan, ...(cetakTakaran ? { tercetak: cetakTakaran } : {}) },
-        sajian_per_kemasan: { nilai: sajian, kira_kira: false },
+        sajian_per_kemasan: sajian == null ? null : { nilai: sajian, kira_kira: false },
         nilai: Object.fromEntries(Object.entries(SKEMA.NUTRIEN).map(([key, satuanGizi]) => [key, Object.hasOwn(nilai, key)
           ? { nilai: nilai[key], satuan: satuanGizi, kualifier: '=', akg: Object.hasOwn(persenAKG, key) ? akg(persenAKG[key]) : null }
           : null])),
@@ -100,7 +100,7 @@
     }),
     produk({
       id: 'buavita-mangga-245ml', merek: 'Buavita', nama: 'Buavita', varian: 'Mangga',
-      ukuran: 245, satuan: 'ml', md: '466610120024', takaran: 245, sajian: 1,
+      ukuran: 245, satuan: 'ml', md: '466610120024', takaran: 245,
       kolom: 'Jumlah per kemasan', cetakTakaran: 'Jumlah per kemasan: 245 ml',
       nilai: { energy: 100, energyFromFat: 0, fat: 0, satFat: 0, protein: 0, carbs: 25, fiber: 1, sugar: 20, sodium: 85 },
       persenAKG: { fat: 0, satFat: 0, protein: 0, carbs: 8, fiber: 3, sodium: 6 },

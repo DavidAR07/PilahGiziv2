@@ -78,6 +78,17 @@ test('instalasi baru memuat delapan label fisik v2 dan proyeksi v0.4 untuk perhi
   assert.match(teksSaja(app.pindah('#product/abc-minuman-buah-mangga-250ml')), /Vitamin C 100% AKG/);
 });
 
+test('Buavita menampilkan jumlah per kemasan tercetak tanpa mengklaim jumlah sajian', () => {
+  const app = bootApp(null);
+  const id = 'buavita-mangga-245ml';
+  const html = teksSaja(app.pindah(`#product/${id}`));
+  assert.match(html, /Tabel gizi seperti tercetak di label Jumlah per kemasan: 245 ml/);
+  assert.doesNotMatch(html, /1 sajian per kemasan/);
+  const s = app.simpanan();
+  assert.equal(s.katalog_v2[id].gizi[0].sajian_per_kemasan, null);
+  assert.equal(app.ctx.PGNutrition.perPackage(s.products.find(p => p.id === id), 'sugar'), 20);
+});
+
 test('katalog demo lama diganti tanpa membuang produk pengguna, snapshot belanja, atau galeri lokal', async () => {
   const demo = fixtureV04[0], custom = { ...demo, id: 'user-lama' };
   const v = Buffer.alloc(1024, 1).toString('base64');
