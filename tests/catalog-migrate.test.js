@@ -41,6 +41,15 @@ test('cadangan v0.4 tanpa jumlah sajian tidak harus memuat padanan hasil hitung'
   assert.throws(() => M.periksaCadangan([{ ...p, servingsPerPackage: 3 }], katalog, S.validateProduct), /tidak konsisten/);
 });
 
+test('cadangan hasil migrasi mempertahankan ID v0.4 tanpa melonggarkan skema v2 lain', () => {
+  const p = { ...V04.products[0], id: 'SKU_123' };
+  const v2 = M.migrasiProdukV04(p, TGL);
+  const katalog = { [p.id]: v2 };
+  assert.deepEqual(M.periksaCadangan([p], katalog, S.validateProduct), katalog);
+  assert.throws(() => M.periksaCadangan([p], { [p.id]: { ...v2, asal_v04: undefined } }, S.validateProduct), /tidak sah/);
+  assert.throws(() => M.periksaCadangan([p], { [p.id]: { ...v2, merek: null } }, S.validateProduct), /tidak sah/);
+});
+
 test('8 produk v0.4: hasil migrasi sah menurut validator v2 (tanpa galat)', () => {
   for (const p of V04.products) {
     const r = S.validateProduct(M.migrasiProdukV04(p, TGL));
