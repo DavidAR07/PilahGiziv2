@@ -875,20 +875,25 @@
     return `<div class="insight"><strong>Perhatikan:</strong> label menulis <b>${val(sv, k)}</b> ${META[k].label.toLowerCase()} per sajian (${fmt(p.servingSize)} ${esc(p.servingUnit)}). Satu kemasan berisi <b>${fmt(n)} sajian</b>, jadi totalnya <b>${val(pk, k)}</b>.</div>`;
   }
   const rujukanGGL = 'https://jdih.kemkes.go.id/storage/documents/pdfs/2014permenkes041.pdf';
+  function basisKemasanJelas(p) {
+    return N.validSizes(p) && M.keTampilanV04(v2Of(p.id) || {}).tabelDipakai?.kondisi !== 'setelah_disajikan';
+  }
   function pratinjauGGL(p, jumlah) {
-    const nilai = L.pratinjau({ ...p, nutrients: { ...p.nutrients, ...nutrienTambahan(p) } }, jumlah,
+    const bisaDihitung = jumlah > 0 && basisKemasanJelas(p);
+    const nilai = L.pratinjau({ ...p, nutrients: { ...p.nutrients, ...nutrienTambahan(p) } }, bisaDihitung ? jumlah : null,
       state.consumption.filter(e => e.date === todayLocal()));
     const baris = nilai.map(({ key, acuan, tercatat, tambahan, selisih }) => {
       const satuan = N.DAILY_REFERENCE[key].unit, label = key === 'fat' ? 'Lemak total' : META[key].label;
       const sdt = key === 'sugar' && tambahan !== null ? ` · ${esc(SDT.hitung(tambahan)?.teks || '')}` : '';
       return `<div class="lorong-angka"><strong>${label}</strong><span>Catatan: ${tercatat === null ? 'tidak lengkap' : `${fmt(tercatat)} ${satuan}`}</span>
-        <span>Porsi: ${tambahan === null ? !jumlah || !N.validSizes(p) ? 'tidak bisa dihitung' : 'tidak tercantum sebagai angka pasti' : `+${fmt(tambahan)} ${satuan}${sdt}`}</span>
+        <span>Porsi: ${tambahan === null ? bisaDihitung ? 'tidak tercantum sebagai angka pasti' : 'tidak dapat dihitung' : `+${fmt(tambahan)} ${satuan}${sdt}`}</span>
         <b>${selisih === null ? 'Selisih belum diketahui' : selisih === 0 ? 'Setara acuan' : `${fmt(Math.abs(selisih))} ${satuan} di ${selisih < 0 ? 'atas' : 'bawah'} acuan`}</b><small>Acuan: ${fmt(acuan)} ${satuan}</small></div>`;
     }).join('');
     return `<section class="lorong-porsi" aria-labelledby="lorong-porsi-judul"><span class="pg-kicker">PRATINJAU PORSI</span><h3 id="lorong-porsi-judul">Masih muat hari ini?</h3>
       <div class="lorong-grid">${baris}</div><p class="hint">Berdasarkan porsi ini dan catatan hari ini saja. Bukan jatah pribadi. ${esc(SDT.ASUMSI)}. <a href="${rujukanGGL}">Acuan GGL Kemenkes</a>.</p></section>`;
   }
   function pitaSajian(p) {
+    if (N.validSizes(p) && !basisKemasanJelas(p)) return '<section class="card lorong-sajian"><span class="pg-kicker">BACA BASIS LABEL</span><h2>Takaran setelah disajikan</h2><p>Ekuivalen sajian per kemasan tidak dapat dihitung dari isi bersih. Tabel gizi memakai takaran setelah disajikan, bukan isi kemasan sebelum disajikan.</p></section>';
     const data = L.bedaSajian(p);
     if (!data) return '';
     const angka = data.key ? `<strong>${META[data.key].label} per kemasan ≈ ${val(data.nilai, data.key)}</strong><p class="muted">${val(data.perSajian, data.key)} × (${fmt(p.packageSize)} ${esc(unit(p))} ÷ ${fmt(p.servingSize)} ${esc(unit(p))})</p>` : '';
@@ -1168,7 +1173,7 @@
   function catalogList() {
     let items = state.products.filter(p => matches(p, state.catalog.q));
     if (state.catalog.cat !== 'Semua') items = items.filter(p => p.category === state.catalog.cat);
-    if (state.catalog.multiSajian) items = items.filter(p => L.bedaSajian(p));
+    if (state.catalog.multiSajian) items = items.filter(p => basisKemasanJelas(p) && L.bedaSajian(p));
     const k = state.focus;
     if (!state.products.length) return empty('catalog', 'Katalog kosong', 'Tambahkan produk dari label kemasan.', `<button type="button" class="btn primary" data-act="tambah-produk">${IKON_TAMBAH} Tambah produk</button>`);
     if (!items.length) return empty('search', 'Tidak ada hasil', 'Tidak ada produk yang cocok dengan pencarian dan filter ini.', '<button type="button" class="btn primary" data-act="katalog-reset">Tampilkan semua produk</button>');

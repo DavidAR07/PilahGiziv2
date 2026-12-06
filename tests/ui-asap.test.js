@@ -219,6 +219,21 @@ test('Produk menampilkan kondisi dan selisih dari tabel yang dipakai untuk hitun
   assert.equal(app.ctx.PGNutrition.perPackage(produk, 'sugar'), 20);
 });
 
+test('konsentrat 250 ml dengan basis 100 ml setelah dilarutkan: GGL dan pita sajian tidak menyamakan keduanya', () => {
+  const lama = { ...fixtureV04[0], id: 'fixture-konsentrat', servingSize: 100, packageSize: 250, servingsPerPackage: 5 };
+  const v2 = M.migrasiProdukV04(lama, '2026-11-07');
+  Object.assign(v2.gizi[0], { kondisi: 'setelah_disajikan', penyajian_tercetak: 'Larutkan dengan air.' });
+  const { produk } = M.keTampilanV04(v2);
+  const app = bootApp({ products: [produk], katalog_v2: { [lama.id]: v2 } });
+  const html = app.pindah(`#product/${lama.id}`);
+  const pita = html.match(/class="card lorong-sajian"[\s\S]*?<\/section>/)[0];
+  const ggl = html.match(/class="lorong-porsi"[\s\S]*?<\/section>/)[0];
+  assert.match(pita, /Takaran setelah disajikan/);
+  assert.doesNotMatch(pita, /2,5 sajian|per kemasan ≈/);
+  assert.equal([...ggl.matchAll(/Porsi: tidak dapat dihitung/g)].length, 3);
+  assert.doesNotMatch(ggl, /[+]\d/);
+});
+
 test('katalog demo lama diganti tanpa membuang produk pengguna, snapshot belanja, atau galeri lokal', async () => {
   const demo = fixtureV04[0], custom = { ...demo, id: 'user-lama' };
   const v = Buffer.alloc(1024, 1).toString('base64');
