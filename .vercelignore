@@ -9,9 +9,7 @@
 !/*.js
 !/models
 !/vendor
-!/demo_kemasan
 !/data
 /data/*
-!/data/pilahgizi_katalog_uji_8_produk.json
 !/data/contoh
 !/vercel.json

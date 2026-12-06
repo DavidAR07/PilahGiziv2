@@ -15,6 +15,7 @@ fs.mkdirSync(HASIL, { recursive: true });
 const PORT = 19000 + Math.floor(Math.random() * 900);
 const URL0 = `http://127.0.0.1:${PORT}/`;
 const LEBAR = [390, 1280];
+const fotoUji = path.join(ROOT, 'tests/fixtures/demo_kemasan/demo-teh-lemon.png');
 const hariIni = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })();
 
 const server = spawn('python3', [path.join(ROOT, 'serve.py'), String(PORT)], { env: { ...process.env, PILAHGIZI_SENYAP: '1' }, stdio: 'ignore' });
@@ -58,15 +59,15 @@ try {
       await buka('#scan');
       assert.equal(await p.locator('.recent').count(), 0);
       await buka('#catalog');
-      await p.click('.list-row[data-id="demo-mi-instan"]');
+      await p.click('.list-row[data-id="tictac-sapi-panggang-80g"]');
       await p.waitForSelector('.focus-value');
       await buka('#scan');
-      await p.click('[data-pick="demo-teh-lemon"]');
+      await p.click('[data-pick="diamond-milk-cokelat-125ml"]');
       await p.click('[data-act="confirm-scan"]');
       await p.waitForSelector('.focus-value');
       await buka('#scan');
       const item = await p.locator('.recent-item strong').allTextContents();
-      assert.deepEqual(item, ['Teh Lemon', 'Mi Instan']);
+      assert.deepEqual(item, ['Diamond Milk', 'Tic Tac']);
       await tanpaGulirSamping(p, 'scan');
       await hurufMin(p, '.recent', 'riwayat');
       await foto(p, `${w}-l2-scan-riwayat`);
@@ -76,7 +77,7 @@ try {
     });
 
     await langkah(`[${w}px] L3 belanja: ＋ Keranjang → lembar → halaman Keranjang per tanggal + ringkasan`, async () => {
-      await buka('#product/demo-teh-lemon');
+      await buka('#product/diamond-milk-cokelat-125ml');
       await p.click('[data-act="add-basket"]');
       await p.waitForSelector('#beli-form');
       assert.equal(await p.inputValue('#beli-date'), hariIni);
@@ -90,7 +91,7 @@ try {
       assert.match(teks, /2 kemasan/);
       assert.match(teks, /7 hari terakhir/);
       assert.match(teks, /Bulan ini/);
-      assert.match(teks, /64 g/);
+      assert.match(teks, /28 g/);
       assert.equal(await p.textContent('#basket-count'), '2');
       await tanpaGulirSamping(p, 'keranjang');
       // Tabel ringkasan muat tanpa gulir di dalam tabel (kolom "Bulan ini" terlihat).
@@ -105,16 +106,16 @@ try {
       await p.click('[data-act="log"]');
       await p.click('#sheet [data-seg="sheet-sumber"][data-value="keranjang"]');
       await p.waitForSelector('.kk-row');
-      assert.match(await p.textContent('.kk-row'), /Sisa \(perkiraan\): 700 ml dari 700 ml/);
+      assert.match(await p.textContent('.kk-row'), /Sisa \(perkiraan\): 250 ml dari 250 ml/);
       await foto(p, `${w}-l4-keranjangku`);
       await p.click('[data-pilih-beli]');
-      await p.fill('#log-amount', '175');
+      await p.fill('#log-amount', '75');
       await p.click('#log-form button[type="submit"]');
       await p.waitForSelector('.entry');
       assert.match(await p.textContent('.entry'), /dari keranjangku/);
       await p.click('[data-act="log"]');
       await p.click('#sheet [data-seg="sheet-sumber"][data-value="keranjang"]');
-      assert.match(await p.textContent('.kk-row'), /525 ml dari 700 ml/);
+      assert.match(await p.textContent('.kk-row'), /175 ml dari 250 ml/);
       await tanpaGulirSamping(p, 'lembar keranjangku');
       await hurufMin(p, '#sheet', 'lembar catat');
       await p.click('[data-habis-beli]');
@@ -152,12 +153,12 @@ try {
     });
 
     await langkah(`[${w}px] L6 sendok teh: mati bawaan → nyalakan di Pengaturan → produk/bandingkan/harian`, async () => {
-      await buka('#product/demo-teh-lemon');
+      await buka('#product/diamond-milk-cokelat-125ml');
       assert.equal(await p.locator('.sdt').count(), 0);
       await buka('#settings');
       await p.check('[data-sendok]');
-      await buka('#product/demo-teh-lemon');
-      assert.match(await p.textContent('.focus-body .sdt'), /≈ 8 sdt\s*\(1 sdt ≈ 4 g\)/);
+      await buka('#product/diamond-milk-cokelat-125ml');
+      assert.match(await p.textContent('.focus-body .sdt'), /≈ 3½ sdt\s*\(1 sdt ≈ 4 g\)/);
       await tanpaGulirSamping(p, 'produk + sendok');
       await hurufMin(p, '.sdt', 'sendok');
       await foto(p, `${w}-l6-produk-sendok`);
@@ -169,7 +170,7 @@ try {
       await buka('#research');
       assert.equal(await p.getAttribute('[data-seg="varian-gula"][data-value="gram+sendok"]', 'aria-checked'), 'true');
       await p.click('[data-seg="varian-gula"][data-value="gram"]');
-      await buka('#product/demo-teh-lemon');
+      await buka('#product/diamond-milk-cokelat-125ml');
       assert.equal(await p.locator('.sdt').count(), 0);
     });
 
@@ -177,15 +178,15 @@ try {
     const porsiAktif = () => p.getAttribute('[data-seg="portion"][aria-checked="true"]', 'data-value');
     await langkah(`[${w}px] A scan → produk → bandingkan → Kembali (layar) → Kembali (browser): keadaan pulih`, async () => {
       await buka('#scan');
-      await p.fill('#scan-search', 'teh');
-      await p.click('[data-pick="demo-teh-lemon"]');
+      await p.fill('#scan-search', 'cokelat');
+      await p.click('[data-pick="diamond-milk-cokelat-125ml"]');
       await p.click('[data-act="confirm-scan"]');
       await p.waitForSelector('.focus-value');
       assert.equal(await p.locator('.backbar .back').count(), 1, 'produk punya Kembali');
       await p.click('[data-seg="portion"][data-value="half"]');
       await p.click('.actions [data-act="compare-from"]');
       await p.waitForSelector('#compare-a');
-      assert.equal(await p.inputValue('#compare-a'), 'demo-teh-lemon', 'produk asal = A');
+      assert.equal(await p.inputValue('#compare-a'), 'diamond-milk-cokelat-125ml', 'produk asal = A');
       assert.equal(await p.locator('.backbar .back').count(), 1, 'Bandingkan dari produk punya Kembali');
       await foto(p, `${w}-a-bandingkan-kembali`);
       await p.click('.backbar .back');
@@ -193,32 +194,32 @@ try {
       assert.equal(await porsiAktif(), 'half', 'porsi yang dipilih pulih');
       await p.goBack();
       await p.waitForSelector('#scan-search');
-      assert.equal(await p.inputValue('#scan-search'), 'teh', 'kata kunci pulih');
-      assert.equal(await p.getAttribute('[data-pick="demo-teh-lemon"]', 'aria-pressed'), 'true', 'pilihan kandidat pulih');
+      assert.equal(await p.inputValue('#scan-search'), 'cokelat', 'kata kunci pulih');
+      assert.equal(await p.getAttribute('[data-pick="diamond-milk-cokelat-125ml"]', 'aria-pressed'), 'true', 'pilihan kandidat pulih');
       assert.match(p.url(), /#scan$/);
     });
 
     await langkah(`[${w}px] A katalog → produk → alternatif → produk lain → Kembali dua kali; posisi gulir pulih`, async () => {
       await buka('#catalog');
-      await p.fill('#catalog-search', 'teh');
-      await p.click('.list-row[data-id="demo-teh-lemon"]');
+      await p.fill('#catalog-search', 'cokelat');
+      await p.click('.list-row[data-id="diamond-milk-cokelat-125ml"]');
       await p.waitForSelector('.alt');
       await p.click('[data-seg="portion"][data-value="custom"]');
       await p.fill('#custom-amount', '100');
       await p.locator('.alt [data-act="open-product"]').first().scrollIntoViewIfNeeded();
       const y0 = await p.evaluate(() => window.scrollY);
       await p.locator('.alt [data-act="open-product"]').first().click();
-      await p.waitForFunction(() => /Teh Hijau/.test(document.querySelector('.product-head h1')?.textContent || ''));
+      await p.waitForFunction(() => /Susu UHT/.test(document.querySelector('.product-head h1')?.textContent || ''));
       assert.equal(await p.evaluate(() => window.scrollY), 0, 'produk baru mulai dari atas');
       await p.click('.backbar .back');
-      await p.waitForFunction(() => /Teh Lemon/.test(document.querySelector('.product-head h1')?.textContent || ''));
+      await p.waitForFunction(() => /Diamond Milk/.test(document.querySelector('.product-head h1')?.textContent || ''));
       assert.equal(await porsiAktif(), 'custom');
       assert.equal(await p.inputValue('#custom-amount'), '100', 'jumlah "Atur" pulih');
       const y1 = await p.evaluate(() => window.scrollY);
       assert.ok(Math.abs(y1 - y0) <= 2, `gulir pulih: ${y1} vs ${y0}`);
       await p.goBack();
       await p.waitForSelector('#catalog-search');
-      assert.equal(await p.inputValue('#catalog-search'), 'teh');
+      assert.equal(await p.inputValue('#catalog-search'), 'cokelat');
       assert.equal(await p.locator('.list-row').count(), 2, 'hasil pencarian tetap');
     });
 
@@ -230,7 +231,7 @@ try {
       assert.match(p.url(), /#scan$/);
       await p.waitForSelector('#scan-search');
       await p.goto('about:blank');
-      await buka('#product/demo-mi-instan');
+      await buka('#product/tictac-sapi-panggang-80g');
       await p.click('.backbar .back');
       await p.waitForSelector('#catalog-search');
       assert.match(p.url(), /#catalog$/);
@@ -239,12 +240,12 @@ try {
     });
 
     await langkah(`[${w}px] A lembar terbuka + back browser → lembar tertutup, halaman tetap`, async () => {
-      await buka('#product/demo-teh-lemon');
+      await buka('#product/diamond-milk-cokelat-125ml');
       await p.click('.actions [data-act="add-basket"]');
       await p.waitForSelector('#beli-form');
       await p.goBack();
       await p.waitForSelector('#sheet-backdrop', { state: 'hidden' });
-      assert.match(p.url(), /#product\/demo-teh-lemon$/);
+      assert.match(p.url(), /#product\/diamond-milk-cokelat-125ml$/);
       await p.waitForSelector('.focus-value');
       // Tutup dengan × lalu back → pindah ke halaman sebelumnya, bukan tertahan di entri lembar.
       await p.click('.actions [data-act="log"]');
@@ -252,7 +253,7 @@ try {
       await p.click('#sheet [data-close]');
       await p.waitForSelector('#sheet-backdrop', { state: 'hidden' });
       await p.waitForFunction(() => !history.state?.lembar);
-      assert.match(p.url(), /#product\/demo-teh-lemon$/);
+      assert.match(p.url(), /#product\/diamond-milk-cokelat-125ml$/);
     });
 
     await langkah(`[${w}px] A Mode Peneliti → Kembali → Pengaturan; Scan produk lain membuka pemilih foto`, async () => {
@@ -262,7 +263,7 @@ try {
       await p.click('.backbar .back');
       await p.waitForSelector('#product-form', { state: 'attached' });
       assert.match(p.url(), /#settings$/);
-      await buka('#product/demo-teh-lemon');
+      await buka('#product/diamond-milk-cokelat-125ml');
       const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.click('.actions [data-act="scan-lain"]')]);
       assert.ok(fc, 'pemilih foto terbuka');
       assert.match(p.url(), /#scan$/);
@@ -271,14 +272,35 @@ try {
     });
 
     /* ---------- v0.5.2 Bagian B ---------- */
-    await langkah(`[${w}px] B9/B4 foto → progres unduhan model → kandidat (ponsel: digulir ke kandidat); foto tetap ada setelah Kembali`, async () => {
+    await langkah(`[${w}px] galeri bawaan kosong: foto tampil, model tidak dimuat, produk dikonfirmasi manual`, async () => {
       await buka('#scan');
+      assert.match(await p.textContent('.footer'), /Katalog bawaan bersumber dari label kemasan/);
+      await p.setInputFiles('#photo-input', fotoUji);
+      await p.waitForSelector('.photo img');
+      await p.waitForSelector('.photo .chip');
+      assert.match(await p.textContent('#ml-area'), /Pilih produk secara manual/);
+      assert.equal(await p.locator('.ml-list').count(), 0);
+      assert.equal(await p.evaluate(() => PGVision.isLoaded()), false);
+      await p.click('[data-pick="tictac-sapi-panggang-80g"]');
+      await p.click('[data-act="confirm-scan"]');
+      await p.waitForSelector('.focus-value');
+      assert.match(await p.textContent('.product-head h1'), /Tic Tac/);
+    });
+
+    await langkah(`[${w}px] B9/B4 galeri lokal → progres unduhan model → kandidat (ponsel: digulir ke kandidat); foto tetap ada setelah Kembali`, async () => {
+      await buka('#research');
+      await p.selectOption('#r-product', 'diamond-milk-cokelat-125ml');
+      await p.setInputFiles('#enroll-input', fotoUji);
+      await p.waitForFunction(() => JSON.parse(localStorage.getItem('pilahgizi_gallery_local_v1') || '{}').references?.length === 1);
+      await buka('#scan');
+      await p.reload();
+      await p.waitForSelector('#photo-input', { state: 'attached' });
       await p.evaluate(() => {
         // Catat apakah bilah progres sempat tampil (unduhan lokal bisa sangat cepat).
         window.__progres = [];
         new MutationObserver(() => { const el = document.querySelector('.unduh small'); if (el) window.__progres.push(el.textContent); }).observe(document.getElementById('page'), { childList: true, subtree: true });
       });
-      await p.setInputFiles('#photo-input', path.join(ROOT, 'demo_kemasan/demo-teh-lemon.png'));
+      await p.setInputFiles('#photo-input', fotoUji);
       await p.waitForSelector('.ml-list .pick', { timeout: 60000 });
       const progres = await p.evaluate(() => window.__progres);
       assert.ok(progres.length > 0, 'bilah progres tampil');
@@ -297,14 +319,16 @@ try {
       assert.equal(await p.locator('.photo img').count(), 1, 'foto & kandidat tetap ada setelah Kembali');
       // Model sudah dimuat: tidak ada unduhan lagi di sesi ini.
       assert.equal(await p.evaluate(() => PGVision.isLoaded()), true);
+      await p.evaluate(() => localStorage.removeItem('pilahgizi_gallery_local_v1'));
+      await p.reload();
     });
 
     await langkah(`[${w}px] B1 catat dari produk → tetap di produk + "Lihat Harian"; B2 hapus → Urungkan`, async () => {
-      await buka('#product/demo-mi-instan');
+      await buka('#product/tictac-sapi-panggang-80g');
       await p.click('.actions [data-act="log"]');
       await p.click('#log-form button[type="submit"]');
       await p.waitForSelector('.toast-aksi');
-      assert.match(p.url(), /#product\/demo-mi-instan$/);
+      assert.match(p.url(), /#product\/tictac-sapi-panggang-80g$/);
       assert.equal(await p.textContent('.toast-aksi'), 'Lihat Harian');
       await foto(p, `${w}-b1-tercatat`);
       await p.click('.toast-aksi');
@@ -317,23 +341,23 @@ try {
     });
 
     await langkah(`[${w}px] B5 kolom "Atur": kursor tidak melompat, elemen input tidak diganti`, async () => {
-      await buka('#product/demo-teh-lemon');
+      await buka('#product/diamond-milk-cokelat-125ml');
       await p.click('[data-seg="portion"][data-value="custom"]');
       await p.evaluate(() => { document.getElementById('custom-amount').__lama = true; });
       await p.type('#custom-amount', '250');
       assert.equal(await p.evaluate(() => document.getElementById('custom-amount').__lama === true && document.activeElement.id === 'custom-amount'), true);
-      assert.match(await p.textContent('.focus-value'), /22,9 g/);
+      assert.match(await p.textContent('.focus-value'), /28 g/);
       await p.keyboard.press('ArrowLeft'); await p.keyboard.press('ArrowLeft'); await p.keyboard.type('1');
       assert.equal(await p.inputValue('#custom-amount'), '2150', 'sisipan di tengah tetap di posisi kursor');
     });
 
     await langkah(`[${w}px] B6 tukar A ↔ B; B7 "Hari ini"; B10 kosong → tombol tindakan`, async () => {
-      await buka('#product/demo-teh-lemon');
+      await buka('#product/diamond-milk-cokelat-125ml');
       await p.click('.actions [data-act="compare-from"]');
       const b0 = await p.inputValue('#compare-b');
       await p.click('[data-act="compare-swap"]');
       assert.equal(await p.inputValue('#compare-a'), b0);
-      assert.equal(await p.inputValue('#compare-b'), 'demo-teh-lemon');
+      assert.equal(await p.inputValue('#compare-b'), 'diamond-milk-cokelat-125ml');
       await tanpaGulirSamping(p, 'bandingkan + tukar');
       await buka('#daily');
       assert.equal(await p.isDisabled('[data-act="day-today"]'), true);
@@ -358,12 +382,12 @@ try {
           .filter(([, lw, lh]) => lw < 44 || lh < 44));
         assert.deepEqual(kecil, [], `${label}: target < 44 px`);
       };
-      for (const h of ['#scan', '#catalog', '#product/demo-teh-lemon', '#compare', '#basket', '#daily', '#settings', '#research']) {
+      for (const h of ['#scan', '#catalog', '#product/diamond-milk-cokelat-125ml', '#compare', '#basket', '#daily', '#settings', '#research']) {
         await buka(h);
         await p.$$eval('#page details', ds => ds.forEach(d => { d.open = true; }));
         await cek(h);
       }
-      await buka('#product/demo-teh-lemon');
+      await buka('#product/diamond-milk-cokelat-125ml');
       await p.click('.actions [data-act="log"]');
       await cek('lembar catat');
       await p.click('#sheet [data-seg="sheet-sumber"][data-value="keranjang"]');
@@ -374,11 +398,11 @@ try {
     await langkah(`[${w}px] C tab menyala = asal produk; tabel muat di layar; notifikasi tidak menutupi lembar; tombol konfirmasi scan terlihat`, async () => {
       const tabAktif = () => p.getAttribute('.tabs .tab.active', 'data-go');
       await buka('#catalog');
-      await p.click('.list-row[data-id="demo-mi-instan"]');
+      await p.click('.list-row[data-id="tictac-sapi-panggang-80g"]');
       await p.waitForSelector('.focus-value');
       assert.equal(await tabAktif(), 'catalog', 'produk dari Katalog → tab Katalog');
       await buka('#scan');
-      await p.click('[data-pick="demo-teh-hijau"]');
+      await p.click('[data-pick="ultra-milk-uht-cokelat-125ml"]');
       await p.click('[data-act="confirm-scan"]');
       await p.waitForSelector('.focus-value');
       assert.equal(await tabAktif(), 'scan', 'produk dari Scan → tab Scan');
@@ -389,17 +413,18 @@ try {
       await p.click('.actions [data-act="compare-from"]');
       assert.ok(await geser('.table.compare') <= 1, 'tabel Bandingkan bergeser');
       // Notifikasi saat lembar terbuka berada di atas, tidak menutupi tombol lembar.
-      await buka('#product/demo-teh-lemon');
+      await buka('#product/diamond-milk-cokelat-125ml');
+      await p.reload();
       await p.click('.actions [data-act="add-basket"]');
       await p.click('#beli-form button[type="submit"]');
       await p.click('.actions [data-act="log"]');
-      await p.evaluate(() => { const t = document.createElement('div'); t.className = 'toast'; t.textContent = 'uji'; document.getElementById('toast-region').appendChild(t); });
+      await p.waitForSelector('#toast-region .toast');
       const [toastBawah, lembarAtas] = await Promise.all([p.$eval('#toast-region', e => e.getBoundingClientRect().bottom), p.$eval('#sheet', e => e.getBoundingClientRect().top)]);
       if (w < 760) assert.ok(toastBawah <= lembarAtas, `notifikasi (${toastBawah}) di atas lembar (${lembarAtas})`);
       await p.click('#sheet [data-close]');
       // Ponsel: tombol "Ya, ini …" terlihat tanpa menggulir melewati daftar manual.
       await buka('#scan');
-      await p.click('[data-pick="demo-air-mineral"]');
+      await p.click('[data-pick="abc-minuman-buah-mangga-250ml"]');
       const r = await p.$eval('[data-act="confirm-scan"]', e => e.getBoundingClientRect());
       if (w < 760) assert.ok(r.bottom <= 844 - 70 && r.top > 0, `tombol konfirmasi terlihat (top ${r.top}, bottom ${r.bottom})`);
     });
@@ -412,14 +437,14 @@ try {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
     const p = await ctx.newPage();
     await p.goto(URL0 + '#scan');
-    await p.evaluate(() => { localStorage.clear(); localStorage.setItem('pilahgizi_v3', JSON.stringify({ version: '0.5.0', products: [], basket: { 'demo-mi-instan': 3, 'hilang': 1 }, consumption: [] })); });
+    await p.evaluate(() => { localStorage.clear(); localStorage.setItem('pilahgizi_v3', JSON.stringify({ version: '0.5.0', products: [], basket: { 'tictac-sapi-panggang-80g': 3, 'hilang': 1 }, consumption: [] })); });
     await p.goto(URL0 + '#basket'); await p.reload();
     await p.waitForSelector('.beli-row');
     const t = await p.textContent('#page');
     assert.match(t, /dipindahkan dari keranjang lama, tanggal beli tidak diketahui/);
     assert.match(t, /tidak dipindahkan karena produknya tidak ada di katalog: hilang/);
     const s = await p.evaluate(() => JSON.parse(localStorage.getItem('pilahgizi_v3')));
-    assert.deepEqual(s.keranjang_lama.isi, { 'demo-mi-instan': 3, hilang: 1 });
+    assert.deepEqual(s.keranjang_lama.isi, { 'tictac-sapi-panggang-80g': 3, hilang: 1 });
     assert.equal(s.belanja[0].date, hariIni);
     await ctx.close();
   });

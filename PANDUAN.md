@@ -4,7 +4,7 @@ Panduan ini terdiri dari empat bagian. Kerjakan berurutan:
 
 - **A.** Coba di laptop (± 5 menit)
 - **B.** Online di Vercel supaya bisa dibuka lewat link (± 15 menit)
-- **C.** Mengganti galeri demo dengan foto produk asli
+- **C.** Mengisi galeri dengan foto produk asli
 - **D.** Masalah umum
 - **E.** Bekerja bersama Claude di terminal
 
@@ -31,11 +31,10 @@ Di Mac, pakai `python3 serve.py`. Kalau muncul tulisan `PilahGizi berjalan di ht
 **5. Buka browser** (Chrome/Edge) ke **http://localhost:8000**
 
 **6. Coba scan**
-- Klik **Ambil atau unggah foto**, lalu pilih salah satu gambar di folder `demo_kemasan/`, misalnya `demo-teh-lemon.png`.
-- Tunggu beberapa detik. Pemakaian pertama memuat model ± 17 MB.
-- Akan muncul **"Paling mirip: Teh Lemon"**. Klik **Ya, ini Teh Lemon 350 ml →**.
+- Pilih produk lewat pencarian, misalnya **Tic Tac Sapi Panggang 80 g**, lalu konfirmasi merek, varian, dan ukuran.
+- **Ambil atau unggah foto** boleh dipakai untuk memeriksa kualitas foto. Tanpa foto referensi, foto belum menghasilkan saran otomatis.
 
-**7. Coba seperti di dunia nyata.** Buka gambar demo di layar laptop, lalu potret layarnya dengan ponsel. Kirim fotonya ke laptop dan unggah, atau tunggu sampai aplikasinya online (bagian B) lalu scan langsung dari ponsel.
+**7. Coba dengan kemasan fisik.** Setelah mendaftarkan foto referensi di Mode Peneliti (bagian C), potret kemasan asli dan unggah foto baru. Pemakaian pertama dengan galeri aktif memuat model dan runtime sekitar 17 MB.
 
 > Untuk berhenti: tekan `Ctrl + C` di terminal.
 
@@ -69,7 +68,7 @@ Cara ini tidak memakai terminal. Kamu butuh akun **GitHub** (tempat menyimpan ko
 
 ### B3. Cek di ponsel
 - Buka link-nya di ponsel. Tab **Scan** → **Ambil atau unggah foto**. Kamera akan terbuka.
-- Arahkan ke gambar demo di layar laptop.
+- Arahkan ke kemasan asli. Bila galeri belum tersedia di perangkat tersebut, konfirmasi produk secara manual.
 
 > Kalau pengguna uji diminta login Vercel saat membuka link: di Vercel buka **Project → Settings → Deployment Protection**, pastikan domain **production** (`…vercel.app` tanpa kode acak) bisa diakses publik. Bagikan link production, bukan link "preview".
 
@@ -78,12 +77,12 @@ Setiap kali ada file yang diganti di GitHub (**Add file → Upload files**, lalu
 
 ---
 
-## C. Mengganti galeri demo dengan produk asli
+## C. Mengisi galeri dengan foto produk asli
 
-Galeri bawaan (`models/gallery.json`) hanya untuk demo. Sebelum uji pengguna, ganti dengan foto kemasan asli.
+Galeri bawaan (`models/gallery.json`) masih kosong. Daftarkan foto bagian depan kemasan lewat Mode Peneliti agar pengenalan bekerja di perangkat ini. Ekspor galeri bila sudah siap digunakan bersama.
 
 ### C1. Siapkan katalog
-1. Masukkan produk asli lewat **⚙ Pengaturan → Tambah produk ke katalog**. Cara lain: edit file JSON katalog lalu **Impor JSON**.
+1. Pilih salah satu dari delapan produk bawaan, atau gunakan **⚙ Pengaturan → Tambah produk ke katalog** bila produknya belum ada.
 2. Cek setiap angka gizi dengan foto label. Statusnya "belum diverifikasi" sampai kamu periksa.
 
 ### C2. Kumpulkan foto referensi (pakai ponsel, langsung di aplikasi)

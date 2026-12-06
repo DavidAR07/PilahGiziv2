@@ -1,6 +1,6 @@
 /* Unit test migrasi v0.4.0 → skema katalog v2 (catalog-migrate.js).
    Jalankan: node --test tests/catalog-migrate.test.js
-   Data: data/pilahgizi_katalog_uji_8_produk.json (katalog FIKTIF v0.4) + produk rekaan di file ini. */
+   Data: fixture katalog FIKTIF v0.4 + produk rekaan di file ini. */
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -10,7 +10,7 @@ const M = require('../catalog-migrate.js');
 const S = require('../catalog-schema.js');
 const N = require('../nutrition.js');
 
-const V04 = JSON.parse(fs.readFileSync(path.join(__dirname, '../data/pilahgizi_katalog_uji_8_produk.json'), 'utf8'));
+const V04 = require('./fixtures/katalog-v04-fiktif.json');
 const TGL = '2026-11-07';
 
 test('8 produk v0.4: hasil migrasi sah menurut validator v2 (tanpa galat)', () => {

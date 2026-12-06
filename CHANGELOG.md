@@ -1,5 +1,11 @@
 # Changelog
 
+## Katalog kemasan fisik — 7 Desember 2026
+- Delapan produk dari label fisik menjadi katalog bawaan. Angka gizi, %AKG, komposisi, klaim/peringatan, dan sumber tersedia di detail produk sesuai label; nilai yang tidak tercetak tetap kosong.
+- Katalog simulasi lama diganti ketika memuat penyimpanan yang masih berisi produk demo. Produk tambahan, catatan, snapshot belanja, dan galeri lokal tidak dihapus oleh migrasi.
+- Galeri bawaan dikosongkan. Scan tetap mendukung pemeriksaan kualitas foto dan konfirmasi manual; pengenalan menggunakan galeri lokal yang aktif dan memiliki referensi yang cocok dengan ID katalog.
+- Fixture sintetis dipindah ke folder uji, tidak dilayani situs. Cache service worker dinaikkan.
+
 ## v0.5.2 — 17 November 2026 · kenyamanan pengguna (UX), tanpa fitur besar
 Commit lokal "v0.5.2 UX: Bagian A/B/C". Tidak ada perubahan pada `ingredient-parser.js`, logika gizi (`nutrition.js`), atau skema data. Keputusan "OTOMATIS — perlu ditinjau David" ada di `docs/decision_log.md`.
 

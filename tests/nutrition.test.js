@@ -1,10 +1,10 @@
 // Jalankan: node --test tests/
-// Nilai harapan dihitung manual dari data simulasi di data/pilahgizi_katalog_uji_8_produk.json.
+// Nilai harapan dihitung manual dari fixture simulasi v0.4.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const N = require(path.join(__dirname, '..', 'nutrition.js'));
-const { products } = require(path.join(__dirname, '..', 'data', 'pilahgizi_katalog_uji_8_produk.json'));
+const { products } = require('./fixtures/katalog-v04-fiktif.json');
 const P = id => products.find(p => p.id === id);
 const close = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) < eps, `${a} ≉ ${b}`);
 

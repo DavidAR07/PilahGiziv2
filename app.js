@@ -1,6 +1,6 @@
 /* PilahGizi Web v0.5.2 — antarmuka sederhana berbasis porsi.
-   Perhitungan ada di nutrition.js (window.PGNutrition). Katalog bawaan adalah data fiktif.
-   Pengenalan citra ML belum aktif: identitas produk selalu dipilih dan dikonfirmasi pengguna. */
+   Perhitungan ada di nutrition.js (window.PGNutrition).
+   Identitas produk selalu dikonfirmasi pengguna, dengan atau tanpa galeri foto referensi. */
 (() => {
   'use strict';
   const N = window.PGNutrition;
@@ -21,18 +21,14 @@
   /* Riwayat "Terakhir dilihat" (v0.5.1): hanya di perangkat, key terpisah, tidak ikut ekspor. */
   const RIWAYAT_KEY = 'pilahgizi_riwayat_v1';
   const CONTOH_URL = 'data/contoh/contoh_label_asli.v2.json'; // salinan; data/contoh_label_asli/ tidak dideploy
-  const SIM_NOTE = 'DATA SIMULASI/FIKTIF untuk pengujian fungsi PilahGizi. Bukan data label produk komersial.';
-
-  const seedProducts = [
-    { id: 'demo-teh-lemon', brand: 'Contoh Minuman', name: 'Teh Lemon', variant: 'Original', category: 'Minuman', packageSize: 350, packageUnit: 'ml', servingSize: 175, servingUnit: 'ml', servingsPerPackage: 2, nutrients: { energy: 70, sugar: 16, sodium: 20, satFat: 0, carbs: 17, protein: 0 }, ingredients: 'Air, gula, ekstrak teh, perisa lemon, pengatur keasaman.', nutriLevel: null, sourceNote: SIM_NOTE, status: 'demo' },
-    { id: 'demo-teh-hijau', brand: 'Contoh Teh', name: 'Teh Hijau', variant: 'Tanpa gula', category: 'Minuman', packageSize: 350, packageUnit: 'ml', servingSize: 175, servingUnit: 'ml', servingsPerPackage: 2, nutrients: { energy: 2, sugar: 0, sodium: 15, satFat: 0, carbs: 0.5, protein: 0 }, ingredients: 'Air, ekstrak teh hijau, antioksidan.', nutriLevel: null, sourceNote: SIM_NOTE, status: 'demo' },
-    { id: 'demo-biskuit-gandum', brand: 'Contoh Biskuit', name: 'Biskuit Gandum', variant: 'Original', category: 'Makanan', packageSize: 120, packageUnit: 'g', servingSize: 30, servingUnit: 'g', servingsPerPackage: 4, nutrients: { energy: 140, sugar: 6, sodium: 120, satFat: 2, carbs: 22, protein: 2 }, ingredients: 'Tepung gandum, gula, minyak nabati, garam, bahan pengembang.', nutriLevel: null, sourceNote: SIM_NOTE, status: 'demo' },
-    { id: 'demo-biskuit-oat', brand: 'Contoh Biskuit', name: 'Biskuit Oat', variant: 'Original', category: 'Makanan', packageSize: 120, packageUnit: 'g', servingSize: 40, servingUnit: 'g', servingsPerPackage: 3, nutrients: { energy: 180, sugar: 4, sodium: 100, satFat: 1.5, carbs: 27, protein: 3.2 }, ingredients: 'Tepung oat, tepung terigu, gula, minyak nabati, garam.', nutriLevel: null, sourceNote: SIM_NOTE, status: 'demo' },
-    { id: 'demo-keripik-kentang', brand: 'Contoh Camilan', name: 'Keripik Kentang', variant: 'Original', category: 'Makanan', packageSize: 80, packageUnit: 'g', servingSize: 20, servingUnit: 'g', servingsPerPackage: 4, nutrients: { energy: 110, sugar: 1, sodium: 160, satFat: 2, carbs: 12, protein: 1 }, ingredients: 'Kentang, minyak nabati, garam, bumbu.', nutriLevel: null, sourceNote: SIM_NOTE, status: 'demo' },
-    { id: 'demo-keripik-panggang', brand: 'Contoh Camilan', name: 'Keripik Panggang', variant: 'Original', category: 'Makanan', packageSize: 80, packageUnit: 'g', servingSize: 20, servingUnit: 'g', servingsPerPackage: 4, nutrients: { energy: 100, sugar: 0.5, sodium: 90, satFat: 1, carbs: 14, protein: 1.5 }, ingredients: 'Kentang, tepung jagung, minyak nabati, garam, bumbu.', nutriLevel: null, sourceNote: SIM_NOTE, status: 'demo' },
-    { id: 'demo-mi-instan', brand: 'Contoh Makanan', name: 'Mi Instan', variant: 'Rasa Kari', category: 'Makanan', packageSize: 85, packageUnit: 'g', servingSize: 85, servingUnit: 'g', servingsPerPackage: 1, nutrients: { energy: 390, sugar: 4, sodium: 1350, satFat: 7, carbs: 55, protein: 8 }, ingredients: 'Tepung terigu, minyak nabati, garam, bumbu kari, sayuran kering.', nutriLevel: null, sourceNote: SIM_NOTE, status: 'demo' },
-    { id: 'demo-air-mineral', brand: 'Contoh Air', name: 'Air Mineral', variant: 'Tanpa rasa', category: 'Minuman', packageSize: 600, packageUnit: 'ml', servingSize: 600, servingUnit: 'ml', servingsPerPackage: 1, nutrients: { energy: 0, sugar: 0, sodium: 8, satFat: null, carbs: 0, protein: null }, ingredients: 'Air mineral.', nutriLevel: null, sourceNote: SIM_NOTE + ' Lemak jenuh dan protein sengaja dikosongkan untuk menguji data tidak lengkap.', status: 'demo' }
-  ];
+  const katalogBawaan = Object.fromEntries(window.PGKatalogBawaan.produk.map(p => [p.id, p]));
+  const produkBawaan = Object.values(katalogBawaan).map(p => M.keTampilanV04(p).produk);
+  const sidikDemoLama = {
+    'demo-teh-lemon': 'ce18bff448d099a6', 'demo-teh-hijau': 'cfa5cb05e5ae1320',
+    'demo-biskuit-gandum': '24cad71f62e72ee9', 'demo-biskuit-oat': '3a8b363bdaaab23e',
+    'demo-keripik-kentang': '300977721350c12', 'demo-keripik-panggang': 'eab55719c60b3065',
+    'demo-mi-instan': 'f4366b4f7e699d0d', 'demo-air-mineral': '16ee96d82125223e'
+  };
 
   // Kamus bahan awal. Belum ditinjau ahli; penjelasan dibuat netral dan tidak menilai keamanan.
   const glossary = [
@@ -173,6 +169,15 @@
     state.katalogV2 = r.katalog;
     return r.ditambah.length;
   }
+  function sidikProdukLama(p) {
+    const data = JSON.stringify([p.brand, p.name, p.variant, p.category, p.packageSize, p.packageUnit,
+      p.servingSize, p.servingUnit, p.servingsPerPackage, N.KEYS.map(k => p.nutrients?.[k] ?? null), p.ingredients, p.nutriLevel]);
+    let hash = 0xcbf29ce484222325n;
+    for (let i = 0; i < data.length; i++) {
+      hash = BigInt.asUintN(64, (hash ^ BigInt(data.charCodeAt(i))) * 0x100000001b3n);
+    }
+    return hash.toString(16);
+  }
   function load() {
     let migrated = false, pindahBelanja = 0;
     let katalogLama = null;
@@ -181,7 +186,7 @@
       if (raw) {
         const s = JSON.parse(raw);
         katalogLama = s.katalog_v2 && typeof s.katalog_v2 === 'object' ? s.katalog_v2 : null;
-        state.products = Array.isArray(s.products) && s.products.length ? s.products : copy(seedProducts);
+        state.products = Array.isArray(s.products) && s.products.length ? s.products : copy(produkBawaan);
         state.consumption = Array.isArray(s.consumption) ? s.consumption : [];
         state.focus = N.FOCUS_KEYS.includes(s.focus) ? s.focus : 'sugar';
         state.theme = s.theme === 'dark' ? 'dark' : 'light';
@@ -191,17 +196,37 @@
         const legacyKey = LEGACY_KEYS.find(k => localStorage.getItem(k));
         if (legacyKey) {
           const s = JSON.parse(localStorage.getItem(legacyKey));
-          const custom = Array.isArray(s.products) ? s.products.filter(p => p && typeof p.id === 'string' && !p.id.startsWith('demo-')) : [];
-          state.products = [...copy(seedProducts), ...custom];
+          state.products = Array.isArray(s.products) ? s.products : [];
           state.consumption = Array.isArray(s.consumption) ? s.consumption : [];
           state.focus = focusFromLegacyProfile(s.profile);
           state.theme = s.theme === 'dark' ? 'dark' : 'light';
           pindahBelanja = muatBelanja(s);
           migrated = true; // Profil kondisi kesehatan tidak lagi disimpan; hanya fokus nutrien yang dibawa.
-        } else state.products = copy(seedProducts);
+        } else state.products = copy(produkBawaan);
       }
-    } catch { state.products = copy(seedProducts); }
-    try { lengkapiKatalogV2(katalogLama); } catch { state.katalogV2 = katalogLama || {}; }
+    } catch { state.products = copy(produkBawaan); }
+    const tanpaDemo = state.products.filter(p => {
+      if (!p || typeof p.id !== 'string') return false;
+      const verifikasi = katalogLama?.[p.id]?.verifikasi?.status;
+      return !(Object.hasOwn(sidikDemoLama, p.id) && p.status === 'demo' &&
+        typeof p.sourceNote === 'string' && p.sourceNote.startsWith('DATA SIMULASI/FIKTIF untuk pengujian fungsi PilahGizi.') &&
+        (!verifikasi || verifikasi === 'fiktif') && sidikProdukLama(p) === sidikDemoLama[p.id]);
+    });
+    if (migrated || tanpaDemo.length !== state.products.length) {
+      const ids = new Set(tanpaDemo.map(p => p.id));
+      state.products = [...copy(produkBawaan).filter(p => !ids.has(p.id)), ...tanpaDemo];
+    }
+    const catatanV2 = Object.fromEntries(state.products
+      .map(p => [p.id, katalogLama?.[p.id] || katalogBawaan[p.id]])
+      .filter(([, p]) => p));
+    const buavitaLama = katalogLama?.['buavita-mangga-245ml'];
+    const tabelBuavita = buavitaLama?.gizi?.[0];
+    if (buavitaLama?.versi_label?.kode === 'fisik-2026-12-07' &&
+        tabelBuavita?.takaran_saji?.tercetak === 'Jumlah per kemasan: 245 ml' &&
+        tabelBuavita.sajian_per_kemasan?.nilai === 1 && tabelBuavita.sajian_per_kemasan.kira_kira === false) {
+      tabelBuavita.sajian_per_kemasan = null;
+    }
+    try { lengkapiKatalogV2(catatanV2); } catch { state.katalogV2 = catatanV2; }
     applyTheme(state.theme); persist(false);
     if (migrated) toast('Data versi lama dipindahkan. Profil kondisi kesehatan tidak lagi disimpan; fokus nutrien dipertahankan.');
     if (pindahBelanja) toast(`Keranjang lama dipindahkan ke catatan belanja hari ini (${pindahBelanja} entri, tanggal beli tidak diketahui).`);
@@ -396,8 +421,9 @@
   /** Galeri yang dipakai scan: lokal (Mode Peneliti) bila aktif & berisi, selain itu bawaan. */
   function activeGallery() {
     const { local, shipped, useLocal } = state.gallery;
-    if (useLocal && local?.references.length) return { g: local, source: 'lokal' };
-    if (shipped?.references.length) return { g: shipped, source: 'bawaan' };
+    const cocok = g => g?.references.some(r => byId(r.productId));
+    if (useLocal && cocok(local)) return { g: local, source: 'lokal' };
+    if (cocok(shipped)) return { g: shipped, source: 'bawaan' };
     return null;
   }
   function groupSiblings(p) {
@@ -600,7 +626,7 @@
       const entry = glossary.find(g => g.terms.some(t => lower === t || lower.startsWith(`${t} `) || lower.includes(t)));
       (entry ? known : unknown).push({ item, entry });
     }
-    return `<p class="ingredients-raw">${esc(parts.join(', '))}</p>
+    return `<p class="ingredients-raw">${esc(p.ingredients)}</p>
       ${known.map(({ item, entry }) => `<div class="term"><strong>${esc(item)}</strong> <span class="chip">${esc(entry.fn)}</span><p>${esc(entry.text)}</p></div>`).join('')}
       ${unknown.length ? `<p class="hint">Belum ada di kamus: ${esc(unknown.map(x => x.item).join(', '))}. PilahGizi tidak membuat penjelasan otomatis.</p>` : ''}
       <p class="hint">Kamus awal, belum ditinjau ahli gizi. Bukan penilaian keamanan bahan atau alergen.</p>`;
@@ -670,16 +696,23 @@
     const dasar = ['energy', 'fat', 'satFat', 'protein', 'carbs', 'sugar', 'sodium'];
     return r.gizi.map(t => {
       const kunci = [...dasar, ...Object.keys(t.nilai || {}).filter(k => !dasar.includes(k))];
-      const sel = k => {
-        const v = t.nilai ? t.nilai[k] : null;
-        if (!v || !Number.isFinite(v.nilai)) return '—';
-        return `${v.kualifier === '<' ? '&lt; ' : ''}${fmt(v.nilai, 3)} ${esc(v.satuan)}${v.akg ? ` <small class="muted">(${v.akg.kualifier === '<' ? '&lt; ' : ''}${fmt(v.akg.nilai)}% AKG)</small>` : ''}`;
+      const sel = v => {
+        if (!v) return '—';
+        const angka = Number.isFinite(v.nilai) ? `${v.kualifier === '<' ? '&lt; ' : ''}${fmt(v.nilai, 3)} ${esc(v.satuan)}` : '';
+        const akg = v.akg ? `${v.akg.kualifier === '<' ? '&lt; ' : ''}${fmt(v.akg.nilai)}% AKG` : '';
+        return angka ? angka + (akg ? ` <small class="muted">(${akg})</small>` : '') : akg || '—';
       };
-      const takaran = t.takaran_saji ? `takaran ${fmt(t.takaran_saji.nilai)} ${esc(t.takaran_saji.satuan)}` : 'takaran —';
+      const basis = t.kolom_tercetak || LABEL_BASIS[t.basis] || t.basis;
+      const tercetak = t.takaran_saji?.tercetak;
+      const takaran = tercetak || (t.takaran_saji ? `takaran ${fmt(t.takaran_saji.nilai)} ${t.takaran_saji.satuan}` : 'takaran —');
+      const judul = tercetak?.startsWith(`${basis}:`) ? tercetak : `${basis} · ${takaran}`;
       const spk = t.sajian_per_kemasan ? ` · ${t.sajian_per_kemasan.kira_kira ? 'sekitar ' : ''}${fmt(t.sajian_per_kemasan.nilai)} sajian per kemasan` : '';
-      return `<p class="muted"><b>${esc(LABEL_BASIS[t.basis] || t.basis)}</b> · ${esc(LABEL_KONDISI[t.kondisi] || t.kondisi)} · ${takaran}${spk}</p>
-        <div class="table-wrap"><table class="table"><tbody>${kunci.map(k => `<tr><th>${esc(LABEL_NUTRIEN_V2[k] || k)}</th><td>${sel(k)}</td></tr>`).join('')}</tbody></table></div>`;
-    }).join('') + '<p class="hint">— berarti tidak tercantum di sumber, bukan nol. Angka belum dicocokkan dengan kemasan fisik.</p>';
+      return `<p class="muted"><b>${esc(judul)}</b> · ${esc(LABEL_KONDISI[t.kondisi] || t.kondisi)}${spk}</p>
+        <div class="table-wrap"><table class="table"><tbody>${kunci.map(k => `<tr><th>${esc(LABEL_NUTRIEN_V2[k] || k)}</th><td>${sel(t.nilai?.[k])}</td></tr>`).join('')}
+        ${(t.nutrien_tambahan || []).map(v => `<tr><th>${esc(v.nama_tercetak)}</th><td>${sel(v)}</td></tr>`).join('')}</tbody></table></div>
+        ${t.acuan_akg_kkal ? `<p class="hint">Acuan %AKG label: ${fmt(t.acuan_akg_kkal)} kkal.</p>` : ''}`;
+    }).join('') + '<p class="hint">— berarti tidak tercantum di sumber, bukan nol.' +
+      (r.verifikasi?.status === 'terverifikasi' ? '' : ' Angka belum dicocokkan dengan kemasan fisik.') + '</p>';
   }
   function catatanKualitasMarkup(r) {
     if (!r || !Array.isArray(r.catatan_kualitas) || !r.catatan_kualitas.length) return '';
@@ -737,6 +770,8 @@
   function renderProduct() {
     const p = byIdSemua(state.productId);
     if (!p) return `${head('Produk tidak ditemukan')}<button class="btn primary" data-go="catalog">Buka katalog</button>`;
+    const rekaman = v2Of(p.id), label = rekaman?.lapis1;
+    const peringatan = [label?.pernyataan_alergen, label?.dapat_mengandung, ...(label?.peringatan_tercetak || [])].filter(Boolean);
     const k = state.focus, amount = portionAmount(p), u = unit(p);
     const fokus = nilaiPorsi(p, k, amount), focusVal = fokus.v;
     const tiles = N.KEYS.filter(key => key !== k).map(key => {
@@ -781,8 +816,12 @@
       <details class="card fold"><summary>Tabel gizi lengkap</summary>
         <div class="table-wrap"><table class="table"><thead><tr><th>Nutrien</th><th>Per sajian<br><small>${fmt(p.servingSize)} ${esc(p.servingUnit)}</small></th><th>Per kemasan<br><small>${fmt(p.packageSize, 0)} ${esc(u)}</small></th><th>Per 100 ${esc(u)}</th></tr></thead><tbody>${table}</tbody></table></div>
         ${mismatch}<p class="hint">— berarti tidak tercantum di label/katalog, bukan nol.</p></details>
-      <details class="card fold"><summary>Komposisi & kamus bahan</summary>${ingredientsMarkup(p)}</details>
-      <details class="card fold"><summary>Sumber data</summary><p>${esc(p.sourceNote || 'Sumber belum dicatat.')}</p>${catatanKualitasMarkup(v2Of(p.id))}</details>`;
+      ${!p.contoh && p.status === 'verified' ? `<details class="card fold"><summary>Tabel gizi seperti tercetak di label</summary>${tabelV2Markup(rekaman)}</details>` : ''}
+      <details class="card fold"><summary>Komposisi & kamus bahan</summary>${ingredientsMarkup(p)}
+        ${peringatan.length ? `<h3>Alergen, klaim & peringatan pada label</h3><ul>${peringatan.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}</details>
+      <details class="card fold"><summary>Sumber data</summary><p>${esc(p.sourceNote || 'Sumber belum dicatat.')}</p>
+        ${rekaman?.nomor_bpom ? `<p>BPOM ${esc(rekaman.nomor_bpom)}</p>` : ''}${rekaman?.barcode ? `<p>Barcode: ${esc(rekaman.barcode)}</p>` : ''}
+        ${catatanKualitasMarkup(rekaman)}</details>`;
   }
 
   /** Ganti isi elemen ber-[data-porsi] dengan versi terbaru tanpa merender ulang seluruh halaman. */
@@ -1193,7 +1232,7 @@
         <input type="file" id="gallery-import" accept="application/json,.json" hidden>
         <div class="row"><button class="btn primary" data-act="g-export" ${g.references.length ? '' : 'disabled'}>↓ Ekspor gallery.json</button>
           <button class="btn ghost" data-act="g-import">↑ Impor galeri</button>
-          ${sh ? '<button class="btn ghost" data-act="g-from-shipped">Salin galeri bawaan ke lokal</button>' : ''}
+          ${sh?.references.length ? '<button class="btn ghost" data-act="g-from-shipped">Salin galeri bawaan ke lokal</button>' : ''}
           <button class="btn ghost danger" data-act="g-clear" ${state.gallery.local ? '' : 'disabled'}>Hapus galeri lokal</button></div></section>`;
   }
   async function enrollFiles(files, kind) {
@@ -1265,7 +1304,7 @@
       <section class="card"><h3>Pengenalan kemasan (ML)</h3><p class="muted">${activeGallery() ? `Aktif · galeri ${activeGallery().source} · ${activeGallery().g.references.length} foto referensi.` : 'Belum aktif: galeri foto referensi kosong.'} Model berjalan di perangkat; foto tidak dikirim ke server.</p>
         <button class="btn ghost" data-go="research">Buka mode peneliti →</button></section>
       <section class="card"><h3>Data</h3><p class="muted">Semua data tersimpan di browser ini saja. ${state.products.length} produk · ${state.consumption.length} catatan.</p>
-        <div class="row"><button class="btn ghost" data-act="export">↓ Ekspor JSON</button><button class="btn ghost" data-act="import">↑ Impor JSON</button><button class="btn ghost danger" data-act="reset">Reset ke data demo</button></div>
+        <div class="row"><button class="btn ghost" data-act="export">↓ Ekspor JSON</button><button class="btn ghost" data-act="import">↑ Impor JSON</button><button class="btn ghost danger" data-act="reset">Reset ke katalog bawaan</button></div>
         <p class="hint">Impor menerima array produk, objek dengan <code>products</code>, atau file backup PilahGizi. Impor mengganti katalog yang ada.</p></section>
       <section class="card"><h3>Tentang angka acuan</h3><p class="muted">Bilah persentase memakai batas konsumsi per orang per hari dalam Permenkes No. 30 Tahun 2013 Pasal 4 ayat (2): gula 50 g dan natrium 2.000 mg. Itu batas umum untuk dewasa, bukan target pribadi. Label gula pada kemasan adalah <i>gula total</i>, termasuk gula alami.</p>
         <p class="muted">Nutri-Level hanya ditampilkan bila tercetak di label (PerBPOM 10/2026). PilahGizi tidak menghitung Nutri-Level sendiri.</p></section>`;
@@ -1543,10 +1582,10 @@
     else if (act === 'g-clear-unknown') { const g = state.gallery.local; if (g) { g.unknowns = []; state.research.cv = null; saveLocalGallery(); render(); } }
     else if (act === 'export') exportData();
     else if (act === 'import') document.getElementById('import-input').click();
-    else if (act === 'reset') konfirmasi({ judul: 'Reset ke data demo?', teks: 'Produk tambahan, catatan belanja, catatan harian, dan riwayat akan dihapus. Ekspor dulu bila ingin menyimpan salinannya.', ya: 'Reset', bahaya: true })
+    else if (act === 'reset') konfirmasi({ judul: 'Reset ke katalog bawaan?', teks: 'Produk tambahan, catatan belanja, catatan harian, dan riwayat akan dihapus. Ekspor dulu bila ingin menyimpan salinannya.', ya: 'Reset', bahaya: true })
       .then(ok => {
         if (!ok) return;
-        state.products = copy(seedProducts); lengkapiKatalogV2(null); state.belanja = []; state.keranjangLama = null; state.consumption = []; state.riwayat = []; simpanRiwayat(); persist(); toast('Data demo dikembalikan.'); go('scan');
+        state.products = copy(produkBawaan); lengkapiKatalogV2(copy(katalogBawaan)); state.belanja = []; state.keranjangLama = null; state.consumption = []; state.riwayat = []; simpanRiwayat(); persist(); toast('Katalog bawaan dikembalikan.'); go('scan');
       });
   });
   page.addEventListener('input', e => {
