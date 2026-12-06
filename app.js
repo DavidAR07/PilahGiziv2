@@ -771,7 +771,7 @@
     const p = byIdSemua(state.productId);
     if (!p) return `${head('Produk tidak ditemukan')}<button class="btn primary" data-go="catalog">Buka katalog</button>`;
     const rekaman = v2Of(p.id), label = rekaman?.lapis1;
-    const peringatan = [label?.pernyataan_alergen, label?.dapat_mengandung, ...(label?.peringatan_tercetak || [])].filter(Boolean);
+    const peringatan = label?.peringatan_tercetak || [];
     const k = state.focus, amount = portionAmount(p), u = unit(p);
     const fokus = nilaiPorsi(p, k, amount), focusVal = fokus.v;
     const tiles = N.KEYS.filter(key => key !== k).map(key => {
@@ -827,8 +827,13 @@
         <div class="table-wrap"><table class="table"><thead><tr><th>Nutrien</th><th>Per sajian<br><small>${fmt(p.servingSize)} ${esc(p.servingUnit)}</small></th><th>Per kemasan<br><small>${fmt(p.packageSize, 0)} ${esc(u)}</small></th><th>Per 100 ${esc(u)}</th></tr></thead><tbody>${table}</tbody></table></div>
         ${mismatch}<p class="hint">— berarti tidak tercantum di label/katalog, bukan nol.</p></details>
       ${!p.contoh && p.status === 'verified' ? `<details class="card fold"><summary>Tabel gizi seperti tercetak di label</summary>${tabelV2Markup(rekaman)}</details>` : ''}
+      <section class="card" aria-labelledby="judul-alergen"><h3 id="judul-alergen">Pernyataan alergen pada kemasan</h3>
+        ${label?.pernyataan_alergen ? `<p><strong>Mengandung:</strong> ${esc(label.pernyataan_alergen)}</p>` : ''}
+        ${label?.dapat_mengandung ? `<p><strong>Dapat mengandung / peralatan bersama:</strong> ${esc(label.dapat_mengandung)}</p>` : ''}
+        ${label?.pernyataan_alergen || label?.dapat_mengandung ? '' : '<p>Belum dicatat; periksa kemasan.</p>'}
+      </section>
       <details class="card fold"><summary>Komposisi & kamus bahan</summary>${ingredientsMarkup(p)}
-        ${peringatan.length ? `<h3>Alergen, klaim & peringatan pada label</h3><ul>${peringatan.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}</details>
+        ${peringatan.length ? `<h3>Klaim & peringatan pada label</h3><ul>${peringatan.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}</details>
       <details class="card fold"><summary>Sumber data</summary><p>${esc(p.sourceNote || 'Sumber belum dicatat.')}</p>
         ${rekaman?.nomor_bpom ? `<p>BPOM ${esc(rekaman.nomor_bpom)}</p>` : ''}${rekaman?.barcode ? `<p>Barcode: ${esc(rekaman.barcode)}</p>` : ''}
         ${catatanKualitasMarkup(rekaman)}</details>`;

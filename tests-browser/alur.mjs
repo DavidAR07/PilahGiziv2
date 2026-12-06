@@ -162,6 +162,15 @@ try {
       assert.doesNotMatch(await p.textContent('.product-head'), /Label: 1 sajian/);
     });
 
+    await langkah(`[${w}px] Pernyataan alergen memisahkan kandungan, peralatan bersama, dan data kosong`, async () => {
+      await buka('#product/garuda-pilus-sapi-panggang-80g');
+      const alergen = p.getByRole('region', { name: 'Pernyataan alergen pada kemasan' });
+      assert.match(await alergen.innerText(), /Mengandung: Mengandung alergen/);
+      assert.match(await alergen.innerText(), /Dapat mengandung \/ peralatan bersama: Dapat mengandung gluten/);
+      await buka('#product/buavita-mangga-245ml');
+      assert.match(await alergen.innerText(), /Belum dicatat; periksa kemasan/);
+    });
+
     await langkah(`[${w}px] L5 Bagikan gambar: navigator.share dengan file bila didukung`, async () => {
       await p.evaluate(() => {
         window.__dibagikan = null;
