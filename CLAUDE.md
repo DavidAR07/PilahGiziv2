@@ -76,6 +76,7 @@ Deploy: push ke GitHub → Vercel men-deploy otomatis (paket Hobby, non-komersia
 - Jangan commit foto mentah, foto pengguna, atau bobot `.pth`/`.pt` (lihat `.gitignore`). **Foto mentah disimpan di `data/raw/` dan tidak pernah di-commit**; foto peserta di `data/foto_pengguna/`, dataset di `data/dataset_*/`.
 
 ## Status saat ini — v0.7.0
+- Putaran 3: Pilihan serupa muncul lebih awal setelah konfirmasi Scan; panduan referensi menampilkan progres delapan label fisik. Tautan Bagikan produk memuat ID dan porsi, bukan catatan pribadi. Axe hanya dependensi uji browser; CSP dan daftar izin deploy tidak berubah.
 - Putaran 2 menambah filter multi-sajian, ulasan akhir Tebak Gula, dan pemilih nutrien tren. Demo memakai empat catatan label untuk hari ini; pastikan indikator offline menunggu pemeriksaan cache.
 - Lorong Toko: basis sajian, pratinjau GGL, pilihan sebanding, Tebak Gula, Kilas Mingguan, dan halaman edukasi Nutri-Level. Logika murni di `lorong.js`; lihat `docs/RENCANA_v0.7.md`.
 - Shell bekerja offline setelah cache diverifikasi; model foto tidak diunduh otomatis. Teks besar, pencarian cepat, mode demo terpisah, kartu bahan, dan laporan cetak Plus tersedia tanpa backend.

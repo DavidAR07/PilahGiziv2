@@ -1,6 +1,7 @@
 # Changelog
 
 ## v0.7.0 — Lorong Toko
+- Putaran 3: setelah identitas dikonfirmasi di Scan, angka Pilihan serupa tampil di awal Produk. Galeri kosong menawarkan panduan delapan produk dengan progres foto; Bagikan produk membawa produk dan porsi pada tautan. Skrip lokal dimuat paralel tanpa memblokir parser; uji browser menambah audit axe.
 - Putaran 2: filter kemasan multi-sajian, ulasan lima tebakan, dan pemilih nutrien Tren Harian. Kuis membandingkan sendok teh dan memakai sumber yang terbaca; demo menampilkan empat catatan hari ini dan tur bertahap. Tampilan status offline, Kilas Mingguan, pilihan porsi, dan notifikasi diperjelas.
 - Produk menjelaskan beda sajian dan isi kemasan, mempratinjau porsi terhadap catatan dan acuan GGL, membandingkan angka serupa, serta menonjolkan peringatan tercetak.
 - Katalog membuka Tebak Gula dan edukasi Nutri-Level tanpa menghitung nilai produk. Harian menambah Kilas Mingguan dan tonggak yang bisa disembunyikan.

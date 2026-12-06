@@ -4,6 +4,8 @@ Format: tanggal · keputusan · alasan · status. Yang terbaru di atas.
 
 | Tanggal | Keputusan | Alasan | Status |
 |---|---|---|---|
+| 2026-12-07 | v0.7 putaran 3: angka sebanding muncul sesudah konfirmasi Scan; galeri kosong memberi panduan lokal; tautan produk hanya membawa ID dan porsi | Membantu saat memilih tanpa skor kesehatan atau pengiriman foto/catatan | OTOMATIS — perlu ditinjau David |
+| 2026-12-07 | Tunda lampu lalu lintas buatan aplikasi | Bukti keterbacaan Indonesia perlu ditimbang dengan aturan 6; jangan samakan penanda buatan aplikasi dengan Nutri-Level tercetak | **Terbuka — keputusan David** |
 | 2026-12-07 | v0.7: edukasi Nutri-Level membaca tanda resmi; perbandingan hanya per 100 dengan basis yang cocok. Kuis menilai tebakan, bukan produk | Pisahkan literasi label dari penilaian kesehatan | OTOMATIS — perlu ditinjau David |
 | 2026-12-07 | v0.7: peringatan tercetak penting tersedia untuk semua, tanpa kelompok anak/hamil pada profil. Demo terpisah dan dapat dihapus. Cetak Harian hanya Plus, tanpa data tubuh | Tidak menyimpulkan kondisi pengguna dan menjaga data asli saat demo | OTOMATIS — perlu ditinjau David |
 | 2026-12-07 | v0.7: “Siap offline” hanya setelah aset inti terverifikasi. Model tidak otomatis diunduh | Jujur tentang cakupan offline dan ukuran unduhan | OTOMATIS — perlu ditinjau David |
