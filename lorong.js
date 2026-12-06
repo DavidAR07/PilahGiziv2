@@ -32,5 +32,35 @@
       .sort((a, b) => a.beda.b - b.beda.b);
   }
 
-  return { pratinjau, bedaSajian, pilihan };
+  function kuis(daftar, acak = Math.random) {
+    const calon = daftar.map(p => ({ p, gram: N.perPackage(p, 'sugar') }))
+      .filter(({ p, gram }) => p.status === 'verified' && diketahui(gram));
+    if (calon.length < 5) return [];
+    for (let i = calon.length - 1; i > 0; i--) {
+      const j = Math.floor(acak() * (i + 1));
+      [calon[i], calon[j]] = [calon[j], calon[i]];
+    }
+    return calon.slice(0, 5);
+  }
+
+  function rekap(catatan, awal, akhir) {
+    const hari = new Set(), produk = new Map();
+    let gula = null, tidakDiketahui = 0;
+    for (const e of catatan) {
+      if (!(e.date >= awal && e.date <= akhir)) continue;
+      hari.add(e.date);
+      const v = e.nutrients?.sugar;
+      if (diketahui(v)) gula = (gula ?? 0) + v;
+      else tidakDiketahui++;
+      const kunci = e.productId || e.productName;
+      if (!kunci) continue;
+      const p = produk.get(kunci) || { nama: e.productName || 'Produk', jumlah: 0 };
+      p.jumlah++;
+      produk.set(kunci, p);
+    }
+    const maksimum = Math.max(0, ...Array.from(produk.values(), p => p.jumlah));
+    return { gula, tidakDiketahui, hari: hari.size, teratas: Array.from(produk.values()).filter(p => p.jumlah === maksimum) };
+  }
+
+  return { pratinjau, bedaSajian, pilihan, kuis, rekap };
 });

@@ -19,6 +19,7 @@
   let penyimpanan, profilAktif = '', jejak = {};
   let institusiTamu = '', hariTren = 7, hariBerat = 30, lanjutPaket = false;
   let fokusLorong = null;
+  let rondeGula = [], nomorGula = 0, tebakanGula = [], skorTerbaik = 0;
   const ruangAktif = () => profilAktif ? penyimpanan.data.profil[profilAktif] : penyimpanan.data.tamu;
   /* Katalog contoh label asli (Mode Peneliti): disimpan TERPISAH dari katalog utama, tidak pernah ikut
      keranjang, catatan, bandingkan, alternatif, atau galeri. */
@@ -305,7 +306,7 @@
      Kembali (porsi, pasangan Bandingkan, posisi gulir, bagian lipat yang terbuka). Keadaan Scan (foto, kandidat,
      kata kunci) dan kata kunci Katalog tetap di memori sehingga tidak hilang saat berpindah halaman.
      Lembar (sheet) yang terbuka punya entri sendiri: tombol back browser menutup lembar, bukan pindah halaman. */
-  const TABS = { scan: 'scan', product: 'scan', catalog: 'catalog', compare: 'compare', basket: 'basket', daily: 'daily', settings: 'settings', research: 'settings' };
+  const TABS = { scan: 'scan', product: 'scan', catalog: 'catalog', compare: 'compare', basket: 'basket', daily: 'daily', settings: 'settings', research: 'settings', 'tebak-gula': 'catalog', 'nutri-level': 'catalog' };
   let navIdx = 0;               // idx entri riwayat saat ini (0 = entri pertama di situs ini)
   let tabProduk = 'catalog';    // tab yang menyala di halaman produk = tab asal (Scan/Katalog/…); link langsung → Katalog
   let lembarDiRiwayat = false;  // lembar terbuka punya entri riwayat sendiri
@@ -417,7 +418,7 @@
       if (kini) t.setAttribute('aria-current', 'page');
       else t.removeAttribute('aria-current');
     });
-    const views = { scan: renderScan, product: renderProduct, catalog: renderCatalog, compare: renderCompare, basket: renderBasket, daily: renderDaily, settings: renderSettings, research: renderResearch, masuk: renderMasuk, profil: renderProfil, paket: renderPaket, gabung: renderGabung, privasi: renderPrivasi };
+    const views = { scan: renderScan, product: renderProduct, catalog: renderCatalog, compare: renderCompare, basket: renderBasket, daily: renderDaily, settings: renderSettings, research: renderResearch, masuk: renderMasuk, profil: renderProfil, paket: renderPaket, gabung: renderGabung, privasi: renderPrivasi, 'tebak-gula': renderTebakGula, 'nutri-level': renderNutriLevel };
     // Kolom teks yang sedang diketik tetap fokus (dan kursornya tetap) setelah render ulang, mis. saat hasil model tiba.
     const a = document.activeElement;
     const fokus = a && a.id && typeof a.tagName === 'string' && /^(INPUT|TEXTAREA)$/.test(a.tagName) && page.contains(a) ? { id: a.id, s: a.selectionStart, e: a.selectionEnd } : null;
@@ -430,7 +431,7 @@
       const b = document.getElementById(fokus.id);
       if (b && b !== a && b.focus) { b.focus({ preventScroll: true }); try { if (fokus.s !== null && fokus.s !== undefined) b.setSelectionRange(fokus.s, fokus.e); } catch { /* jenis input tanpa seleksi */ } }
     }
-    document.title = `${{ scan: 'Scan', product: byIdSemua(state.productId)?.name || 'Produk', catalog: 'Katalog', compare: 'Bandingkan', basket: 'Keranjang', daily: 'Harian', settings: 'Pengaturan', research: 'Mode peneliti', masuk: 'Masuk', profil: 'Profil', paket: 'Paket', gabung: 'Gabung institusi', privasi: 'Privasi' }[state.page]} — PilahGizi`;
+    document.title = `${{ scan: 'Scan', product: byIdSemua(state.productId)?.name || 'Produk', catalog: 'Katalog', compare: 'Bandingkan', basket: 'Keranjang', daily: 'Harian', settings: 'Pengaturan', research: 'Mode peneliti', masuk: 'Masuk', profil: 'Profil', paket: 'Paket', gabung: 'Gabung institusi', privasi: 'Privasi', 'tebak-gula': 'Tebak Gula', 'nutri-level': 'Kenali Nutri-Level' }[state.page]} — PilahGizi`;
   }
   function head(title, sub = '', action = '') {
     return `<div class="head"><div><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div>${action}</div>`;
@@ -1101,9 +1102,42 @@
   }
   function renderCatalog() {
     return `${head('Katalog', `${state.products.length} produk. Angka di kanan = ${META[state.focus].label.toLowerCase()} untuk satu kemasan penuh.`)}
+      <div class="row lorong-tautan"><button class="btn ghost" data-go="tebak-gula">Main Tebak Gula</button><button class="btn ghost" data-go="nutri-level">Kenali Nutri-Level</button></div>
       <div class="toolbar"><input class="input" id="catalog-search" type="search" placeholder="Cari produk…" value="${esc(state.catalog.q)}">
       ${seg('cat', [['Semua', 'Semua'], ['Minuman', 'Minuman'], ['Makanan', 'Makanan']], state.catalog.cat)}</div>
       <div id="catalog-list">${catalogList()}</div>`;
+  }
+
+  function renderNutriLevel() {
+    return `${head('Kenali Nutri-Level', 'Cara membaca label depan kemasan, bukan cara memberi nilai sendiri.')}
+      <section class="card"><h2>A, B, C, atau D?</h2><p>Nutri-Level membagi produk yang tercakup aturan menjadi empat tingkat berdasarkan kandungan gula, garam, dan lemak. A berada di ujung yang lebih rendah menurut kriteria, dan D di ujung yang lebih tinggi. Huruf itu bukan diagnosis atau penilaian seluruh komposisi produk.</p>
+      <p><strong>PilahGizi tidak menghitung Nutri-Level.</strong> Jika tidak tercetak atau belum ditranskripsi, periksa kemasan; ketiadaan huruf tidak berarti produk berada di level tertentu.</p></section>
+      <section class="card"><h2>Sumber BPOM</h2><ul>
+      <li><a href="https://www.pom.go.id/siaran-pers/nutri-level-hadir-di-indonesia-permudah-konsumen-pilih-pangan-olahan">Penjelasan PerBPOM 10/2026</a> — informasi aturan yang terbit.</li>
+      <li><a href="https://www.pom.go.id/siaran-pers/dukung-upaya-pemerintah-batasi-konsumsi-gula-garam-dan-lemak-kepala-bpom-setujui-kebijakan-pencantuman-nutri-level">Siaran pers persiapan kebijakan</a> — konteks sebelumnya, bukan teks aturan.</li>
+      </ul></section>`;
+  }
+  function skorGula() {
+    return tebakanGula.filter((v, i) => Math.abs(v - rondeGula[i].gram / SDT.GRAM_PER_SDT) <= 0.5).length;
+  }
+  function renderTebakGula() {
+    const awal = head('Tebak Gula', 'Lima kemasan, lima tebakan. Satu poin jika selisihnya paling banyak ½ sendok teh.');
+    const r = rondeGula[nomorGula];
+    const terbaik = Math.max(skorTerbaik, Number(penyimpanan.data.perangkat.skorGula) || 0);
+    if (!r) {
+      const rampung = rondeGula.length > 0;
+      return `${awal}<section class="card lorong-kuis"><h2>${rampung ? `${skorGula()} dari 5 tebakan mendekati` : 'Berapa sendok teh dalam satu kemasan?'}</h2>
+        <p>Skor terbaik di perangkat ini: ${terbaik}/5 · ${esc(SDT.ASUMSI)}</p>
+        <div class="row"><button class="btn primary" data-act="kuis-mulai">${rampung ? 'Main lagi' : 'Mulai kuis'}</button>${rampung ? '<button class="btn ghost" data-act="kuis-bagikan">Bagikan PNG</button>' : ''}</div></section>`;
+    }
+    const { p, gram } = r, jawaban = tebakanGula[nomorGula], sudah = jawaban !== undefined;
+    return `${awal}<section class="card lorong-kuis"><p class="muted">Ronde ${nomorGula + 1} dari 5</p><h2>${esc(fullName(p))}</h2>
+      <p>Isi bersih ${fmt(p.packageSize)} ${esc(unit(p))} · ${esc(SDT.ASUMSI)}</p>
+      ${sudah ? `<div class="lorong-hasil"><strong>${val(gram, 'sugar')} gula per kemasan · ${esc(SDT.hitung(gram).teks)}</strong>
+      <p>Tebakanmu: ${fmt(jawaban)} sdt. Basis: ${val(N.perServing(p, 'sugar'), 'sugar')} per ${fmt(p.servingSize)} ${esc(p.servingUnit)}; dihitung untuk ${fmt(p.packageSize)} ${esc(unit(p))}.</p>
+      <p class="hint">Sumber: ${esc(p.sourceNote)}</p><a href="${NAV.hashDari({ page: 'product', productId: p.id })}">Lihat produk</a></div>
+      <button class="btn primary" data-act="kuis-lanjut">${nomorGula === 4 ? 'Lihat skor' : 'Ronde berikutnya'}</button>` :
+      `<form id="tebak-form" class="pg-form"><label>Perkiraan gula (sdt)<input class="input" type="number" min="0" step="0.25" inputmode="decimal" name="tebak" required></label><button class="btn primary">Lihat jawaban</button></form>`}</section>`;
   }
 
   /* ---------- BANDINGKAN ---------- */
@@ -1248,6 +1282,31 @@
       toast('Gambar diunduh.');
     } catch (err) { toast(`Gambar tidak bisa dibuat: ${err.message}`, 'error'); }
   }
+  async function bagikanKartu(judul, baris, nama) {
+    try {
+      const c = document.createElement('canvas'), ctx = c.getContext('2d');
+      c.width = PGBagikan.LEBAR;
+      const lebar = c.width - 144;
+      ctx.font = FONT(500, 35);
+      const teks = baris.flatMap(t => PGBagikan.bungkus(t, lebar, s => ctx.measureText(s).width));
+      c.height = 256 + teks.length * 52;
+      ctx.fillStyle = '#f5f7f3'; ctx.fillRect(0, 0, c.width, c.height);
+      ctx.fillStyle = '#1c4939'; ctx.font = FONT(800, 54); ctx.fillText(judul, 72, 100, lebar);
+      ctx.fillStyle = '#22322a'; ctx.font = FONT(500, 35);
+      teks.forEach((t, i) => ctx.fillText(t, 72, 182 + i * 52, lebar));
+      ctx.fillStyle = '#526257'; ctx.font = FONT(600, 28); ctx.fillText('PilahGizi', 72, c.height - 42);
+      const blob = await new Promise((res, rej) => c.toBlob(x => x ? res(x) : rej(new Error('Gambar kosong.')), 'image/png'));
+      const file = typeof File === 'function' ? new File([blob], nama, { type: 'image/png' }) : null;
+      if (file && navigator.canShare?.({ files: [file] })) {
+        try { await navigator.share({ files: [file], title: judul }); return; }
+        catch (err) { if (err?.name === 'AbortError') return; }
+      }
+      const url = URL.createObjectURL(blob), el = document.createElement('a');
+      el.href = url; el.download = nama; document.body.appendChild(el); el.click(); el.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      toast('Gambar diunduh.');
+    } catch { toast('Gambar tidak bisa dibuat.', 'error'); }
+  }
 
   /* ---------- KERANJANG = catatan belanja per tanggal (v0.5.1) ---------- */
   function totalLines(r) {
@@ -1300,8 +1359,22 @@
     return `${head('Catatan harian', 'Yang benar-benar kamu makan atau minum. Terpisah dari keranjang.', `<button class="btn primary" data-act="log">${IKON_TAMBAH} Catat</button>`)}
       <div class="date-nav"><button class="icon-btn" data-act="day" data-d="-1" aria-label="Hari sebelumnya">${ikon('left')}</button><input type="date" id="daily-date" value="${esc(d)}" aria-label="Pilih tanggal"><span>${esc(longDate(d))}</span><button class="icon-btn" data-act="day" data-d="1" aria-label="Hari berikutnya">${ikon('right')}</button><button type="button" class="btn ghost sm hari-ini" data-act="day-today" ${d === todayLocal() ? 'disabled' : ''}>Hari ini</button></div>
       ${dashboardMarkup(entries)}
+      ${kilasMarkup()}
       <section class="card"><div class="tiles">${N.KEYS.map(tile).join('')}</div><p class="hint">Bilah gula dan natrium menggunakan rujukan edukasi dewasa (Pedoman Gizi Seimbang, Permenkes 41/2014). Bukan target pribadi.</p></section>
       <section class="card"><h3>${entries.length} catatan</h3>${list}</section>`;
+  }
+  function kilasMingguan() {
+    const akhir = todayLocal(), awal = shiftDate(akhir, -6), r = L.rekap(state.consumption, awal, akhir);
+    return { tanggal: `${longDate(awal)} – ${longDate(akhir)}`, r,
+      gula: r.gula === null ? 'Belum ada angka gula' : `${fmt(r.gula)} g gula tercatat · ${SDT.hitung(r.gula).teks}`,
+      populer: r.teratas.length ? r.teratas.map(x => x.nama).join(', ') : 'Belum ada produk' };
+  }
+  function kilasMarkup() {
+    const k = kilasMingguan();
+    return `<section class="card lorong-kilas"><div class="row between"><div><h2>Kilas Mingguan</h2><p class="muted">${esc(k.tanggal)}</p></div>
+      <button class="btn ghost" data-act="kilas-bagikan" ${k.r.hari ? '' : 'disabled'}>Bagikan PNG</button></div>
+      <div class="lorong-grid"><div class="lorong-angka"><strong>${esc(k.gula)}</strong><span>${k.r.tidakDiketahui} catatan tanpa angka gula</span></div><div class="lorong-angka"><strong>${k.r.hari} dari 7 hari</strong><span>memiliki catatan</span></div><div class="lorong-angka"><strong>${esc(k.populer)}</strong><span>paling sering dicatat</span></div></div>
+      <p class="hint">Hanya catatan yang tersedia. Hari tanpa catatan tidak dianggap nol konsumsi.</p></section>`;
   }
   function grafik(data, judul, satuan) {
     const values = data.map(e => e.nilai).filter(Number.isFinite);
@@ -1892,6 +1965,25 @@
     if (pickEl) { state.scan.selectedId = pickEl.dataset.pick; state.scan.manualPick = true; return render(); }
     const el = e.target.closest('[data-act]'); if (!el || !page.contains(el)) return;
     const act = el.dataset.act, id = el.dataset.id;
+    if (act === 'kuis-mulai') {
+      const pilihan = L.kuis(state.products);
+      if (!pilihan.length) return toast('Dibutuhkan lima produk terverifikasi dengan angka gula per kemasan.', 'error');
+      rondeGula = pilihan; nomorGula = 0; tebakanGula = []; render();
+      return document.querySelector('#tebak-form input')?.focus();
+    }
+    if (act === 'kuis-lanjut') {
+      nomorGula++;
+      if (nomorGula === 5) {
+        skorTerbaik = Math.max(skorTerbaik, skorGula(), Number(penyimpanan.data.perangkat.skorGula) || 0);
+        penyimpanan.data.perangkat.skorGula = skorTerbaik; persist();
+      }
+      render(); return (document.querySelector('#tebak-form input') || document.querySelector('[data-act="kuis-mulai"]'))?.focus();
+    }
+    if (act === 'kuis-bagikan') return bagikanKartu('Tebak Gula', [`${skorGula()} dari 5 tebakan mendekati.`, 'Toleransi ½ sendok teh.', SDT.ASUMSI], 'pilahgizi-tebak-gula.png');
+    if (act === 'kilas-bagikan') {
+      const k = kilasMingguan();
+      return bagikanKartu('Kilas Mingguan', [k.tanggal, k.gula, `${k.r.hari} hari dengan catatan · ${k.r.tidakDiketahui} catatan tanpa angka gula`, `Paling sering dicatat: ${k.populer}`, 'Ringkasan catatan, bukan total asupan sebenarnya.'], 'pilahgizi-kilas-mingguan.png');
+    }
     if (act === 'tutup-intro' || act === 'mulai-foto') {
       penyimpanan.data.perangkat.onboardingSelesai = true; persist(); render(); document.getElementById('drop')?.focus();
       if (act === 'mulai-foto') document.getElementById('photo-input')?.click();
@@ -2035,7 +2127,13 @@
     else if (t.closest && t.closest('#product-form')) jadwalPratinjau();
   });
   page.addEventListener('submit', e => {
-    if (e.target.id === 'product-form') { e.preventDefault(); saveProduct(); }
+    if (e.target.id === 'tebak-form') {
+      e.preventDefault();
+      const nilai = e.target.elements.tebak.valueAsNumber;
+      if (!Number.isFinite(nilai) || nilai < 0 || !rondeGula[nomorGula]) return;
+      tebakanGula[nomorGula] = nilai; render(); page.querySelector('[data-act="kuis-lanjut"]')?.focus();
+    }
+    else if (e.target.id === 'product-form') { e.preventDefault(); saveProduct(); }
     else if (e.target.id === 'institusi-form') {
       e.preventDefault();
       if (!PK.kode(e.target.elements.kode.value)) return toast('Kode tidak dikenali. Coba KAMPUS-DEMO.', 'error');

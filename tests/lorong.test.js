@@ -32,3 +32,20 @@ test('pilihan lebih rendah disaring menurut kategori, kondisi dan satuan sebelum
     calon('beda-kondisi', 5, { kondisi: 'setelah_disajikan' }), calon('kosong', null), calon('beda-satuan', 0, { packageUnit: 'g', servingUnit: 'g' })];
   assert.deepEqual(L.pilihan(dasar, kandidat, 'sugar', p => p.kondisi).map(({ p, beda }) => [p.id, beda.a, beda.b]), [['tanpa-gula', 9, 0], ['sedikit', 9, 8]]);
 });
+
+test('kuis memiliki lima produk fisik berbeda, mempertahankan 0 dan melewati null', () => {
+  const ronde = L.kuis(daftar, () => 0.99);
+  assert.equal(ronde.length, 5);
+  assert.equal(new Set(ronde.map(r => r.p.id)).size, 5);
+  assert.ok(ronde.some(r => r.gram === 0));
+  assert.ok(ronde.every(r => r.gram !== null && r.p.status === 'verified'));
+  assert.deepEqual(L.kuis(daftar.slice(0, 2)), []);
+});
+
+test('kilas mingguan membatasi tanggal dan memisahkan data tak diketahui dari nol', () => {
+  const e = (date, sugar, productName = 'ABC') => ({ date, nutrients: { sugar }, productName });
+  const ringkas = catatan => L.rekap(catatan, '2026-12-01', '2026-12-07');
+  assert.deepEqual(ringkas([]), { gula: null, tidakDiketahui: 0, hari: 0, teratas: [] });
+  assert.deepEqual(ringkas([e('2026-11-30', 9), e('2026-12-01', 0), e('2026-12-07', null), e('2026-12-08', 9)]),
+    { gula: 0, tidakDiketahui: 1, hari: 2, teratas: [{ nama: 'ABC', jumlah: 2 }] });
+});

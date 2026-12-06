@@ -14,7 +14,7 @@
   const VERSI = 1;
   /** Halaman yang punya tombol tab di navigasi utama. */
   const TAB_UTAMA = ['scan', 'catalog', 'compare', 'basket', 'daily'];
-  const HALAMAN = ['scan', 'catalog', 'compare', 'basket', 'daily', 'settings', 'product', 'research', 'masuk', 'profil', 'paket', 'gabung', 'privasi'];
+  const HALAMAN = ['scan', 'catalog', 'compare', 'basket', 'daily', 'settings', 'product', 'research', 'masuk', 'profil', 'paket', 'gabung', 'privasi', 'tebak-gula', 'nutri-level'];
 
   function teksAman(v) { return typeof v === 'string' ? v : ''; }
 
@@ -51,6 +51,7 @@
   function induk(lok) {
     if (!lok || lok.page === 'scan') return null;
     if (lok.page === 'product') return { page: 'catalog' };
+    if (lok.page === 'tebak-gula' || lok.page === 'nutri-level') return { page: 'catalog' };
     if (lok.page === 'research') return { page: 'settings' };
     if (lok.page === 'profil') return { page: 'masuk' };
     if (lok.page === 'gabung') return { page: 'paket' };
