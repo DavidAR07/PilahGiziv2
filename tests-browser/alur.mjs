@@ -274,6 +274,7 @@ try {
     /* ---------- v0.5.2 Bagian B ---------- */
     await langkah(`[${w}px] galeri bawaan kosong: foto tampil, model tidak dimuat, produk dikonfirmasi manual`, async () => {
       await buka('#scan');
+      assert.match(await p.textContent('.footer'), /Katalog bawaan bersumber dari label kemasan/);
       await p.setInputFiles('#photo-input', fotoUji);
       await p.waitForSelector('.photo img');
       await p.waitForSelector('.photo .chip');
