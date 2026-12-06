@@ -41,6 +41,8 @@ p{margin:6px 0}code{font-size:0.8125rem}
 .lorong-hasil{padding:12px;border-radius:10px;background:var(--surface-2)}
 .lorong-kilas{background:var(--surface-2)}
 .lorong-kilas .lorong-grid{margin-block:12px}
+.lorong-demo{border-inline-start:5px solid var(--forest-2);background:var(--surface-2)}
+.lorong-demo .btn{margin:4px 4px 0 0}
 .list-main .pita-rak{display:inline-block;width:fit-content;padding:2px 6px;border-radius:4px;background:var(--warn-bg);color:var(--warn);font-weight:700}
 :focus-visible{outline:2px solid var(--forest-2);outline-offset:2px}
 

@@ -62,5 +62,19 @@
     return { gula, tidakDiketahui, hari: hari.size, teratas: Array.from(produk.values()).filter(p => p.jumlah === maksimum) };
   }
 
-  return { pratinjau, bedaSajian, pilihan, kuis, rekap };
+  function peringatan(label) {
+    return (Array.isArray(label?.peringatan_tercetak) ? label.peringatan_tercetak : [])
+      .filter(teks => typeof teks === 'string' && /fenilalanin|anak\s+di\s*bawah|ibu\s+(?:hamil|menyusui)|air susu ibu|tidak cocok untuk bayi/i.test(teks));
+  }
+
+  function mingguDemo(daftar, tanggal) {
+    const layak = daftar.filter(p => N.validSizes(p));
+    if (!layak.length) return [];
+    return tanggal.map((d, i) => {
+      const p = layak[i % layak.length];
+      return N.makeConsumptionEntry(p, i % 2 ? p.servingSize : p.packageSize, d, new Date(d + 'T12:00:00'));
+    });
+  }
+
+  return { pratinjau, bedaSajian, pilihan, kuis, rekap, peringatan, mingguDemo };
 });

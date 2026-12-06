@@ -21,6 +21,7 @@
   let fokusLorong = null;
   let rondeGula = [], nomorGula = 0, tebakanGula = [], skorTerbaik = 0;
   let siapOffline = false, tawaranInstal;
+  let asalDemo = '', langkahDemo = 0;
   const ruangAktif = () => profilAktif ? penyimpanan.data.profil[profilAktif] : penyimpanan.data.tamu;
   /* Katalog contoh label asli (Mode Peneliti): disimpan TERPISAH dari katalog utama, tidak pernah ikut
      keranjang, catatan, bandingkan, alternatif, atau galeri. */
@@ -445,7 +446,7 @@
     const a = document.activeElement;
     const fokus = a && a.id && typeof a.tagName === 'string' && /^(INPUT|TEXTAREA)$/.test(a.tagName) && page.contains(a) ? { id: a.id, s: a.selectionStart, e: a.selectionEnd } : null;
     const pemberitahuan = penyimpanan.memori ? '<p class="card" role="status">Penyimpanan diblokir. Perubahan hanya tersedia sampai halaman dimuat ulang atau ditutup.</p>' : '';
-    page.innerHTML = pemberitahuan + backMarkup() + (views[state.page] || renderScan)() + sponsorMarkup();
+    page.innerHTML = pemberitahuan + backMarkup() + (ruangAktif().demoReviewer ? demoMarkup() : '') + (views[state.page] || renderScan)() + sponsorMarkup();
     const tombolProfil = document.getElementById('profil-nav');
     tombolProfil.textContent = profilAktif ? P.inisial(ruangAktif().nama) : 'Masuk';
     tombolProfil.setAttribute('aria-label', profilAktif ? `Pilih profil; aktif: ${ruangAktif().nama}` : 'Masuk');
@@ -494,7 +495,44 @@
       <small>${ikon('shield')} Profil tidak tersinkron. Orang lain yang memakai browser ini dapat melihatnya.</small></section>
       <section class="card profil-panel"><h2>Profil tersimpan</h2>${daftar ? `<div class="pg-profile-grid">${daftar}</div>` : empty('person', 'Belum ada profil', 'Buat satu profil untuk menyimpan catatan konsumsi, berat, dan preferensimu.')}
       ${profilAktif ? '<button class="text-btn" data-act="profil-edit">Edit profil aktif</button>' : ''}</section>
-      <section class="card profil-links"><button class="btn ghost" data-go="paket">Lihat paket</button><button class="btn ghost" data-go="privasi">Privasi dan data</button></section>`;
+      <section class="card profil-links"><button class="btn ghost" data-go="paket">Lihat paket</button><button class="btn ghost" data-go="privasi">Privasi dan data</button><button class="btn ghost" data-act="demo-mulai">Mode Demo Reviewer</button></section>`;
+  }
+  const demoTahap = [
+    ['Buka label ABC Mangga', 'Lihat bagaimana 18 g per sajian menjadi estimasi untuk satu kemasan.'],
+    ['Lihat Kilas Mingguan', 'Kenali perbedaan antara gula tercatat dan data yang tidak tersedia.'],
+    ['Coba Tebak Gula', 'Tebak gula dari lima kemasan, lalu lihat basis dan sumber angkanya.']
+  ];
+  function demoMarkup() {
+    const tahap = demoTahap[langkahDemo];
+    return `<aside class="card lorong-demo"><h2>Demo Reviewer · data contoh</h2>
+      ${tahap ? `<p>Langkah ${langkahDemo + 1} dari 3: ${tahap[1]}</p><button class="btn ghost" data-act="demo-lanjut">${tahap[0]}</button>` : '<p>Tur selesai. Kamu masih memakai profil data contoh.</p>'}
+      <button class="btn ghost" data-act="demo-reset">Reset dan keluar dari demo</button></aside>`;
+  }
+  function mulaiDemo() {
+    const data = penyimpanan.data;
+    const bentuk = Object.entries(data.profil).find(([, p]) => p.demoReviewer === true);
+    if (bentuk?.[0] === profilAktif) { langkahDemo = 0; return render(); }
+    const id = bentuk?.[0] || idProfil();
+    const contoh = { ...P.ruang(), nama: 'Demo Reviewer', demoReviewer: true, kelompokAkg: '0-1',
+      consumption: L.mingguDemo(produkBawaan, [-6, -5, -4, -3, -2, 0].map(n => shiftDate(todayLocal(), n))) };
+    if (!bentuk) {
+      const berikut = { ...data, profil: { ...data.profil, [id]: contoh } };
+      if (!tulisData(berikut)) return;
+      penyimpanan.data = berikut;
+    }
+    asalDemo = profilAktif; langkahDemo = 0; pindahProfil(id, false); go('daily');
+  }
+  function resetDemo() {
+    const data = penyimpanan.data, id = profilAktif;
+    if (!data.profil[id]?.demoReviewer) return;
+    const profil = { ...data.profil }; delete profil[id];
+    const berikut = { ...data, profil };
+    if (!tulisData(berikut)) return;
+    penyimpanan.data = berikut;
+    delete jejak[id];
+    try { const semua = P.bacaObjek(localStorage, P.RIWAYAT); delete semua[id]; localStorage.setItem(P.RIWAYAT, JSON.stringify(semua)); } catch { /* mode memori */ }
+    pindahProfil(Object.hasOwn(profil, asalDemo) ? asalDemo : '', false);
+    go('masuk');
   }
   let buatProfil = false, tanggalBeratEdit = '';
   function renderProfil() {
@@ -520,7 +558,7 @@
         <small class="muted">Pisahkan bahan lain dengan koma. Selalu periksa label kemasan, meski tidak ada tanda.</small>
         ${!p.nama ? '<label>Berat awal (kg), opsional<input class="input" name="awal" inputmode="decimal"></label>' : ''}
         <button class="btn primary">Simpan profil</button>
-      </form>${p.nama ? '<button class="text-btn danger" data-act="hapus-profil">Hapus profil</button>' : ''}
+      </form>${p.nama ? '<button class="btn ghost" data-act="hindari-bagikan">Bagikan kartu bahan yang kuhindari</button><button class="text-btn danger" data-act="hapus-profil">Hapus profil</button>' : ''}
       </section><section class="card profil-panel"><h2>Riwayat berat badan</h2>
       ${p.nama ? `${terbaru ? `<p class="pg-jumbo">${fmt(terbaru.kg)} <small>kg</small></p><p class="muted">Terakhir dicatat ${esc(terbaru.tanggal)}</p>` : '<p class="muted">Belum ada pengukuran.</p>'}
         <div class="row">${[7, 30].map(h => `<button class="btn ghost" data-act="tren-berat" data-id="${h}" aria-pressed="${hariBerat === h}">${h} hari</button>`).join('')}</div>
@@ -1052,6 +1090,7 @@
         ${basisLabel ? `<p class="muted">${esc(basisLabel)}${kondisiLabel}${jumlahLabel && !beda ? ` · ${jumlahLabel} per kemasan` : ''}</p>` : ''}
         ${beda ? `<p class="hint warn-text">Label: ${jumlahLabel} · Ekuivalen hitungan: ${fmt(N.servingsInPackage(p), 2)}</p>` : ''}</div></section>
       ${preferensiMarkup(p)}
+      ${peringatanTeratas(label)}
       ${p.contoh ? '' : pitaSajian(p)}
 
       <section class="card focus-card">
@@ -1099,6 +1138,10 @@
       <details class="card fold"><summary>Sumber data${ikon('down')}</summary><p>${esc(p.sourceNote || 'Sumber belum dicatat.')}</p>
         ${rekaman?.nomor_bpom ? `<p>BPOM ${esc(rekaman.nomor_bpom)}</p>` : ''}${rekaman?.barcode ? `<p>Barcode: ${esc(rekaman.barcode)}</p>` : ''}
         ${catatanKualitasMarkup(rekaman)}</details>`;
+  }
+  function peringatanTeratas(label) {
+    const teks = L.peringatan(label);
+    return teks.length ? `<section class="card lorong-sajian"><h2>Peringatan tercetak pada kemasan</h2><ul>${teks.map(t => `<li>${esc(t)}</li>`).join('')}</ul></section>` : '';
   }
 
   /** Ganti isi elemen ber-[data-porsi] dengan versi terbaru tanpa merender ulang seluruh halaman. */
@@ -1706,6 +1749,7 @@
   /* ---------- PENGATURAN & KELOLA KATALOG ---------- */
   function renderSettings() {
     return `${head('Pengaturan')}
+      <section class="card"><h2>Coba dengan data contoh</h2><p class="muted">Mode Reviewer menyiapkan catatan terpisah dan tur singkat tanpa mengubah profil asli.</p><button class="btn ghost" data-act="demo-mulai">Mode Demo Reviewer</button></section>
       <section class="card"><h2>Akses dan offline</h2>
         <label class="check"><input type="checkbox" data-teks-besar ${state.varian.teksBesar ? 'checked' : ''}> Mode teks besar</label>
         <p><strong id="status-offline-pengaturan">${siapOffline ? 'Siap offline' : 'Belum siap offline'}</strong></p>
@@ -1995,6 +2039,19 @@
     if (pickEl) { state.scan.selectedId = pickEl.dataset.pick; state.scan.manualPick = true; return render(); }
     const el = e.target.closest('[data-act]'); if (!el || !page.contains(el)) return;
     const act = el.dataset.act, id = el.dataset.id;
+    if (act === 'demo-mulai') return mulaiDemo();
+    if (act === 'demo-reset') return resetDemo();
+    if (act === 'demo-lanjut') {
+      const tahap = langkahDemo++;
+      if (tahap === 0 && byId('abc-minuman-buah-mangga-250ml')) return go('product', { productId: 'abc-minuman-buah-mangga-250ml' });
+      return go(tahap === 0 ? 'catalog' : tahap === 1 ? 'daily' : 'tebak-gula');
+    }
+    if (act === 'hindari-bagikan') {
+      const r = ruangAktif();
+      const bahan = [...(r.kategoriHindari || []).map(k => P.BAHAN[k]).filter(Boolean), ...String(r.preferensi || '').split(',').map(t => t.trim()).filter(Boolean)];
+      if (!bahan.length) return toast('Belum ada bahan yang disimpan untuk kartu ini.', 'error');
+      return bagikanKartu('Bahan yang kuhindari', [...new Set(bahan), 'Selalu periksa komposisi dan pernyataan alergen pada kemasan.'], 'pilahgizi-kartu-bahan.png');
+    }
     if (act === 'instal-app' && tawaranInstal) {
       const prompt = tawaranInstal; tawaranInstal = undefined; el.hidden = true;
       return prompt.prompt().catch(() => toast('Pemasangan belum tersedia dari browser ini.', 'error'));

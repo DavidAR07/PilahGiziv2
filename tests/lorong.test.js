@@ -49,3 +49,17 @@ test('kilas mingguan membatasi tanggal dan memisahkan data tak diketahui dari no
   assert.deepEqual(ringkas([e('2026-11-30', 9), e('2026-12-01', 0), e('2026-12-07', null), e('2026-12-08', 9)]),
     { gula: 0, tidakDiketahui: 1, hari: 2, teratas: [{ nama: 'ABC', jumlah: 2 }] });
 });
+
+test('sorotan memakai teks peringatan tercetak, bukan klaim pemanis atau tebakan dari komposisi', () => {
+  const label = produk.find(p => p.id.startsWith('tictac-')).lapis1;
+  assert.equal(L.peringatan(label).length, 2);
+  assert.ok(L.peringatan(label).every(teks => label.peringatan_tercetak.includes(teks)));
+  assert.deepEqual(L.peringatan({ komposisi_tercetak: 'mengandung fenilalanin' }), []);
+});
+
+test('catatan demo memakai takaran dan angka katalog, bukan angka gizi sintetis', () => {
+  const [sajian] = L.mingguDemo([abc], ['2026-12-07']);
+  assert.equal(sajian.nutrients.sugar, 22.5);
+  assert.equal(sajian.date, '2026-12-07');
+  assert.deepEqual(L.mingguDemo([], ['2026-12-07']), []);
+});
