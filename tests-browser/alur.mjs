@@ -291,6 +291,9 @@ try {
     await langkah(`[${w}px] galeri bawaan kosong: foto tampil, model tidak dimuat, produk dikonfirmasi manual`, async () => {
       await buka('#scan');
       assert.match(await p.textContent('.footer'), /Katalog bawaan bersumber dari label kemasan/);
+      const cari = p.getByLabel('Cari produk', { exact: true });
+      assert.ok((await cari.boundingBox()).y < 390, 'pencarian muncul sebelum menggulir');
+      assert.match(await p.textContent('.grid-2 > section:nth-child(2) .step'), /Foto opsional · hanya cek kualitas/);
       await p.setInputFiles('#photo-input', fotoUji);
       await p.waitForSelector('.photo img');
       await p.waitForSelector('.photo .chip');
