@@ -545,6 +545,33 @@ test('v0.5.2 B1: catat dari halaman produk → tetap di produk + notifikasi "Lih
   assert.match(app.els.page.innerHTML, /Catatan harian/);
 });
 
+test('setiap konflik saat mencatat memunculkan notifikasi dan mempertahankan isian', () => {
+  const app = bootApp();
+  app.pindah('#product/fixture-teh-lemon');
+  app.aksi('log', 'fixture-teh-lemon');
+  app.document.getElementById('log-amount').value = '175';
+  app.document.getElementById('log-date').value = hariIniLokal();
+  const raw = app.store.get('pilahgizi_v4');
+  const berbeda = JSON.stringify({ ...JSON.parse(raw), perangkat: { dariTabLain: true } });
+  app.store.set('pilahgizi_v4', berbeda);
+  const kirim = () => app.els.sheet.listeners.submit[0]({ preventDefault() {} });
+  const region = app.els['toast-region'];
+  let lama;
+  for (let i = 0; i < 2; i++) {
+    kirim();
+    assert.match(toastTerakhir(app).teks, /Data berubah di tab lain/);
+    assert.notEqual(region.firstElementChild, lama);
+    lama = region.firstElementChild;
+    assert.equal(app.els['sheet-backdrop'].hidden, false);
+    assert.equal(app.els['log-amount'].value, '175');
+    assert.equal(app.store.get('pilahgizi_v4'), berbeda);
+  }
+  app.store.set('pilahgizi_v4', raw);
+  kirim();
+  assert.equal(app.els['sheet-backdrop'].hidden, true);
+  assert.equal(app.simpanan().consumption.length, 1);
+});
+
 test('v0.5.2 B2: hapus catatan harian & belanja tanpa dialog → "Urungkan" mengembalikan', () => {
   const app = bootApp();
   app.pindah('#product/fixture-mi-instan');

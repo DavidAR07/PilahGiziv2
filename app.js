@@ -243,7 +243,6 @@
     if (migrated) toast('Data versi lama dipindahkan. Profil kondisi kesehatan tidak lagi disimpan; fokus nutrien dipertahankan.');
     if (pindahBelanja) toast(`Keranjang lama dipindahkan ke catatan belanja hari ini (${pindahBelanja} entri, tanggal beli tidak diketahui).`);
   }
-  let storageWarned = false;
   function persist() {
     const { data } = penyimpanan;
     data.katalog = { products: state.products, katalog_v2: state.katalogV2, skema_katalog: 2 };
@@ -257,9 +256,8 @@
     if (memori) return true;
     const hasil = gagal ? { gagal } : P.tulis(storageApp, raw, data);
     if (hasil.gagal || hasil.konflik) {
-      if (!storageWarned) toast(hasil.konflik ? 'Data berubah di tab lain. Muat ulang sebelum menyimpan perubahan.' : 'Perubahan belum disimpan. Penyimpanan tidak tersedia, penuh, atau rusak.', 'error');
-      storageWarned = true;
-    } else { penyimpanan.raw = hasil.raw; storageWarned = false; }
+      toast(hasil.konflik ? 'Data berubah di tab lain. Muat ulang sebelum menyimpan perubahan.' : 'Perubahan belum disimpan. Penyimpanan tidak tersedia, penuh, atau rusak.', 'error');
+    } else penyimpanan.raw = hasil.raw;
     return !hasil.gagal && !hasil.konflik;
   }
   function perbaruiLencanaBelanja() {
@@ -453,7 +451,8 @@
     hariBerat = 30;
     muatRiwayat();
     simpanSesi();
-    if (simpan) persist(); else perbaruiLencanaBelanja();
+    if (simpan) return persist();
+    perbaruiLencanaBelanja();
   }
   function renderMasuk() {
     const daftar = Object.entries(penyimpanan.data.profil).map(([id, p]) => `<button class="profil-pilih" data-act="pilih-profil" data-id="${esc(id)}">${avatarMarkup(id, p.nama)}<span><strong>${esc(p.nama)}</strong><small>${id === profilAktif ? 'Profil aktif' : 'Profil di perangkat ini'}</small></span>${ikon('right')}</button>`).join('');
@@ -1863,8 +1862,7 @@
         if (!ok || aktif !== profilAktif) return;
         const lama = ruangAktif();
         delete penyimpanan.data.profil[aktif];
-        pindahProfil('');
-        if (storageWarned) { penyimpanan.data.profil[aktif] = lama; pindahProfil(aktif); return render(); }
+        if (!pindahProfil('')) { penyimpanan.data.profil[aktif] = lama; pindahProfil(aktif, false); return render(); }
         try { const semua = P.bacaObjek(localStorage, P.RIWAYAT); delete semua[aktif]; localStorage.setItem(P.RIWAYAT, JSON.stringify(semua)); } catch { /* penyimpanan tidak tersedia */ }
         go('masuk');
       });
@@ -2002,16 +2000,17 @@
         kelompokAkg: A.cari(f.kelompok.value)?.id, aktivitas: f.aktivitas.value, preferensi: f.preferensi.value,
         kategoriHindari: Array.from(e.target.querySelectorAll('[name=kategori]:checked'), input => input.value) });
       if (!isian) return toast('Periksa nama dan tinggi badan.', 'error');
+      let tersimpan;
       if (buatProfil || !profilAktif) {
         const tanggal = todayLocal(), kg = f.awal.value.trim() ? P.catatBerat([], tanggal, num(f.awal.value), tanggal) : [];
         if (!kg) return toast('Isi berat badan dengan angka positif.', 'error');
         const id = idProfil();
         penyimpanan.data.profil[id] = { ...P.ruang(), ...isian, berat: kg };
         penyimpanan.data.perangkat.onboardingSelesai = true;
-        pindahProfil(id);
-      } else { Object.assign(ruangAktif(), isian); persist(); }
+        tersimpan = pindahProfil(id);
+      } else { Object.assign(ruangAktif(), isian); tersimpan = persist(); }
       buatProfil = false; render();
-      if (!storageWarned) toast(penyimpanan.memori ? 'Profil tersedia untuk sesi ini.' : 'Profil disimpan di perangkat ini.');
+      if (tersimpan) toast(penyimpanan.memori ? 'Profil tersedia untuk sesi ini.' : 'Profil disimpan di perangkat ini.');
       if (lanjutPaket && profilAktif) { lanjutPaket = false; go('paket'); }
     }
     else if (e.target.id === 'berat-form' && profilAktif) {
@@ -2101,8 +2100,9 @@
     // Catatan konsumsi tetap terpisah dengan snapshot sendiri; belanjaId hanya referensi.
     if (beli) entry.belanjaId = beli.id;
     for (const key of ['fat', 'fiber']) entry.nutrients[key] = N.forAmount(snapshot, key, amount);
-    state.consumption.push(entry); state.dailyDate = date;
-    if (!persist()) { closeSheet(); return; }
+    state.consumption.push(entry);
+    if (!persist()) { state.consumption.pop(); return; }
+    state.dailyDate = date;
     // Tetap di halaman yang sedang dibuka; Harian bisa dibuka dari tombol di notifikasi.
     closeSheet({ lalu: () => {
       if (state.page === 'daily') { render(); toast(`Tercatat: ${fmt(amount)} ${p.servingUnit} ${p.name}.`); }
