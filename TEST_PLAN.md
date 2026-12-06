@@ -1,4 +1,9 @@
-# Rencana Uji PilahGizi v0.5.0
+# Rencana Uji PilahGizi
+
+## v0.6: profil perangkat, Harian, dan paket demo
+- Unit: migrasi v3 termasuk data tamu, JSON rusak, kuota, dan penulisan ulang dari tab berbeda; seluruh 12 kelompok AKG; validasi tanggal/berat; tren dengan nol, subtotal dan celah; CSV; aturan sponsor dan hak akses.
+- Chromium 390 & 1280: foto dahulu, panduan tiga langkah, tamu, profil tinggi/berat, dashboard setelah mencatat, QRIS tiruan dan fokus modal, Plus aktif/nonaktif, 2/4 produk dan CSV, kode institusi sah/tidak sah, sponsor dimatikan, dan filter lokasi sponsor.
+- Sebelum pilot: uji peralihan dua profil dan pulihkan cadangan pribadi pada browser baru. Uji ponsel fisik dan pembaca layar, serta upgrade dengan service worker/tab lama; jangan gunakan data pribadi sungguhan untuk demo.
 
 ## Regresi hasil audit (390 dan 1280 px)
 - Profil baru: tombol foto tampil tanpa menggulir dan mendahului panel pencarian. Galeri kosong tidak memuat model; dengan galeri lokal aktif, hasil foto menyarankan produk untuk dikonfirmasi.
