@@ -1,0 +1,34 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const L = require('../lorong.js');
+const M = require('../catalog-migrate.js');
+const { produk } = require('../katalog-bawaan.js');
+const daftar = produk.map(p => M.keTampilanV04(p).produk);
+const abc = daftar.find(p => p.id === 'abc-minuman-buah-mangga-250ml');
+const nabati = daftar.find(p => p.id === 'nabati-wafer-richeese-keju-35g');
+
+test('pratinjau GGL memakai porsi dan tidak menyamakan nilai hilang dengan nol', () => {
+  const gula = (jumlah, catatan) => L.pratinjau(abc, jumlah, catatan)[0];
+  assert.deepEqual(gula(250, []), { key: 'sugar', acuan: 50, tercatat: 0, tambahan: 22.5, selisih: 27.5 });
+  assert.equal(gula(200, [{ nutrients: { sugar: 40 } }]).selisih, -8);
+  assert.equal(gula(200, [{ nutrients: { sugar: null } }]).selisih, null);
+  assert.equal(gula(null, []).tambahan, null);
+  assert.equal(L.pratinjau(abc, 250, [])[2].tambahan, null);
+  const tic = daftar.find(p => p.id.startsWith('tictac-'));
+  assert.equal(L.pratinjau(tic, tic.packageSize, [])[0].tambahan, 0);
+});
+
+test('pita memperkirakan isi bersih, bukan mengalikan jumlah sajian tercetak', () => {
+  assert.deepEqual(L.bedaSajian(abc), { faktor: 1.25, key: 'sugar', nilai: 22.5, perSajian: 18 });
+  assert.equal(L.bedaSajian(nabati).faktor, 35 / 15);
+  assert.equal(L.bedaSajian(daftar.find(p => p.id.startsWith('buavita-'))), null);
+  assert.equal(L.bedaSajian({ ...abc, packageUnit: 'g' }), null);
+});
+
+test('pilihan lebih rendah disaring menurut kategori, kondisi dan satuan sebelum diurutkan', () => {
+  const calon = (id, sugar, lainnya = {}) => ({ ...abc, id, nutrients: { sugar }, kondisi: 'sebagaimana_dijual', ...lainnya });
+  const dasar = calon('awal', 18);
+  const kandidat = [calon('sedikit', 16), calon('beda-kategori', 0, { category: 'Makanan' }), calon('tanpa-gula', 0),
+    calon('beda-kondisi', 5, { kondisi: 'setelah_disajikan' }), calon('kosong', null), calon('beda-satuan', 0, { packageUnit: 'g', servingUnit: 'g' })];
+  assert.deepEqual(L.pilihan(dasar, kandidat, 'sugar', p => p.kondisi).map(({ p, beda }) => [p.id, beda.a, beda.b]), [['tanpa-gula', 9, 0], ['sedikit', 9, 8]]);
+});

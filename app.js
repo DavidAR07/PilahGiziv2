@@ -14,9 +14,11 @@
   const META = N.NUTRIENTS;
   const VERSION = '0.6.0';
   const P = window.PGProfil, A = window.PGAcuan, H = window.PGHarian, PK = window.PGPaket;
+  const L = window.PGLorong;
   const storageApp = { getItem: key => localStorage.getItem(key), setItem: (key, raw) => localStorage.setItem(key, raw) };
   let penyimpanan, profilAktif = '', jejak = {};
   let institusiTamu = '', hariTren = 7, hariBerat = 30, lanjutPaket = false;
+  let fokusLorong = null;
   const ruangAktif = () => profilAktif ? penyimpanan.data.profil[profilAktif] : penyimpanan.data.tamu;
   /* Katalog contoh label asli (Mode Peneliti): disimpan TERPISAH dari katalog utama, tidak pernah ikut
      keranjang, catatan, bandingkan, alternatif, atau galeri. */
@@ -801,6 +803,40 @@
     if (sv === null || pk === null || n === null || Math.abs(n - 1) < 0.05) return '';
     return `<div class="insight"><strong>Perhatikan:</strong> label menulis <b>${val(sv, k)}</b> ${META[k].label.toLowerCase()} per sajian (${fmt(p.servingSize)} ${esc(p.servingUnit)}). Satu kemasan berisi <b>${fmt(n)} sajian</b>, jadi totalnya <b>${val(pk, k)}</b>.</div>`;
   }
+  const rujukanGGL = 'https://jdih.kemkes.go.id/storage/documents/pdfs/2014permenkes041.pdf';
+  function pratinjauGGL(p, jumlah) {
+    const nilai = L.pratinjau({ ...p, nutrients: { ...p.nutrients, ...nutrienTambahan(p) } }, jumlah,
+      state.consumption.filter(e => e.date === todayLocal()));
+    const baris = nilai.map(({ key, acuan, tercatat, tambahan, selisih }) => {
+      const satuan = N.DAILY_REFERENCE[key].unit, label = key === 'fat' ? 'Lemak total' : META[key].label;
+      const sdt = key === 'sugar' && tambahan !== null ? ` · ${esc(SDT.hitung(tambahan)?.teks || '')}` : '';
+      return `<div class="lorong-angka"><strong>${label}</strong><span>Catatan: ${tercatat === null ? 'tidak lengkap' : `${fmt(tercatat)} ${satuan}`}</span>
+        <span>Porsi: ${tambahan === null ? !jumlah || !N.validSizes(p) ? 'tidak bisa dihitung' : 'tidak tercantum sebagai angka pasti' : `+${fmt(tambahan)} ${satuan}${sdt}`}</span>
+        <b>${selisih === null ? 'Selisih belum diketahui' : selisih === 0 ? 'Setara acuan' : `${fmt(Math.abs(selisih))} ${satuan} di ${selisih < 0 ? 'atas' : 'bawah'} acuan`}</b><small>Acuan: ${fmt(acuan)} ${satuan}</small></div>`;
+    }).join('');
+    return `<section class="lorong-porsi" aria-labelledby="lorong-porsi-judul"><span class="pg-kicker">PRATINJAU PORSI</span><h3 id="lorong-porsi-judul">Masih muat hari ini?</h3>
+      <div class="lorong-grid">${baris}</div><p class="hint">Berdasarkan porsi ini dan catatan hari ini saja. Bukan jatah pribadi. ${esc(SDT.ASUMSI)}. <a href="${rujukanGGL}">Acuan GGL Kemenkes</a>.</p></section>`;
+  }
+  function pitaSajian(p) {
+    const data = L.bedaSajian(p);
+    if (!data) return '';
+    const angka = data.key ? `<strong>${META[data.key].label} per kemasan ≈ ${val(data.nilai, data.key)}</strong><p class="muted">${val(data.perSajian, data.key)} × (${fmt(p.packageSize)} ${esc(unit(p))} ÷ ${fmt(p.servingSize)} ${esc(unit(p))})</p>` : '';
+    return `<section class="card lorong-sajian"><span class="pg-kicker">BACA BASIS LABEL</span><h2>Satu kemasan ≠ satu sajian</h2>
+      <p>Takaran label ${fmt(p.servingSize)} ${esc(unit(p))} · Isi bersih ${fmt(p.packageSize)} ${esc(unit(p))} (≈ ${fmt(data.faktor)} sajian).</p>${angka}
+      ${N.servingsMismatch(p) ? `<p class="hint">Tercetak ${fmt(p.servingsPerPackage)} sajian per kemasan. Estimasi memakai isi bersih, bukan angka sajian tercetak.</p>` : ''}</section>`;
+  }
+  function pilihanLorong(p) {
+    const k = fokusLorong || (state.focus === 'sodium' ? 'sodium' : 'sugar');
+    const daftar = L.pilihan(p, state.products, k, c => M.keTampilanV04(v2Of(c.id) || {}).tabelDipakai?.kondisi);
+    const ukuran = `per 100 ${esc(unit(p))}`;
+    const baris = daftar.slice(0, 3).map(({ p: c, beda }) => `<div class="alt"><div class="alt-main"><strong>${esc(fullName(c))}</strong>
+      <span>${val(beda.a, k)} ${ikon('next')} <b>${val(beda.b, k)}</b> ${ukuran}</span></div>
+      <div class="row"><button class="btn sm ghost" data-act="compare-pair" data-a="${esc(p.id)}" data-b="${esc(c.id)}">Bandingkan</button><button class="btn sm ghost" data-act="open-product" data-id="${esc(c.id)}">Lihat</button></div></div>`).join('');
+    return `<section class="card lorong-pilihan"><span class="pg-kicker">ANGKA PADA BASIS SAMA</span><h2>Pilihan serupa</h2>
+      ${seg('lorong-nutrien', [['sugar', 'Gula total'], ['sodium', 'Natrium']], k)}
+      ${baris || '<p class="muted">Belum ada pilihan dengan angka lebih rendah pada kategori, kondisi, dan satuan yang cocok di katalog ini.</p>'}
+      <p class="hint">Lebih rendah hanya untuk nutrien yang dipilih, bukan penilaian produk secara keseluruhan.</p></section>`;
+  }
   function altMarkup(p) {
     const k = state.focus;
     const r = N.alternatives(p, state.products, k);
@@ -993,6 +1029,7 @@
         ${basisLabel ? `<p class="muted">${esc(basisLabel)}${kondisiLabel}${jumlahLabel && !beda ? ` · ${jumlahLabel} per kemasan` : ''}</p>` : ''}
         ${beda ? `<p class="hint warn-text">Label: ${jumlahLabel} · Ekuivalen hitungan: ${fmt(N.servingsInPackage(p), 2)}</p>` : ''}</div></section>
       ${preferensiMarkup(p)}
+      ${p.contoh ? '' : pitaSajian(p)}
 
       <section class="card focus-card">
         <div class="focus-top"><label>Berapa yang kamu konsumsi?</label>
@@ -1009,7 +1046,8 @@
         </div>
         <div class="focus-switch"><span>Sorot:</span>${seg('focus', N.FOCUS_KEYS.map(key => [key, key === 'carbs' ? 'Karbo' : META[key].label.replace(' total', '')]), k)}</div>
         <div class="tiles" data-porsi="tiles">${tiles}</div>
-        <div data-porsi="insight">${state.portion.mode !== 'serving' ? servingInsight(p) : ''}</div>
+        <div data-porsi="insight">${state.portion.mode !== 'serving' && (p.contoh || !L.bedaSajian(p)) ? servingInsight(p) : ''}</div>
+        ${p.contoh ? '' : `<div data-porsi="ggl">${pratinjauGGL(p, amount)}</div>`}
         ${p.contoh ? '<p class="hint warn-text">Produk contoh dari web (belum diverifikasi): tidak bisa dicatat, dimasukkan keranjang, atau dibandingkan.</p>' : `<div class="row actions">
           <button class="btn primary" data-act="log" data-id="${esc(p.id)}">Catat yang kumakan</button>
           <button class="btn ghost" data-act="add-basket" data-id="${esc(p.id)}">${IKON_TAMBAH} Keranjang</button>
@@ -1022,7 +1060,7 @@
 
       <div data-porsi="gula">${gulaBoxMarkup(p, amount)}</div>
 
-      ${p.contoh ? `<details class="card fold" open><summary>Tabel gizi seperti tercatat di sumber${ikon('down')}</summary>${tabelV2Markup(v2Of(p.id))}</details>` : altMarkup(p)}
+      ${p.contoh ? `<details class="card fold" open><summary>Tabel gizi seperti tercatat di sumber${ikon('down')}</summary>${tabelV2Markup(v2Of(p.id))}</details>` : pilihanLorong(p) + (!['sugar', 'sodium'].includes(k) ? altMarkup(p) : '')}
 
       <details class="card fold"><summary>Tabel gizi lengkap${ikon('down')}</summary>
         <div class="table-wrap"><table class="table"><thead><tr><th>Nutrien</th><th>Per sajian<br><small>${fmt(p.servingSize)} ${esc(p.servingUnit)}</small></th><th>Per kemasan<br><small>${fmt(p.packageSize, 0)} ${esc(u)}</small></th><th>Per 100 ${esc(u)}</th></tr></thead><tbody>${table}</tbody></table></div>
@@ -1058,7 +1096,7 @@
     if (!state.products.length) return empty('catalog', 'Katalog kosong', 'Tambahkan produk dari label kemasan.', `<button type="button" class="btn primary" data-act="tambah-produk">${IKON_TAMBAH} Tambah produk</button>`);
     if (!items.length) return empty('search', 'Tidak ada hasil', 'Tidak ada produk yang cocok dengan kata kunci atau kategori ini.', '<button type="button" class="btn primary" data-act="katalog-reset">Tampilkan semua produk</button>');
     return `<div class="list">${items.map(p => `<button type="button" class="list-row" data-act="open-product" data-id="${esc(p.id)}">
-      <span class="list-main"><strong>${esc(fullName(p))}</strong><small>${esc(p.brand)} · ${fmt(p.packageSize, 0)} ${esc(unit(p))}${p.status === 'verified' ? '' : p.status === 'imported' ? ' · Data impor · belum diperiksa' : p.status === 'demo' ? ' · simulasi' : ' · belum diverifikasi'}</small></span>
+      <span class="list-main"><strong>${esc(fullName(p))}</strong><small>${esc(p.brand)} · ${fmt(p.packageSize, 0)} ${esc(unit(p))}${p.status === 'verified' ? '' : p.status === 'imported' ? ' · Data impor · belum diperiksa' : p.status === 'demo' ? ' · simulasi' : ' · belum diverifikasi'}</small>${L.bedaSajian(p) ? '<small class="pita-rak">Lebih dari 1 sajian per kemasan</small>' : ''}</span>
       <span class="list-val"><b>${val(N.perPackage(p, k), k)}</b><small>${META[k].label.toLowerCase()}/kemasan</small></span></button>`).join('')}</div>`;
   }
   function renderCatalog() {
@@ -1844,6 +1882,7 @@
       else if (name === 'portion') state.portion.mode = v;
       else if (name === 'cat') state.catalog.cat = v;
       else if (name === 'basis') state.compare.basis = v;
+      else if (name === 'lorong-nutrien') fokusLorong = v;
       else if (name === 'varian-gula') { state.varian.gula = SDT.varianSah(v); persist(); }
       render();
       if (name === 'portion' && v === 'custom') document.getElementById('custom-amount')?.focus();

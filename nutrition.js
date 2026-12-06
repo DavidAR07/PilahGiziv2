@@ -27,7 +27,8 @@
      Sumber: Pedoman Gizi Seimbang, Permenkes 41/2014, Lampiran hlm. 36, pesan 5. */
   const DAILY_REFERENCE = {
     sugar: { value: 50, unit: 'g', source: 'Permenkes 41/2014' },
-    sodium: { value: 2000, unit: 'mg', source: 'Permenkes 41/2014' }
+    sodium: { value: 2000, unit: 'mg', source: 'Permenkes 41/2014' },
+    fat: { value: 67, unit: 'g', source: 'Permenkes 41/2014' }
   };
 
   function isNum(v) { return v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v)); }

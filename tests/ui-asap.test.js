@@ -12,7 +12,7 @@ const { webcrypto } = require('node:crypto');
 const M = require('../catalog-migrate.js');
 
 const ROOT = path.join(__dirname, '..');
-const BERKAS = ['nutrition.js', 'navigasi.js', 'ux-bantu.js', 'riwayat.js', 'belanja.js', 'bagikan.js', 'gula-sendok.js', 'catalog-schema.js', 'catalog-migrate.js', 'katalog-bawaan.js', 'ingredient-parser.js', 'ingredient-dictionary.js', 'consistency-check.js', 'recognition.js', 'vision.js', 'profil.js', 'acuan-gizi.js', 'ringkasan-harian.js', 'paket.js', 'app.js'];
+const BERKAS = ['nutrition.js', 'navigasi.js', 'ux-bantu.js', 'riwayat.js', 'belanja.js', 'bagikan.js', 'gula-sendok.js', 'catalog-schema.js', 'catalog-migrate.js', 'katalog-bawaan.js', 'ingredient-parser.js', 'ingredient-dictionary.js', 'consistency-check.js', 'recognition.js', 'vision.js', 'profil.js', 'acuan-gizi.js', 'ringkasan-harian.js', 'paket.js', 'lorong.js', 'app.js'];
 const fixtureV04 = require('./fixtures/katalog-v04-fiktif.json').products;
 const galeriBawaan = require('../models/gallery.json');
 
