@@ -138,6 +138,22 @@ try {
       assert.equal(lebar, 1080); assert.ok(h > 900 && h < 2400, `tinggi ${h}`);
     });
 
+    await langkah(`[${w}px] Bandingkan ABC–Buavita: centang hanya pada basis per 100 ml`, async () => {
+      await buka('#compare');
+      await p.selectOption('#compare-a', 'abc-minuman-buah-mangga-250ml');
+      await p.selectOption('#compare-b', 'buavita-mangga-245ml');
+      const gula = p.locator('.table.compare tr').filter({ hasText: 'Gula total' });
+      assert.equal(await p.getAttribute('[data-seg="basis"][data-value="100"]', 'aria-checked'), 'true');
+      assert.match(await gula.locator('td').nth(1).innerText(), /8,2 g.*✓/);
+      await p.click('[data-seg="basis"][data-value="serving"]');
+      assert.deepEqual(await gula.locator('td').allInnerTexts(), ['18 g', '20 g']);
+      assert.equal(await p.locator('.table.compare .tick').count(), 0);
+      await p.click('[data-seg="basis"][data-value="package"]');
+      assert.deepEqual(await gula.locator('td').allInnerTexts(), ['22,5 g', '20 g']);
+      assert.equal(await p.locator('.table.compare .tick').count(), 0);
+      await p.click('[data-seg="basis"][data-value="100"]');
+    });
+
     await langkah(`[${w}px] L5 Bagikan gambar: navigator.share dengan file bila didukung`, async () => {
       await p.evaluate(() => {
         window.__dibagikan = null;

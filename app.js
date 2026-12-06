@@ -49,7 +49,7 @@
     scan: { fileUrl: null, fileName: '', quality: null, query: '', selectedId: '' },
     productId: '', portion: { mode: 'package', custom: '' },
     catalog: { q: '', cat: 'Semua' },
-    compare: { a: '', b: '', basis: 'package', dari: '' },
+    compare: { a: '', b: '', basis: '100', dari: '' },
     dailyDate: todayLocal(), belanjaDate: todayLocal(), sheet: null, riwayat: [],
     /* Varian tampilan (v0.5.1): disiapkan untuk uji A/B Mode Uji Pengguna (v0.8). gula: 'gram' (bawaan) | 'gram+sendok'. */
     varian: { gula: 'gram' }
@@ -873,7 +873,7 @@
     const pick = (p, key) => basis === '100' ? N.per100(p, key) : basis === 'serving' ? N.perServing(p, key) : N.perPackage(p, key);
     const rows = N.KEYS.map(key => {
       const c = N.compare(a, b, key), va = pick(a, key), vb = pick(b, key);
-      const aLow = c.status === 'higher', bLow = c.status === 'lower';
+      const aLow = basis === '100' && c.status === 'higher', bLow = basis === '100' && c.status === 'lower';
       return `<tr class="${key === k ? 'hl' : ''}"><th>${META[key].label}</th><td class="${aLow ? 'win' : ''}">${val(va, key)}${aLow ? ' <span class="tick">✓</span>' : ''}</td><td class="${bLow ? 'win' : ''}">${val(vb, key)}${bLow ? ' <span class="tick">✓</span>' : ''}</td></tr>`;
     }).join('');
     const c = N.compare(a, b, k);
@@ -897,7 +897,7 @@
         <div class="focus-switch"><span>Sorot:</span>${seg('focus', N.FOCUS_KEYS.map(key => [key, key === 'carbs' ? 'Karbo' : META[key].label.replace(' total', '')]), k)}</div>
         <div class="row share-row"><button class="btn ghost" data-act="bagikan-gambar">Bagikan gambar</button><small class="muted">PNG per kemasan, dibuat di perangkat ini. Tanpa data pribadi.</small></div>
       </section>
-      <section class="card"><div class="row between"><h3>Semua nutrien</h3>${seg('basis', [['package', 'Per kemasan'], ['serving', 'Per sajian'], ['100', `Per 100 ${u}`]], basis)}</div>
+      <section class="card"><div class="row between"><h3>Semua nutrien</h3>${seg('basis', [['100', `Per 100 ${u}`], ['serving', 'Per sajian'], ['package', 'Per kemasan']], basis)}</div>
         <div class="table-wrap"><table class="table compare"><thead><tr><th>Nutrien</th><th>${esc(a.name)}</th><th>${esc(b.name)}</th></tr></thead><tbody>${rows}</tbody></table></div>
         ${notes.map(n => `<p class="hint warn-text">${esc(n)}</p>`).join('')}<p class="hint">— berarti tidak tercantum, bukan nol. Perbandingan satu nutrien bukan penilaian kesehatan keseluruhan.</p></section>`;
   }
