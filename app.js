@@ -266,6 +266,10 @@
     const el = document.getElementById('basket-count'); el.textContent = count; el.hidden = !count;
   }
   function muatRiwayat() {
+    if (penyimpanan.memori) {
+      state.riwayat = RW.bersihkan(jejak[profilAktif || 'tamu']);
+      return;
+    }
     try {
       jejak = P.bacaObjek(localStorage, P.RIWAYAT);
       if (!Object.hasOwn(jejak, 'tamu')) jejak.tamu = RW.bersihkan(JSON.parse(localStorage.getItem(RIWAYAT_KEY) || '[]'));
@@ -273,6 +277,10 @@
     } catch { state.riwayat = []; }
   }
   function simpanRiwayat() {
+    if (penyimpanan.memori) {
+      jejak[profilAktif || 'tamu'] = state.riwayat;
+      return;
+    }
     try {
       jejak = { ...P.bacaObjek(localStorage, P.RIWAYAT), tamu: jejak.tamu, [profilAktif || 'tamu']: state.riwayat };
       localStorage.setItem(P.RIWAYAT, JSON.stringify(jejak));
@@ -1863,6 +1871,7 @@
         const lama = ruangAktif();
         delete penyimpanan.data.profil[aktif];
         if (!pindahProfil('')) { penyimpanan.data.profil[aktif] = lama; pindahProfil(aktif, false); return render(); }
+        if (penyimpanan.memori) delete jejak[aktif];
         try { const semua = P.bacaObjek(localStorage, P.RIWAYAT); delete semua[aktif]; localStorage.setItem(P.RIWAYAT, JSON.stringify(semua)); } catch { /* penyimpanan tidak tersedia */ }
         go('masuk');
       });

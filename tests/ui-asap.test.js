@@ -83,6 +83,31 @@ test('akses localStorage diblokir: Scan dan Katalog terbuka dalam mode sementara
   assert.match(app.pindah('#catalog'), /Penyimpanan diblokir[\s\S]*Buavita/);
   assert.equal(app.store.has('pilahgizi_v4'), false);
 });
+test('mode sementara menyimpan riwayat Tamu dan profil secara terpisah saat berpindah', async () => {
+  const app = bootApp(null, { storageDiblokir: true });
+  const buka = id => { app.pindah('#catalog'); app.aksi('open-product', id); };
+  const tamu = 'buavita-mangga-245ml', profil = 'abc-minuman-buah-mangga-250ml';
+  buka(tamu);
+  assert.match(app.pindah('#scan'), new RegExp(`data-act="riwayat-buka" data-id="${tamu}"`));
+  app.aksi('profil-baru');
+  const elements = Object.fromEntries(Object.entries({ nama: 'Profil', tinggi: '', kelompok: '', aktivitas: '', preferensi: '', awal: '' })
+    .map(([key, value]) => [key, { value }]));
+  app.els.page.listeners.submit[0]({ target: { id: 'profil-form', elements, querySelectorAll: () => [] }, preventDefault() {} });
+  const id = app.pindah('#masuk').match(/data-act="pilih-profil" data-id="([^"]+)"/)[1];
+  assert.doesNotMatch(app.pindah('#scan'), /Terakhir dilihat/);
+  buka(profil);
+  app.aksi('mode-tamu');
+  assert.match(app.els.page.innerHTML, new RegExp(`data-act="riwayat-buka" data-id="${tamu}"`));
+  assert.doesNotMatch(app.els.page.innerHTML, new RegExp(`data-act="riwayat-buka" data-id="${profil}"`));
+  app.aksi('pilih-profil', id);
+  assert.match(app.pindah('#scan'), new RegExp(`data-act="riwayat-buka" data-id="${profil}"`));
+  app.aksi('riwayat-hapus');
+  await jawabKonfirmasi(app);
+  app.aksi('mode-tamu');
+  assert.match(app.els.page.innerHTML, new RegExp(`data-act="riwayat-buka" data-id="${tamu}"`));
+  app.aksi('pilih-profil', id);
+  assert.doesNotMatch(app.pindah('#scan'), /Terakhir dilihat/);
+});
 /** v0.5.2: confirm() diganti lembar konfirmasi; tekan tombolnya (ya/tidak). */
 async function jawabKonfirmasi(app, jawab = 'ya') {
   assert.match(app.els.sheet.innerHTML, /data-konfirmasi="ya"/, 'lembar konfirmasi terbuka');
