@@ -37,6 +37,10 @@ p{margin:6px 0}code{font-size:0.8125rem}
 .lorong-porsi .hint a{display:inline-flex;align-items:center;min-height:44px}
 .lorong-pilihan .seg{margin-top:8px}
 .lorong-tautan{margin-bottom:14px}
+.scan-setup{border-top:1px solid var(--line);margin-top:12px;padding-top:8px}
+.wizard-produk{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:8px;margin-block:12px}
+.wizard-produk .btn{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;min-height:44px;text-align:start;white-space:normal;gap:8px}
+.wizard-produk strong{white-space:nowrap;color:var(--forest)}
 .lorong-kuis{display:grid;justify-items:start;gap:12px;border-top:4px solid var(--forest-2)}
 .lorong-kuis form{width:min(100%,24rem)}
 .lorong-stage{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;width:100%;padding:14px;background:var(--leaf-soft);border-radius:12px}

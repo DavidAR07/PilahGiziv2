@@ -26,6 +26,16 @@ test('adalahSubhalaman: produk, mode peneliti, pengaturan, dan Bandingkan dari p
   assert.equal(NAV.adalahSubhalaman({ page: 'compare', dari: 'p' }), true, 'Bandingkan dari produk');
 });
 
+test('tautan produk memulihkan porsi tanpa merusak ID atau menerima angka tidak sah', () => {
+  const lok = { page: 'product', productId: 'a/b ?porsi=', portion: { mode: 'custom', custom: '125.5' } };
+  assert.deepEqual(NAV.bacaHash(NAV.hashDari(lok)), lok);
+  assert.deepEqual(NAV.rencanaAwal(null, lok).isi.at(-1).portion, lok.portion);
+  assert.deepEqual(NAV.bacaHash('#product/abc?porsi=half').portion, { mode: 'half', custom: '' });
+  for (const v of ['custom:Infinity', 'custom:0', 'custom:-1', 'tidak-ada']) {
+    assert.deepEqual(NAV.bacaHash(`#product/abc?porsi=${v}`), { page: 'product', productId: 'abc' });
+  }
+});
+
 test('induk & rantaiInduk: link langsung tidak membawa keluar situs', () => {
   assert.equal(NAV.induk({ page: 'scan' }), null);
   assert.deepEqual(NAV.induk({ page: 'product', productId: 'p' }), { page: 'catalog' });

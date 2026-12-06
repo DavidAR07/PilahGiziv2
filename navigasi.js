@@ -17,6 +17,13 @@
   const HALAMAN = ['scan', 'catalog', 'compare', 'basket', 'daily', 'settings', 'product', 'research', 'masuk', 'profil', 'paket', 'gabung', 'privasi', 'tebak-gula', 'nutri-level'];
 
   function teksAman(v) { return typeof v === 'string' ? v : ''; }
+  function porsiSah(mode, custom) {
+    if (['serving', 'half', 'package'].includes(mode)) return { mode, custom: '' };
+    const nilai = Number(custom);
+    if (mode === 'custom' && typeof custom === 'string' && /^\d+(?:\.\d+)?(?:e[+-]?\d+)?$/i.test(custom) && Number.isFinite(nilai) && nilai > 0) {
+      return { mode, custom: String(nilai) };
+    }
+  }
 
   /** '#product/abc' → { page: 'product', productId: 'abc' }. Hash tidak dikenal → Scan. */
   function bacaHash(hash) {
@@ -24,14 +31,25 @@
     const garis = isi.indexOf('/');
     const nama = garis < 0 ? isi : isi.slice(0, garis);
     if (nama === 'product') {
+      const sisa = garis < 0 ? '' : isi.slice(garis + 1);
+      const batas = sisa.indexOf('?porsi=');
       let id = '';
-      try { id = decodeURIComponent(garis < 0 ? '' : isi.slice(garis + 1)); } catch { id = ''; }
-      return id ? { page: 'product', productId: id } : { page: 'scan' };
+      try { id = decodeURIComponent(batas < 0 ? sisa : sisa.slice(0, batas)); } catch { id = ''; }
+      if (!id) return { page: 'scan' };
+      const lok = { page: 'product', productId: id };
+      if (batas >= 0) {
+        const [mode, custom] = sisa.slice(batas + 7).split(':');
+        const portion = porsiSah(mode, custom);
+        if (portion) lok.portion = portion;
+      }
+      return lok;
     }
     return { page: HALAMAN.includes(nama) ? nama : 'scan' };
   }
   function hashDari(lok) {
-    return lok.page === 'product' ? `#product/${encodeURIComponent(teksAman(lok.productId))}` : `#${lok.page}`;
+    if (lok.page !== 'product') return `#${lok.page}`;
+    const p = porsiSah(lok.portion?.mode, lok.portion?.custom);
+    return `#product/${encodeURIComponent(teksAman(lok.productId))}${p ? `?porsi=${p.mode}${p.custom ? ':' + p.custom : ''}` : ''}`;
   }
   /** Lokasi yang sama (halaman, produk, asal Bandingkan)? */
   function samaLokasi(a, b) {
@@ -97,7 +115,7 @@
       return { pulihkan: tanpa };
     }
     const rantai = rantaiInduk(lok);
-    return { isi: [...rantai.map((l, i) => entri(l, i)), entri(lok, rantai.length)] };
+    return { isi: [...rantai.map((l, i) => entri(l, i)), entri(lok, rantai.length, { portion: lok.portion })] };
   }
 
   return { VERSI, TAB_UTAMA, HALAMAN, bacaHash, hashDari, samaLokasi, adalahSubhalaman, induk, rantaiInduk, entri, sah, lokasiDari, tujuanKembali, rencanaAwal };
