@@ -76,5 +76,14 @@
     });
   }
 
-  return { pratinjau, bedaSajian, pilihan, kuis, rekap, peringatan, mingguDemo };
+  function cari(daftar, kata) {
+    const normal = s => String(s || '').normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('id').trim();
+    const potongan = normal(kata).split(/\s+/).filter(Boolean);
+    return daftar.filter(x => {
+      const isi = normal(x.cari || x.nama);
+      return potongan.every(k => isi.includes(k));
+    });
+  }
+
+  return { pratinjau, bedaSajian, pilihan, kuis, rekap, peringatan, mingguDemo, cari };
 });

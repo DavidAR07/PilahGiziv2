@@ -43,6 +43,18 @@ p{margin:6px 0}code{font-size:0.8125rem}
 .lorong-kilas .lorong-grid{margin-block:12px}
 .lorong-demo{border-inline-start:5px solid var(--forest-2);background:var(--surface-2)}
 .lorong-demo .btn{margin:4px 4px 0 0}
+.lorong-tonggak{padding:10px;border-inline-start:3px solid var(--forest-2);font-weight:700}
+.lorong-cari{display:grid;gap:8px;margin-top:12px}
+.lorong-cari .btn,.lorong-cari summary{text-align:start;min-height:44px}
+.lorong-cari small{color:var(--muted);margin-inline-start:8px}
+.lorong-cari details{padding:8px;background:var(--surface-2);border-radius:8px}
+#laporan-cetak{display:none}
+@media print{
+  body:has(#laporan-cetak)>:not(#laporan-cetak){display:none!important}
+  #laporan-cetak{display:block;color:#111;background:#fff}
+  #laporan-cetak tr{break-inside:avoid}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 .list-main .pita-rak{display:inline-block;width:fit-content;padding:2px 6px;border-radius:4px;background:var(--warn-bg);color:var(--warn);font-weight:700}
 :focus-visible{outline:2px solid var(--forest-2);outline-offset:2px}
 

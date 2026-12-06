@@ -63,3 +63,9 @@ test('catatan demo memakai takaran dan angka katalog, bukan angka gizi sintetis'
   assert.equal(sajian.date, '2026-12-07');
   assert.deepEqual(L.mingguDemo([], ['2026-12-07']), []);
 });
+
+test('cari cepat menerima kata dalam urutan berbeda dan mengabaikan aksen', () => {
+  const data = [{ nama: 'Susu Cokelat', cari: 'ABC Susu Cokélat' }, { nama: 'Wafer Keju' }];
+  assert.deepEqual(L.cari(data, 'cokelat abc'), [data[0]]);
+  assert.deepEqual(L.cari(data, 'susu keju'), []);
+});

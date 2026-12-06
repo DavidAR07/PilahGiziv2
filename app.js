@@ -1425,8 +1425,39 @@
       <div class="date-nav"><button class="icon-btn" data-act="day" data-d="-1" aria-label="Hari sebelumnya">${ikon('left')}</button><input type="date" id="daily-date" value="${esc(d)}" aria-label="Pilih tanggal"><span>${esc(longDate(d))}</span><button class="icon-btn" data-act="day" data-d="1" aria-label="Hari berikutnya">${ikon('right')}</button><button type="button" class="btn ghost sm hari-ini" data-act="day-today" ${d === todayLocal() ? 'disabled' : ''}>Hari ini</button></div>
       ${dashboardMarkup(entries)}
       ${kilasMarkup()}
+      ${hakAkses().plus ? '<section class="card"><h2>Laporan tanggal terpilih</h2><p>Tanpa nama, tinggi, berat, atau profil. Periksa pratinjau sebelum dibagikan.</p><button class="btn ghost" data-act="harian-cetak">Cetak / Simpan PDF</button></section>' : ''}
       <section class="card"><div class="tiles">${N.KEYS.map(tile).join('')}</div><p class="hint">Bilah gula dan natrium menggunakan rujukan edukasi dewasa (Pedoman Gizi Seimbang, Permenkes 41/2014). Bukan target pribadi.</p></section>
       <section class="card"><h3>${entries.length} catatan</h3>${list}</section>`;
+  }
+  function cetakHarian() {
+    if (!hakAkses().plus) return;
+    const semua = state.consumption.filter(e => e.date === state.dailyDate);
+    const laporan = document.createElement('section'); laporan.id = 'laporan-cetak';
+    laporan.innerHTML = `<h1>PilahGizi · Catatan harian</h1><p>${esc(longDate(state.dailyDate))} · ${semua.length} catatan</p>
+      <p>${ruangAktif().demoReviewer ? 'Data contoh. ' : ''}Ringkasan catatan, bukan rekam medis atau total asupan sebenarnya.</p>
+      ${semua.length ? `<table class="table"><thead><tr><th scope="col">Produk dan porsi</th><th scope="col">Energi</th><th scope="col">Gula total</th><th scope="col">Natrium</th></tr></thead><tbody>
+      ${semua.map(e => `<tr><th scope="row">${esc(e.productName)} · ${fmt(e.amount)} ${esc(e.unit)}</th>${['energy','sugar','sodium'].map(k => `<td>${val(e.nutrients?.[k], k)}</td>`).join('')}</tr>`).join('')}</tbody></table><p>— berarti angka tidak diketahui, bukan nol.</p>` : '<p>Belum ada catatan pada tanggal ini.</p>'}`;
+    document.getElementById(laporan.id)?.remove();
+    document.body.appendChild(laporan);
+    try { window.print(); } finally { laporan.remove(); }
+  }
+  function bukaCariCepat() {
+    if (state.sheet) return;
+    state.sheet = { kind: 'cari-cepat', pemicu: document.activeElement };
+    sheet.innerHTML = `<div class="sheet-head"><h2 id="sheet-title">Cari cepat</h2><button class="icon-btn" data-close aria-label="Tutup">${ikon('close')}</button></div>
+      <label for="cari-cepat-input">Produk, halaman, atau bahan</label><input class="input" type="search" id="cari-cepat-input" autocomplete="off"><div id="hasil-cari-cepat" class="lorong-cari"></div>`;
+    hasilCariCepat(''); bukaLembar(); document.getElementById('cari-cepat-input')?.focus();
+  }
+  function hasilCariCepat(kata) {
+    const halaman = [['scan','Scan'],['catalog','Katalog'],['compare','Bandingkan'],['basket','Keranjang'],['daily','Harian'],['settings','Pengaturan'],['tebak-gula','Tebak Gula'],['nutri-level','Kenali Nutri-Level'],['masuk','Masuk'],['profil','Profil'],['paket','Paket']]
+      .map(([id, nama]) => ({ id, nama, jenis: 'Halaman' }));
+    const produk = state.products.map(p => ({ id: p.id, nama: fullName(p), cari: `${p.brand} ${fullName(p)}`, jenis: 'Produk' }));
+    const bahan = KAMUS.ENTRI.filter(x => !x.penghalang).map(e => ({ id: e.id, nama: e.nama_baku, cari: [e.nama_baku, ...e.frasa].join(' '), jenis: 'Kamus', penjelasan: e.penjelasan }));
+    const hasil = document.getElementById('hasil-cari-cepat');
+    if (!hasil) return;
+    const daftar = (kata.trim() ? [produk, halaman, bahan] : [halaman]).flatMap(k => L.cari(k, kata).slice(0, 5));
+    hasil.innerHTML = daftar.map(x => x.jenis === 'Kamus' ? `<details><summary>${esc(x.nama)} <small>Kamus</small></summary><p>${esc(x.penjelasan)} <small>Belum ditinjau ahli.</small></p></details>` :
+      `<button class="btn ghost" data-cari-jenis="${x.jenis}" data-cari-id="${esc(x.id)}">${esc(x.nama)} <small>${x.jenis}</small></button>`).join('') || '<p>Tidak ada hasil. Coba istilah lain.</p>';
   }
   function kilasMingguan() {
     const akhir = todayLocal(), awal = shiftDate(akhir, -6), r = L.rekap(state.consumption, awal, akhir);
@@ -1457,16 +1488,17 @@
   }
   function dashboardMarkup(entries) {
     const r = ruangAktif(), grup = A.cari(r.kelompokAkg), akses = hakAkses();
-    const rangkaian = H.beruntun(state.consumption, todayLocal()), hari = Math.min(hariTren, akses.hari);
+    const hari = Math.min(hariTren, akses.hari), hariDicatat = new Set(state.consumption.map(e => e.date)).size;
     const unitAcuan = key => key === 'energy' ? 'kkal' : 'g';
-    return `<section class="pg-dashboard"><div class="row between"><div><h2>Yang kamu catat</h2><p>${profilAktif ? esc(r.nama) : 'Mode tamu'} · ${rangkaian} hari berturut-turut mencatat</p></div>
+    return `<section class="pg-dashboard"><div class="row between"><div><h2>Yang kamu catat</h2><p>${profilAktif ? esc(r.nama) : 'Mode tamu'}</p></div>
       ${grup ? '' : `<button class="btn ghost" data-go="${profilAktif ? 'profil' : 'masuk'}">Atur acuan</button>`}</div>
       ${grup ? `<p>Acuan kelompok: ${esc(grup.label)} · <a href="${A.SUMBER}">Permenkes 28/2019</a></p><div class="pg-rings">
       ${Object.entries(grup.nilai).map(([key, nilai]) => {
         const t = H.rekap(entries, key), persen = t.lengkap ? 100 * t.nilai / nilai : null;
         return `<div class="pg-ring ${key === 'energy' ? 'pg-ring-main' : ''}"><div class="pg-ring-dial"><svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="17" /><circle class="pg-ring-fill" cx="22" cy="22" r="17" pathLength="100" stroke-dasharray="${Math.min(100, persen ?? 0)} 100" transform="rotate(-90 22 22)" /></svg><span>${persen === null ? '—' : fmt(persen, 0) + '%'}</span></div><div><b>${A.NUTRIEN[key]}</b><span>${t.nilai === null ? (entries.length ? 'Data tidak lengkap' : 'Belum dicatat') : `${fmt(t.nilai)} / ${fmt(nilai)} ${unitAcuan(key)}${persen === null ? ' (subtotal)' : ''}`}</span></div></div>`;
       }).join('')}</div>` : '<p>Pilih acuan kelompok dari profil jika ingin melihat perbandingan. Gula dan natrium tetap tersedia di bawah.</p>'}
-      <p class="hint">Ini ringkasan yang kamu catat, bukan kecukupan pangan atau sasaran pribadi.</p></section>
+      <p class="hint">Ini ringkasan yang kamu catat, bukan kecukupan pangan atau sasaran pribadi.</p>
+      ${hariDicatat >= 7 && !r.sembunyikanTonggak ? '<p class="lorong-tonggak">Tonggak: sudah mencatat pada 7 hari berbeda. Hari-harinya tidak perlu berurutan.</p>' : ''}</section>
       <section class="card profil-panel"><div class="row between"><h2>Tren catatan</h2><div class="row"><button class="btn ghost" data-act="tren" data-id="7" aria-pressed="${hari === 7}">7 hari</button>
       ${akses.plus ? `<button class="btn ghost" data-act="tren" data-id="30" aria-pressed="${hari === 30}">30 hari</button>` : '<button class="btn ghost" data-go="paket">30 hari dengan Plus</button>'}</div></div>
       ${grafik(H.tren(state.consumption, state.dailyDate, hari, state.focus), META[state.focus].label, META[state.focus].unit)}
@@ -1752,6 +1784,7 @@
       <section class="card"><h2>Coba dengan data contoh</h2><p class="muted">Mode Reviewer menyiapkan catatan terpisah dan tur singkat tanpa mengubah profil asli.</p><button class="btn ghost" data-act="demo-mulai">Mode Demo Reviewer</button></section>
       <section class="card"><h2>Akses dan offline</h2>
         <label class="check"><input type="checkbox" data-teks-besar ${state.varian.teksBesar ? 'checked' : ''}> Mode teks besar</label>
+        <label class="check"><input type="checkbox" data-tonggak ${ruangAktif().sembunyikanTonggak ? '' : 'checked'}> Tampilkan tonggak pencatatan</label>
         <p><strong id="status-offline-pengaturan">${siapOffline ? 'Siap offline' : 'Belum siap offline'}</strong></p>
         <p class="hint">Katalog dan halaman utama tersedia setelah disiapkan. Pengunduhan pertama model foto dan tautan sumber eksternal tetap perlu internet.</p>
         <button class="btn ghost" data-act="instal-app" ${tawaranInstal ? '' : 'hidden'}>Pasang PilahGizi</button>
@@ -2040,6 +2073,7 @@
     const el = e.target.closest('[data-act]'); if (!el || !page.contains(el)) return;
     const act = el.dataset.act, id = el.dataset.id;
     if (act === 'demo-mulai') return mulaiDemo();
+    if (act === 'harian-cetak') return cetakHarian();
     if (act === 'demo-reset') return resetDemo();
     if (act === 'demo-lanjut') {
       const tahap = langkahDemo++;
@@ -2213,6 +2247,10 @@
       if (!persist()) { state.varian.teksBesar = !t.checked; t.checked = !t.checked; }
       terapkanTeksBesar();
     }
+    else if (t.dataset && 'tonggak' in t.dataset) {
+      ruangAktif().sembunyikanTonggak = !t.checked;
+      if (!persist()) { t.checked = !t.checked; ruangAktif().sembunyikanTonggak = !t.checked; }
+    }
     else if (t.id === 'g-uselocal') { state.gallery.useLocal = t.checked; saveLocalGallery(); render(); }
     else if (t.id === 'compare-a') { state.compare.a = t.value; state.compare.b = ''; state.compare.c = ''; state.compare.d = ''; render(); }
     else if (t.id === 'compare-b') { state.compare.b = t.value; render(); }
@@ -2272,6 +2310,11 @@
   }));
 
   sheet.addEventListener('click', e => {
+    const hasil = e.target.closest('[data-cari-id]');
+    if (hasil && state.sheet?.kind === 'cari-cepat') {
+      const id = hasil.dataset.cariId;
+      return closeSheet({ lalu: () => hasil.dataset.cariJenis === 'Produk' ? go('product', { productId: id }) : go(id) });
+    }
     if (e.target.closest('[data-plus-aktif]') && state.sheet?.kind === 'qris') {
       if (!profilAktif) { lanjutPaket = true; return closeSheet({ lalu: () => go('masuk') }); }
       setSimulasi('plus', true);
@@ -2315,6 +2358,7 @@
     if (e.target.id === 'log-product') { const p = byId(e.target.value); state.sheet.productId = p.id; state.sheet.amount = Number(p.servingSize); state.sheet.date = document.getElementById('log-date').value || state.sheet.date; renderSheet(); }
   });
   sheet.addEventListener('input', e => {
+    if (e.target.id === 'cari-cepat-input') return hasilCariCepat(e.target.value);
     if (e.target.id === 'log-amount') {
       state.sheet.amount = num(e.target.value) || 0;
       const p = produkSheet(), k = state.focus;
@@ -2353,10 +2397,16 @@
   });
   sheetBackdrop.addEventListener('click', e => { if (e.target === sheetBackdrop) closeSheet(); });
   document.addEventListener('keydown', e => {
-    if (!state.sheet) return;
+    if (!state.sheet) {
+      const mengetik = e.target?.closest?.('input,textarea,select,[contenteditable]');
+      if (!e.isComposing && ((e.key === '/' && !mengetik && !e.ctrlKey && !e.metaKey && !e.altKey) || (e.key.toLowerCase() === 'k' && (e.ctrlKey || e.metaKey)))) {
+        e.preventDefault(); bukaCariCepat();
+      }
+      return;
+    }
     if (e.key === 'Escape') { e.preventDefault(); closeSheet(); return; }
     if (e.key !== 'Tab') return;
-    const kontrol = Array.from(sheet.querySelectorAll('button:not(:disabled), input:not(:disabled), select:not(:disabled)'))
+    const kontrol = Array.from(sheet.querySelectorAll('button:not(:disabled), input:not(:disabled), select:not(:disabled), summary, a[href]'))
       .filter(el => el.tabIndex >= 0 && el.getClientRects().length);
     const awal = kontrol[0], akhir = kontrol.at(-1), aktif = document.activeElement;
     if (!sheet.contains(aktif) || (e.shiftKey ? aktif === awal : aktif === akhir)) {
@@ -2365,6 +2415,7 @@
     }
   });
   document.getElementById('theme-toggle').addEventListener('click', () => { applyTheme(state.theme === 'dark' ? 'light' : 'dark'); persist(); });
+  document.getElementById('cari-cepat').addEventListener('click', bukaCariCepat);
   document.getElementById('import-input').addEventListener('change', e => importFile(e.target.files?.[0]));
 
   load(); muatRiwayat(); muatContohTersimpan(); loadLocalGallery();
