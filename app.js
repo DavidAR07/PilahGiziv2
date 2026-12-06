@@ -13,7 +13,7 @@
   const SKEMA = window.PGCatalogSchema, PEMECAH = window.PGIngredientParser, KAMUS = window.PGKamus, KONSIST = window.PGConsistency;
   const META = N.NUTRIENTS;
   const VERSION = '0.7.0';
-  const UJI_RILIS = Object.freeze({ unit: 238, browser: 61, audit: 68 });
+  const UJI_RILIS = Object.freeze({ unit: 239, browser: 61, audit: 68 });
   const P = window.PGProfil, A = window.PGAcuan, H = window.PGHarian, PK = window.PGPaket;
   const L = window.PGLorong;
   const storageApp = { getItem: key => localStorage.getItem(key), setItem: (key, raw) => localStorage.setItem(key, raw) };

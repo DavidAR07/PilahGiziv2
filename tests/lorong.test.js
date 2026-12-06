@@ -51,6 +51,14 @@ test('Buavita hanya dibandingkan dengan minuman buah; kategori yang terlalu umum
   assert.deepEqual(L.pilihan({ ...buavita, name: 'Minuman spesial' }, daftar, 'sodium', kondisi), []);
 });
 
+test('susu UHT bukan satu jenis dengan kopi susu, teh susu, atau minuman cokelat dengan susu', () => {
+  const susu = daftar.find(p => p.id.startsWith('diamond-milk'));
+  const ultra = daftar.find(p => p.id.startsWith('ultra-milk'));
+  const minumanLain = ['Kopi Susu', 'Teh Susu', 'Minuman Cokelat dengan Susu']
+    .map((name, i) => ({ ...susu, id: `fiktif-${i}`, name, nutrients: { sugar: 0 } }));
+  assert.deepEqual(L.pilihan(susu, [...minumanLain, ultra], 'sugar', () => 'sebagaimana_dijual').map(x => x.p.id), [ultra.id]);
+});
+
 test('banyak produk nol tidak bisa mengisi lima ronde; sumber foto dibaca satu kali', () => {
   const nol = Array.from({ length: 6 }, (_, i) => ({ ...abc, id: `fiktif-${i}`, nutrients: { sugar: 0 } }));
   assert.deepEqual(L.kuis([...nol, abc]), []);

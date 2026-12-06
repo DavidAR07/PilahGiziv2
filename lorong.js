@@ -27,9 +27,10 @@
   function subkategori(p) {
     const nama = String(p.name || '').toLowerCase();
     if (p.category === 'Minuman') {
+      if (/\b(?:kopi|coffee|latte|minuman (?:cokelat|coklat|chocolate))\b/.test(nama)) return null;
+      if (/\bteh\b/.test(nama)) return 'teh';
       if (/\b(?:minuman buah|sari buah|buavita)\b/.test(nama)) return 'minuman-buah';
       if (/\b(?:susu|milk)\b/.test(nama)) return 'susu';
-      if (/\bteh\b/.test(nama)) return 'teh';
     }
     if (p.category === 'Makanan') {
       if (/\bwafer\b/.test(nama)) return 'wafer';
