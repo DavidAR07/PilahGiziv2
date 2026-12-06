@@ -14,6 +14,7 @@
   const META = N.NUTRIENTS;
   const VERSION = '0.6.0';
   const P = window.PGProfil, A = window.PGAcuan, H = window.PGHarian, PK = window.PGPaket;
+  const storageApp = { getItem: key => localStorage.getItem(key), setItem: (key, raw) => localStorage.setItem(key, raw) };
   let penyimpanan, profilAktif = '', jejak = {};
   let institusiTamu = '', hariTren = 7, hariBerat = 30, lanjutPaket = false;
   const ruangAktif = () => profilAktif ? penyimpanan.data.profil[profilAktif] : penyimpanan.data.tamu;
@@ -197,7 +198,7 @@
     let migrated = false, pindahBelanja = 0;
     let katalogLama = null;
     try {
-      penyimpanan = P.baca(localStorage);
+      penyimpanan = P.baca(storageApp);
       const { data, sumber, legacy } = penyimpanan;
       try {
         const sesi = P.bacaObjek(sessionStorage, P.SESI);
@@ -252,8 +253,9 @@
     return tulisData(data);
   }
   function tulisData(data) {
-    const { raw, gagal } = penyimpanan;
-    const hasil = gagal ? { gagal } : P.tulis(localStorage, raw, data);
+    const { raw, gagal, memori } = penyimpanan;
+    if (memori) return true;
+    const hasil = gagal ? { gagal } : P.tulis(storageApp, raw, data);
     if (hasil.gagal || hasil.konflik) {
       if (!storageWarned) toast(hasil.konflik ? 'Data berubah di tab lain. Muat ulang sebelum menyimpan perubahan.' : 'Perubahan belum disimpan. Penyimpanan tidak tersedia, penuh, atau rusak.', 'error');
       storageWarned = true;
@@ -411,7 +413,8 @@
     // Kolom teks yang sedang diketik tetap fokus (dan kursornya tetap) setelah render ulang, mis. saat hasil model tiba.
     const a = document.activeElement;
     const fokus = a && a.id && typeof a.tagName === 'string' && /^(INPUT|TEXTAREA)$/.test(a.tagName) && page.contains(a) ? { id: a.id, s: a.selectionStart, e: a.selectionEnd } : null;
-    page.innerHTML = backMarkup() + (views[state.page] || renderScan)() + sponsorMarkup();
+    const pemberitahuan = penyimpanan.memori ? '<p class="card" role="status">Penyimpanan diblokir. Perubahan hanya tersedia sampai halaman dimuat ulang atau ditutup.</p>' : '';
+    page.innerHTML = pemberitahuan + backMarkup() + (views[state.page] || renderScan)() + sponsorMarkup();
     const tombolProfil = document.getElementById('profil-nav');
     tombolProfil.textContent = profilAktif ? P.inisial(ruangAktif().nama) : 'Masuk';
     tombolProfil.setAttribute('aria-label', profilAktif ? `Pilih profil; aktif: ${ruangAktif().nama}` : 'Masuk');
@@ -2008,7 +2011,7 @@
         pindahProfil(id);
       } else { Object.assign(ruangAktif(), isian); persist(); }
       buatProfil = false; render();
-      if (!storageWarned) toast('Profil disimpan di perangkat ini.');
+      if (!storageWarned) toast(penyimpanan.memori ? 'Profil tersedia untuk sesi ini.' : 'Profil disimpan di perangkat ini.');
       if (lanjutPaket && profilAktif) { lanjutPaket = false; go('paket'); }
     }
     else if (e.target.id === 'berat-form' && profilAktif) {

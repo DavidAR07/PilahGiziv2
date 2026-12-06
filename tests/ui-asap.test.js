@@ -46,6 +46,7 @@ function bootApp(simpananAwal = { products: fixtureV04.map(p => ({ ...p, id: p.i
     matchMedia: () => ({ matches: false, addEventListener() {} }),
     _win: {}, addEventListener(t, f) { (this._win[t] = this._win[t] || []).push(f); }, scrollTo() {}, requestAnimationFrame: f => setTimeout(f, 0)
   };
+  if (opsi.storageDiblokir) Object.defineProperty(ctx, 'localStorage', { get() { throw new Error('SecurityError'); } });
   ctx.window = ctx; ctx.self = ctx;
   vm.createContext(ctx);
   for (const f of BERKAS) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
@@ -72,6 +73,15 @@ test('migrasi v3 mempertahankan konsumsi, pengaturan perangkat, dan salinan roll
   const ulang = bootApp(fixture, { store: { pilahgizi_v4: raw } });
   assert.equal(ulang.store.get('pilahgizi_v4'), raw);
   assert.equal(ulang.store.get('pilahgizi_v3'), JSON.stringify(fixture));
+});
+test('akses localStorage diblokir: Scan dan Katalog terbuka dalam mode sementara', () => {
+  const app = bootApp(null, { storageDiblokir: true });
+  assert.match(app.els.page.innerHTML, /role="status">Penyimpanan diblokir/);
+  assert.match(app.els.page.innerHTML, /id="drop"/);
+  app.aksi('tutup-intro');
+  assert.doesNotMatch(app.els.page.innerHTML, /Label kemasan, lebih mudah dibaca/);
+  assert.match(app.pindah('#catalog'), /Penyimpanan diblokir[\s\S]*Buavita/);
+  assert.equal(app.store.has('pilahgizi_v4'), false);
 });
 /** v0.5.2: confirm() diganti lembar konfirmasi; tekan tombolnya (ya/tidak). */
 async function jawabKonfirmasi(app, jawab = 'ya') {

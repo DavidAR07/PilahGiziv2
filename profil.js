@@ -12,23 +12,28 @@
   const sah = v => objek(v) && v.skema === 4 && ['katalog', 'perangkat', 'tamu', 'profil'].every(k => objek(v[k]));
 
   function baca(storage) {
+    let tidakTersedia = false;
+    const ambil = key => {
+      try { return storage.getItem(key); }
+      catch (err) { tidakTersedia = true; throw err; }
+    };
     try {
-      const raw = storage.getItem(DATA);
+      const raw = ambil(DATA);
       if (raw !== null) {
         const data = JSON.parse(raw);
         if (!sah(data)) throw new Error('Skema tidak dikenal');
         return { data, raw };
       }
-      const lama = storage.getItem(LAMA);
+      const lama = ambil(LAMA);
       let cadangan = lama, legacy = false;
       if (lama === null) for (const key of LEGACY) {
-        cadangan = storage.getItem(key);
+        cadangan = ambil(key);
         if (cadangan !== null) { legacy = true; break; }
       }
       const sumber = cadangan === null ? null : JSON.parse(cadangan);
       if (cadangan !== null && !objek(sumber)) throw new Error('Cadangan tidak valid');
       return { data: baru(), raw, sumber, legacy };
-    } catch { return { data: baru(), raw: null, gagal: true }; }
+    } catch { return tidakTersedia ? { data: baru(), raw: null, memori: true } : { data: baru(), raw: null, gagal: true }; }
   }
   function tulis(storage, raw, data) {
     try {
