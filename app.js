@@ -113,6 +113,7 @@
   }
   function badge(p) {
     if (p.contoh) return '<span class="badge contoh">Contoh dari web · belum diverifikasi</span>';
+    if (p.status === 'imported') return '<span class="badge warn">Data impor · belum diperiksa</span>';
     if (p.status === 'verified') return '<span class="badge ok">Terverifikasi</span>';
     if (p.status === 'demo') return '<span class="badge sim">Data simulasi</span>';
     return '<span class="badge warn">Belum diverifikasi</span>';
@@ -826,7 +827,7 @@
       <details class="card fold"><summary>Tabel gizi lengkap</summary>
         <div class="table-wrap"><table class="table"><thead><tr><th>Nutrien</th><th>Per sajian<br><small>${fmt(p.servingSize)} ${esc(p.servingUnit)}</small></th><th>Per kemasan<br><small>${fmt(p.packageSize, 0)} ${esc(u)}</small></th><th>Per 100 ${esc(u)}</th></tr></thead><tbody>${table}</tbody></table></div>
         ${mismatch}<p class="hint">— berarti tidak tercantum di label/katalog, bukan nol.</p></details>
-      ${!p.contoh && p.status === 'verified' ? `<details class="card fold"><summary>Tabel gizi seperti tercetak di label</summary>${tabelV2Markup(rekaman)}</details>` : ''}
+      ${!p.contoh && (p.status === 'verified' || p.status === 'imported' && rekaman?.gizi?.length) ? `<details class="card fold"><summary>${p.status === 'verified' ? 'Tabel gizi seperti tercetak di label' : 'Tabel gizi dari data impor'}</summary>${tabelV2Markup(rekaman)}</details>` : ''}
       <section class="card" aria-labelledby="judul-alergen"><h3 id="judul-alergen">Pernyataan alergen pada kemasan</h3>
         ${label?.pernyataan_alergen ? `<p><strong>Mengandung:</strong> ${esc(label.pernyataan_alergen)}</p>` : ''}
         ${label?.dapat_mengandung ? `<p><strong>Dapat mengandung / peralatan bersama:</strong> ${esc(label.dapat_mengandung)}</p>` : ''}
@@ -1468,8 +1469,11 @@
     if (!p || typeof p !== 'object' || Array.isArray(p)) fail('bukan objek.');
     for (const key of ['id', 'brand', 'name', 'variant']) if (typeof p[key] !== 'string' || !p[key].trim()) fail(`${key} wajib berupa teks.`);
     if (!['Makanan', 'Minuman'].includes(p.category)) fail('kategori harus Makanan atau Minuman.');
-    if (!['g', 'ml'].includes(p.packageUnit) || p.servingUnit !== p.packageUnit) fail('satuan harus g atau ml dan sama untuk kemasan dan sajian.');
-    for (const key of ['packageSize', 'servingSize', 'servingsPerPackage']) if (!(Number(p[key]) > 0)) fail(`${key} harus lebih dari nol.`);
+    if (!['g', 'ml'].includes(p.packageUnit) || (p.servingSize != null ? p.servingUnit !== p.packageUnit : p.servingUnit != null)) fail('satuan harus g atau ml dan sama untuk kemasan dan sajian.');
+    for (const key of ['packageSize', 'servingSize', 'servingsPerPackage']) {
+      if (key !== 'packageSize' && p[key] == null) continue;
+      if (!Number.isFinite(Number(p[key])) || !(Number(p[key]) > 0)) fail(`${key} harus lebih dari nol.`);
+    }
     if (Number(p.servingSize) > Number(p.packageSize)) fail('ukuran sajian melebihi isi kemasan.');
     if (!p.nutrients || typeof p.nutrients !== 'object') fail('objek nutrients tidak ada.');
     const nutrients = {};
@@ -1479,7 +1483,7 @@
       const v = Number(raw); if (!Number.isFinite(v) || v < 0) fail(`nilai ${k} harus ≥ 0 atau null.`); nutrients[k] = v;
     }
     const nl = ['A', 'B', 'C', 'D'].includes(p.nutriLevel) ? p.nutriLevel : null;
-    return { id: p.id.trim(), brand: p.brand.trim(), name: p.name.trim(), variant: p.variant.trim(), category: p.category, packageSize: Number(p.packageSize), packageUnit: p.packageUnit, servingSize: Number(p.servingSize), servingUnit: p.servingUnit, servingsPerPackage: Number(p.servingsPerPackage), nutrients, ingredients: typeof p.ingredients === 'string' ? p.ingredients : '', nutriLevel: nl, sourceNote: typeof p.sourceNote === 'string' ? p.sourceNote : 'Sumber belum dicatat.', status: ['verified', 'demo', 'unverified'].includes(p.status) ? p.status : 'unverified' };
+    return { id: p.id.trim(), brand: p.brand.trim(), name: p.name.trim(), variant: p.variant.trim(), category: p.category, packageSize: Number(p.packageSize), packageUnit: p.packageUnit, servingSize: p.servingSize == null ? null : Number(p.servingSize), servingUnit: p.servingUnit ?? null, servingsPerPackage: p.servingsPerPackage == null ? null : Number(p.servingsPerPackage), nutrients, ingredients: typeof p.ingredients === 'string' ? p.ingredients : '', nutriLevel: nl, sourceNote: typeof p.sourceNote === 'string' ? p.sourceNote : 'Sumber belum dicatat.', status: 'imported', ...(typeof p.visualGroup === 'string' && p.visualGroup ? { visualGroup: p.visualGroup } : {}) };
   }
   async function importFile(file) {
     if (!file) return;
@@ -1489,10 +1493,11 @@
       if (!data || !Array.isArray(data.products) || !data.products.length) throw new Error('JSON harus berisi daftar produk yang tidak kosong.');
       const products = data.products.map(validateProduct), ids = new Set();
       for (const p of products) { if (ids.has(p.id)) throw new Error(`ID duplikat: ${p.id}`); ids.add(p.id); }
+      const katalog = M.periksaCadangan(products, data.katalog_v2, SKEMA.validateProduct);
+      const katalogV2 = katalog ?? Object.fromEntries(products.map(p => [p.id, M.migrasiProdukV04(p, todayLocal())]));
       if (!(await konfirmasi({ judul: `Impor ${products.length} produk?`, teks: 'Katalog saat ini akan diganti. Ekspor dulu bila ingin menyimpan salinannya.', ya: 'Impor & ganti', bahaya: true }))) return;
       state.products = products;
-      const v2Impor = data.katalog_v2 && typeof data.katalog_v2 === 'object' ? Object.fromEntries(Object.entries(data.katalog_v2).filter(([id]) => ids.has(id))) : null;
-      lengkapiKatalogV2(v2Impor);
+      state.katalogV2 = katalogV2;
       if (Array.isArray(data.belanja)) { state.belanja = data.belanja; state.keranjangLama = data.keranjang_lama && typeof data.keranjang_lama === 'object' ? data.keranjang_lama : null; }
       else muatBelanja({ basket: data.basket });
       state.consumption = Array.isArray(data.consumption) ? data.consumption.filter(e => e && typeof e === 'object' && typeof e.date === 'string' && e.nutrients && typeof e.nutrients === 'object') : [];

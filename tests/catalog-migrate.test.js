@@ -13,6 +13,26 @@ const N = require('../nutrition.js');
 const V04 = require('./fixtures/katalog-v04-fiktif.json');
 const TGL = '2026-11-07';
 
+test('cadangan bawaan lolos round-trip tanpa mewariskan klaim verifikasi', () => {
+  const data = require('../katalog-bawaan.js').produk;
+  const katalog = Object.fromEntries(data.map(p => [p.id, p]));
+  const products = data.map(p => M.keTampilanV04(p).produk);
+  const salinan = M.periksaCadangan(products, katalog, S.validateProduct);
+  assert.equal(salinan[data[0].id].verifikasi.status, 'belum_diverifikasi');
+  assert.equal(katalog[data[0].id].verifikasi.status, 'terverifikasi');
+  assert.deepEqual(M.periksaCadangan(products, salinan, S.validateProduct), salinan);
+});
+
+test('cadangan dengan angka nol menggantikan null atau ID rekaman salah ditolak', () => {
+  const p = structuredClone(require('../katalog-bawaan.js').produk[4]);
+  const v = M.keTampilanV04(p).produk;
+  p.gizi[0].nilai.sugar.nilai = 9;
+  assert.throws(() => M.periksaCadangan([v], { [p.id]: p }, S.validateProduct), /tidak konsisten/);
+  p.gizi[0].nilai.sugar.nilai = v.nutrients.sugar;
+  assert.throws(() => M.periksaCadangan([{ ...v, nutrients: { ...v.nutrients, sugar: null } }], { [p.id]: p }, S.validateProduct), /tidak konsisten/);
+  assert.throws(() => M.periksaCadangan([v], { [p.id]: { ...p, id: 'id-lain' } }, S.validateProduct), /tidak konsisten/);
+});
+
 test('8 produk v0.4: hasil migrasi sah menurut validator v2 (tanpa galat)', () => {
   for (const p of V04.products) {
     const r = S.validateProduct(M.migrasiProdukV04(p, TGL));

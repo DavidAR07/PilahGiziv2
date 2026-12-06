@@ -485,6 +485,32 @@ try {
     await ctx.close();
   });
 
+  await langkah('cadangan ekspor dapat diimpor kembali; cadangan tidak konsisten tidak menimpa simpanan', async () => {
+    const ctx = await browser.newContext({ acceptDownloads: true, serviceWorkers: 'block' });
+    try {
+      const p = await ctx.newPage();
+      await p.goto(URL0 + '#settings');
+      const [dl] = await Promise.all([p.waitForEvent('download'), p.click('[data-act="export"]')]);
+      const data = JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));
+      const impor = () => p.setInputFiles('#import-input', { name: 'cadangan.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(data)) });
+      const simpanan = () => p.evaluate(() => localStorage.getItem('pilahgizi_v3'));
+      const sebelum = await simpanan();
+      const abc = 'abc-minuman-buah-mangga-250ml';
+      data.katalog_v2[abc].gizi[0].nilai.sugar.nilai = 9;
+      await impor();
+      await p.getByText(/Cadangan tidak konsisten/).waitFor();
+      assert.equal(await simpanan(), sebelum);
+      data.katalog_v2[abc].gizi[0].nilai.sugar.nilai = 18;
+      await impor();
+      await p.click('[data-konfirmasi="ya"]');
+      await p.waitForSelector('.list-row');
+      await p.click(`[data-act="open-product"][data-id="${abc}"]`);
+      assert.match(await p.textContent('.product-head'), /Data impor · belum diperiksa/);
+      await p.reload();
+      assert.match(await p.textContent('.product-head'), /Data impor · belum diperiksa/);
+    } finally { await ctx.close(); }
+  });
+
   await langkah('file repo tertutup (404) & file aplikasi terbuka lewat serve.py', async () => {
     for (const x of ['CLAUDE.md', 'docs/ROADMAP.md', 'tests/ui-asap.test.js', 'package.json']) assert.equal((await fetch(URL0 + x)).status, 404, x);
     for (const x of ['app.js', 'belanja.js', 'gula-sendok.js', 'data/contoh/contoh_label_asli.v2.json']) assert.equal((await fetch(URL0 + x)).status, 200, x);
