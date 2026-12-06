@@ -6,6 +6,8 @@
 /*
 !/index.html
 !/styles.css
+!/manifest.webmanifest
+!/ikon-pilahgizi.svg
 !/*.js
 # Modul v0.6 (profil, acuan gizi, Harian, dan paket) sudah dicakup oleh izin JS root.
 !/models

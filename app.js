@@ -20,6 +20,7 @@
   let institusiTamu = '', hariTren = 7, hariBerat = 30, lanjutPaket = false;
   let fokusLorong = null;
   let rondeGula = [], nomorGula = 0, tebakanGula = [], skorTerbaik = 0;
+  let siapOffline = false, tawaranInstal;
   const ruangAktif = () => profilAktif ? penyimpanan.data.profil[profilAktif] : penyimpanan.data.tamu;
   /* Katalog contoh label asli (Mode Peneliti): disimpan TERPISAH dari katalog utama, tidak pernah ikut
      keranjang, catatan, bandingkan, alternatif, atau galeri. */
@@ -215,7 +216,7 @@
         state.consumption = catatanSah(s.consumption);
         state.focus = legacy ? focusFromLegacyProfile(s.profile) : N.FOCUS_KEYS.includes(s.focus) ? s.focus : 'sugar';
         state.theme = s.theme === 'dark' ? 'dark' : 'light';
-        state.varian = { gula: SDT.varianSah(s.varian_tampilan?.gula) };
+        state.varian = { gula: SDT.varianSah(s.varian_tampilan?.gula), teksBesar: s.varian_tampilan?.teksBesar === true };
         pindahBelanja = muatBelanja(s);
         migrated = legacy;
       } else state.products = copy(produkBawaan);
@@ -242,7 +243,7 @@
       tabelBuavita.sajian_per_kemasan = null;
     }
     try { lengkapiKatalogV2(catatanV2); } catch { state.katalogV2 = catatanV2; }
-    applyTheme(state.theme); persist();
+    applyTheme(state.theme); terapkanTeksBesar(); persist();
     if (migrated) toast('Data versi lama dipindahkan. Profil kondisi kesehatan tidak lagi disimpan; fokus nutrien dipertahankan.');
     if (pindahBelanja) toast(`Keranjang lama dipindahkan ke catatan belanja hari ini (${pindahBelanja} entri, tanggal beli tidak diketahui).`);
   }
@@ -299,6 +300,27 @@
     document.documentElement.dataset.theme = state.theme;
     const b = document.getElementById('theme-toggle'); b.innerHTML = ikon(state.theme === 'dark' ? 'sun' : 'moon');
     document.querySelector('meta[name="theme-color"]').content = state.theme === 'dark' ? '#111914' : '#1c4939';
+  }
+  function terapkanTeksBesar() {
+    document.documentElement.dataset.teksBesar = state.varian.teksBesar ? 'ya' : 'tidak';
+  }
+  function statusOffline() {
+    const label = siapOffline ? 'Siap offline' : 'Belum siap offline';
+    document.getElementById('status-offline').textContent = label;
+    const pengaturan = document.getElementById('status-offline-pengaturan');
+    if (pengaturan) pengaturan.textContent = label;
+  }
+  function periksaOffline() {
+    const worker = navigator.serviceWorker.controller;
+    siapOffline = false; statusOffline();
+    if (!worker) return;
+    const saluran = new MessageChannel();
+    const timeout = setTimeout(() => saluran.port1.close(), 1500);
+    saluran.port1.onmessage = e => {
+      clearTimeout(timeout); saluran.port1.close();
+      if (worker === navigator.serviceWorker.controller) { siapOffline = e.data === true; statusOffline(); }
+    };
+    worker.postMessage('periksa-offline', [saluran.port2]);
   }
 
   /* ---------- navigasi (v0.5.2) ----------
@@ -1684,6 +1706,14 @@
   /* ---------- PENGATURAN & KELOLA KATALOG ---------- */
   function renderSettings() {
     return `${head('Pengaturan')}
+      <section class="card"><h2>Akses dan offline</h2>
+        <label class="check"><input type="checkbox" data-teks-besar ${state.varian.teksBesar ? 'checked' : ''}> Mode teks besar</label>
+        <p><strong id="status-offline-pengaturan">${siapOffline ? 'Siap offline' : 'Belum siap offline'}</strong></p>
+        <p class="hint">Katalog dan halaman utama tersedia setelah disiapkan. Pengunduhan pertama model foto dan tautan sumber eksternal tetap perlu internet.</p>
+        <button class="btn ghost" data-act="instal-app" ${tawaranInstal ? '' : 'hidden'}>Pasang PilahGizi</button>
+        <p class="hint">Jika tombol tidak muncul, coba opsi pasang atau tambahkan ke layar utama dari menu browser.</p>
+        <button class="btn ghost" data-go="nutri-level">Kenali Nutri-Level</button>
+      </section>
       <section class="card"><h3>Nutrien yang disorot</h3><p class="muted">Dipakai di semua halaman untuk angka utama dan pencarian alternatif. Bisa diganti kapan saja.</p>
         ${seg('focus', N.FOCUS_KEYS.map(key => [key, META[key].label]), state.focus)}</section>
       <section class="card"><h3>Gula dalam sendok teh <span class="badge sim">fitur penelitian</span></h3>
@@ -1965,6 +1995,10 @@
     if (pickEl) { state.scan.selectedId = pickEl.dataset.pick; state.scan.manualPick = true; return render(); }
     const el = e.target.closest('[data-act]'); if (!el || !page.contains(el)) return;
     const act = el.dataset.act, id = el.dataset.id;
+    if (act === 'instal-app' && tawaranInstal) {
+      const prompt = tawaranInstal; tawaranInstal = undefined; el.hidden = true;
+      return prompt.prompt().catch(() => toast('Pemasangan belum tersedia dari browser ini.', 'error'));
+    }
     if (act === 'kuis-mulai') {
       const pilihan = L.kuis(state.products);
       if (!pilihan.length) return toast('Dibutuhkan lima produk terverifikasi dengan angka gula per kemasan.', 'error');
@@ -2117,6 +2151,11 @@
     else if (t.id === 'gallery-import') importGallery(t.files?.[0]);
     else if (t.id === 'r-product') state.research.productId = t.value;
     else if (t.dataset && 'sendok' in t.dataset) { state.varian.gula = t.checked ? 'gram+sendok' : 'gram'; persist(); render(); }
+    else if (t.dataset && 'teksBesar' in t.dataset) {
+      state.varian.teksBesar = t.checked;
+      if (!persist()) { state.varian.teksBesar = !t.checked; t.checked = !t.checked; }
+      terapkanTeksBesar();
+    }
     else if (t.id === 'g-uselocal') { state.gallery.useLocal = t.checked; saveLocalGallery(); render(); }
     else if (t.id === 'compare-a') { state.compare.a = t.value; state.compare.b = ''; state.compare.c = ''; state.compare.d = ''; render(); }
     else if (t.id === 'compare-b') { state.compare.b = t.value; render(); }
@@ -2274,8 +2313,18 @@
   load(); muatRiwayat(); muatContohTersimpan(); loadLocalGallery();
   loadShippedGallery().then(() => { if (['scan', 'research', 'settings'].includes(state.page)) render(); });
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname))) {
+    navigator.serviceWorker.addEventListener('controllerchange', periksaOffline);
     navigator.serviceWorker.register('sw.js').catch(() => { /* opsional */ });
+    periksaOffline();
   }
+  window.addEventListener('beforeinstallprompt', e => {
+    e.preventDefault(); tawaranInstal = e;
+    const b = page.querySelector('[data-act="instal-app"]'); if (b) b.hidden = false;
+  });
+  window.addEventListener('appinstalled', () => {
+    tawaranInstal = undefined;
+    const b = page.querySelector('[data-act="instal-app"]'); if (b) b.hidden = true;
+  });
   /* Riwayat awal: muat ulang → pulihkan entri; link langsung (mis. #compare, #product/…) → isi rantai induk
      (Scan → Katalog → Produk) agar Kembali pertama tetap di dalam situs. */
   try { if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; } catch { /* abaikan */ }

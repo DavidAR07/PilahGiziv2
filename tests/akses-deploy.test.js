@@ -81,7 +81,7 @@ test('serve.py: tidak ada file repo yang lolos di luar daftar izin', { skip: !ad
   if (!repo.length) return t.skip('git tidak tersedia');
   const { port, proc } = await jalankanServer();
   t.after(() => proc.kill());
-  const izinPola = [/^index\.html$/, /^styles\.css$/, /^[^/]+\.js$/, /^models\//, /^vendor\//, /^data\/contoh\//, /^vercel\.json$/];
+  const izinPola = [/^index\.html$/, /^styles\.css$/, /^manifest\.webmanifest$/, /^ikon-pilahgizi\.svg$/, /^[^/]+\.js$/, /^models\//, /^vendor\//, /^data\/contoh\//, /^vercel\.json$/];
   for (const f of repo) {
     if (!fs.existsSync(path.join(ROOT, f))) continue;
     const diharapkan = izinPola.some(r => r.test(f)) ? 200 : 404;
