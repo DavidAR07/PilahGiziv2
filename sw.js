@@ -2,7 +2,8 @@
    - File inti aplikasi: isi cache saat instalasi, lalu layani dari cache.
    - Model & runtime (models/*.onnx, vendor/): cache dulu, karena besar dan jarang berubah.
    Naikkan CACHE saat aplikasi, data bawaan, model, atau runtime berubah. */
-const CACHE = 'pilahgizi-v0.7.0-r4';
+const CACHE = 'pilahgizi-v0.7.0-r5';
+const GALERI = new URL('models/gallery.json', self.registration.scope).href;
 const HEAVY = [/\/models\/.*\.onnx$/, /\/vendor\//];
 const SHELL = ['index.html', 'styles.css', 'manifest.webmanifest', 'ikon-pilahgizi.svg',
   'nutrition.js', 'navigasi.js', 'ux-bantu.js', 'riwayat.js', 'belanja.js', 'bagikan.js', 'gula-sendok.js',
@@ -31,6 +32,17 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET' || url.origin !== location.origin) return;
   if (req.mode === 'navigate' && (url.pathname === new URL(self.registration.scope).pathname || url.href.split('?')[0] === SHELL[0])) {
     e.respondWith(caches.open(CACHE).then(async c => (await c.match(SHELL[0])) || fetch(req)));
+  } else if (url.href === GALERI) {
+    e.respondWith((async () => {
+      const cache = await caches.open(CACHE);
+      let terbaru;
+      try { terbaru = await fetch(req); } catch { /* gunakan salinan offline */ }
+      if (terbaru?.ok) {
+        await cache.put(req, terbaru.clone());
+        return terbaru;
+      }
+      return (await cache.match(req)) || terbaru || Response.error();
+    })());
   } else if (SHELL.includes(url.href) || HEAVY.some(r => r.test(url.pathname))) {
     e.respondWith(caches.open(CACHE).then(async c => (await c.match(req)) || fetch(req).then(res => { if (res.ok) c.put(req, res.clone()); return res; })));
   }

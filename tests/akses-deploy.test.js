@@ -11,6 +11,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const http = require('http');
+const vm = require('vm');
 const { spawn, execFileSync } = require('child_process');
 
 const ROOT = path.join(__dirname, '..');
@@ -54,6 +55,31 @@ function fileAplikasi() {
 function fileRepo() {
   try { return execFileSync('git', ['ls-files'], { cwd: ROOT, encoding: 'utf8' }).split('\n').filter(Boolean); } catch { return []; }
 }
+
+test('SW memvalidasi ulang galeri walau cache sudah terisi, lalu memakai salinan baru saat offline', async () => {
+  const url = 'http://localhost/models/gallery.json';
+  const simpanan = new Map([[url, new Response('lama')]]);
+  const cache = { match: req => simpanan.get(req.url), put: (req, res) => simpanan.set(req.url, res) };
+  const event = {};
+  let offline = false;
+  vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8'), {
+    URL, Response, location: { origin: 'http://localhost' }, caches: { open: async () => cache },
+    self: { registration: { scope: 'http://localhost/' }, addEventListener: (jenis, fn) => { event[jenis] = fn; } },
+    fetch: async req => {
+      assert.equal(req.cache, 'no-cache');
+      if (offline) throw new Error('offline');
+      return new Response('baru');
+    }
+  });
+  const baca = () => {
+    let hasil;
+    event.fetch({ request: new Request(url, { cache: 'no-cache' }), respondWith: r => { hasil = r; } });
+    return hasil.then(r => r.text());
+  };
+  assert.equal(await baca(), 'baru');
+  offline = true;
+  assert.equal(await baca(), 'baru');
+});
 
 test('salinan contoh label untuk aplikasi identik dengan data/contoh_label_asli/', () => {
   const a = fs.readFileSync(path.join(ROOT, 'data/contoh_label_asli/contoh_label_asli.v2.json'), 'utf8');
