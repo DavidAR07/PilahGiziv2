@@ -2103,7 +2103,10 @@
     if (segEl && page.contains(segEl)) {
       const v = segEl.dataset.value, name = segEl.dataset.seg;
       if (name === 'focus') {
-        if (state.page === 'compare' && state.compare.nutrien) state.compare.nutrien = v;
+        if (state.page === 'compare' && state.compare.nutrien) {
+          state.compare.nutrien = v;
+          simpanEntriKini();
+        }
         else { state.focus = v; persist(); }
       }
       else if (name === 'portion') state.portion.mode = v;

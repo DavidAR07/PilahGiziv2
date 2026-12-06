@@ -803,10 +803,12 @@ try {
         await p.click('.lorong-pilihan [data-value="sodium"]');
         await p.locator('.lorong-pilihan [data-act="compare-pair"]').first().click();
         await cocok('.table.compare tr.hl th', /Natrium/);
+        await p.click('.focus-switch [data-value="carbs"]');
+        await cocok('.table.compare tr.hl th', /Karbohidrat/);
         await p.goBack();
         await cocok('.focus-switch .on', /Gula/);
         await p.goForward();
-        await cocok('.table.compare tr.hl th', /Natrium/);
+        await cocok('.table.compare tr.hl th', /Karbohidrat/);
         await buka('#product/nabati-wafer-richeese-keju-35g');
         await cocok('.lorong-sajian', /2,5 sajian/);
         await buka('#product/tictac-sapi-panggang-80g');
