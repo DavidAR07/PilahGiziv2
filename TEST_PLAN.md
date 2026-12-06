@@ -1,11 +1,14 @@
 # Rencana Uji PilahGizi v0.5.0
 
+## Regresi hasil audit (390 dan 1280 px)
+- Profil baru: label pencarian dan produk pertama tampak tanpa menggulir; foto opsional, tidak memuat model. Dengan galeri lokal aktif, pemindaian tetap berfungsi.
+- Bandingkan ABC Mangga dengan Buavita Mangga: centang hanya per 100 ml; per sajian 18 dan 20 g, per kemasan 22,5 dan 20 g, tanpa centang.
+- ABC menampilkan 1 sajian tercetak dan 1,25 ekuivalen hitungan; Buavita menampilkan basis 1 kemasan. Garuda memisahkan dua jenis pernyataan alergen; Buavita tidak menyatakan bebas alergen bila data kosong.
+- Cadangan yang diekspor dapat diimpor kembali, tetapi tampil “Data impor · belum diperiksa”. Bila ID atau angka gizi v0.4/v2 berbeda, berkas ditolak dan simpanan tidak berubah.
+- Dialog Catat: Tab dari Simpan kembali ke Tutup; Shift+Tab dari Tutup kembali ke Simpan; Esc dan Back mengembalikan fokus ke pemicu.
+
 ## Otomatis
-- `node --test tests/*.test.js`: 144 unit test, juga dijalankan CI di Node 20 & 22. Rinciannya:
-  - nutrition 17, recognition 13;
-  - catalog-schema 36, ingredient-parser 36, pembekuan 1;
-  - consistency-check 11, ingredient-dictionary 14, catalog-migrate 10;
-  - ui-asap 6 (app.js di DOM tiruan; bukan uji browser).
+- `npm test`: uji unit, juga dijalankan CI di Node 20 & 22. `ui-asap.test.js` memeriksa app.js di DOM tiruan; uji Chromium terpisah lewat `npm run test:browser`.
 - `node tools/cek_konsistensi.js`: data web v2 → 2 galat · 3 peringatan (temuan sumber yang sudah diketahui).
 - `node tools/evaluasi_pemecah.js`: skor pemecah. Laporan SET PENGEMBANGAN bukan angka gate. Gate pemecah (akurasi persis ≥ 90% dan diam_diam ≤ 2%) hanya diukur sekali pada set tertahan label fisik, setelah tag `pemecah-beku-v1` (§10.7 `docs/data_dictionary.md`).
 - `node tools/validasi_katalog.js data/contoh_label_asli/contoh_label_asli.v2.json tests/fixtures/katalog_fiktif.json`: harus 0 galat. Per 2026-11-07: contoh v2 16 produk · 0 galat · 22 peringatan · 6 info; FIKTIF 1 produk · 0 · 0.

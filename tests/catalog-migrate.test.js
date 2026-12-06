@@ -33,6 +33,14 @@ test('cadangan dengan angka nol menggantikan null atau ID rekaman salah ditolak'
   assert.throws(() => M.periksaCadangan([v], { [p.id]: { ...p, id: 'id-lain' } }, S.validateProduct), /tidak konsisten/);
 });
 
+test('cadangan v0.4 tanpa jumlah sajian tidak harus memuat padanan hasil hitung', () => {
+  const p = { ...V04.products[0], servingsPerPackage: null };
+  const v2 = M.migrasiProdukV04(p, TGL);
+  const katalog = { [p.id]: v2 };
+  assert.deepEqual(M.periksaCadangan([p], katalog, S.validateProduct), katalog);
+  assert.throws(() => M.periksaCadangan([{ ...p, servingsPerPackage: 3 }], katalog, S.validateProduct), /tidak konsisten/);
+});
+
 test('8 produk v0.4: hasil migrasi sah menurut validator v2 (tanpa galat)', () => {
   for (const p of V04.products) {
     const r = S.validateProduct(M.migrasiProdukV04(p, TGL));

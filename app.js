@@ -370,7 +370,12 @@
   }
   function render() {
     const active = state.page === 'product' ? tabProduk : TABS[state.page];
-    document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.go === active));
+    document.querySelectorAll('.tab').forEach(t => {
+      const kini = t.dataset.go === active;
+      t.classList.toggle('active', kini);
+      if (kini) t.setAttribute('aria-current', 'page');
+      else t.removeAttribute('aria-current');
+    });
     const views = { scan: renderScan, product: renderProduct, catalog: renderCatalog, compare: renderCompare, basket: renderBasket, daily: renderDaily, settings: renderSettings, research: renderResearch };
     // Kolom teks yang sedang diketik tetap fokus (dan kursornya tetap) setelah render ulang, mis. saat hasil model tiba.
     const a = document.activeElement;
@@ -388,6 +393,7 @@
   function empty(icon, title, text, action = '') {
     return `<div class="empty"><div class="empty-ico">${icon}</div><strong>${title}</strong><p>${text}</p>${action}</div>`;
   }
+  const IKON_TAMBAH = '<svg class="ikon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
 
   /* ---------- GALERI & PENGENALAN VISUAL ---------- */
   const R = window.PGRecognition;
@@ -480,7 +486,7 @@
   }
   function candidatesMarkup() {
     const list = state.products.filter(p => matches(p, state.scan.query));
-    if (!list.length) return empty('⌕', 'Produk tidak ditemukan', 'Coba kata kunci lain, atau tambahkan produknya ke katalog.', '<button type="button" class="btn primary" data-act="tambah-produk">＋ Tambah produk ke katalog</button>');
+    if (!list.length) return empty('⌕', 'Produk tidak ditemukan', 'Coba kata kunci lain, atau tambahkan produknya ke katalog.', `<button type="button" class="btn primary" data-act="tambah-produk">${IKON_TAMBAH} Tambah produk ke katalog</button>`);
     return list.map(p => pickRow(p)).join('');
   }
   function mlMarkup() {
@@ -517,7 +523,7 @@
     const s = state.scan, ag = activeGallery();
     const photo = s.fileUrl
       ? `<div class="photo"><img src="${s.fileUrl}" alt="Foto kemasan yang diunggah"><div class="photo-meta"><span>${esc(s.fileName)}</span>${qualityChips()}<div class="row"><button class="btn sm ghost" data-act="choose-photo">Foto ulang</button><button class="btn sm ghost" data-act="clear-photo">Hapus</button></div></div></div>`
-      : `<button type="button" class="drop" id="drop" data-act="choose-photo"><span class="drop-ico">＋</span><strong>Ambil atau unggah foto</strong><small>Bagian depan, satu produk, memenuhi bingkai, terang</small></button>`;
+      : `<button type="button" class="drop" id="drop" data-act="choose-photo"><span class="drop-ico">${IKON_TAMBAH}</span><strong>Ambil atau unggah foto</strong><small>Bagian depan, satu produk, memenuhi bingkai, terang</small></button>`;
     const sel = byId(s.selectedId);
     const hasMl = state.vision.status === 'done' && state.vision.result;
     const foto = `<section class="card"><div class="step">${ag ? '<span>1</span>Foto kemasan' : 'Foto opsional · hanya cek kualitas'}</div>
@@ -812,7 +818,7 @@
         <div data-porsi="insight">${state.portion.mode !== 'serving' ? servingInsight(p) : ''}</div>
         ${p.contoh ? '<p class="hint warn-text">Produk contoh dari web (belum diverifikasi): tidak bisa dicatat, dimasukkan keranjang, atau dibandingkan.</p>' : `<div class="row actions">
           <button class="btn primary" data-act="log" data-id="${esc(p.id)}">Catat yang kumakan</button>
-          <button class="btn ghost" data-act="add-basket" data-id="${esc(p.id)}">＋ Keranjang</button>
+          <button class="btn ghost" data-act="add-basket" data-id="${esc(p.id)}">${IKON_TAMBAH} Keranjang</button>
           <button class="btn ghost" data-act="compare-from" data-id="${esc(p.id)}">⇄ Bandingkan</button>
           <button class="btn ghost" data-act="scan-lain">◎ Scan produk lain</button>
         </div>`}
@@ -855,10 +861,10 @@
     let items = state.products.filter(p => matches(p, state.catalog.q));
     if (state.catalog.cat !== 'Semua') items = items.filter(p => p.category === state.catalog.cat);
     const k = state.focus;
-    if (!state.products.length) return empty('▤', 'Katalog kosong', 'Tambahkan produk dari label kemasan.', '<button type="button" class="btn primary" data-act="tambah-produk">＋ Tambah produk</button>');
+    if (!state.products.length) return empty('▤', 'Katalog kosong', 'Tambahkan produk dari label kemasan.', `<button type="button" class="btn primary" data-act="tambah-produk">${IKON_TAMBAH} Tambah produk</button>`);
     if (!items.length) return empty('⌕', 'Tidak ada hasil', 'Tidak ada produk yang cocok dengan kata kunci atau kategori ini.', '<button type="button" class="btn primary" data-act="katalog-reset">Tampilkan semua produk</button>');
     return `<div class="list">${items.map(p => `<button type="button" class="list-row" data-act="open-product" data-id="${esc(p.id)}">
-      <span class="list-main"><strong>${esc(fullName(p))}</strong><small>${esc(p.brand)} · ${fmt(p.packageSize, 0)} ${esc(unit(p))}${p.status === 'verified' ? '' : p.status === 'demo' ? ' · simulasi' : ' · belum diverifikasi'}</small></span>
+      <span class="list-main"><strong>${esc(fullName(p))}</strong><small>${esc(p.brand)} · ${fmt(p.packageSize, 0)} ${esc(unit(p))}${p.status === 'verified' ? '' : p.status === 'imported' ? ' · Data impor · belum diperiksa' : p.status === 'demo' ? ' · simulasi' : ' · belum diverifikasi'}</small></span>
       <span class="list-val"><b>${val(N.perPackage(p, k), k)}</b><small>${META[k].label.toLowerCase()}/kemasan</small></span></button>`).join('')}</div>`;
   }
   function renderCatalog() {
@@ -1037,7 +1043,7 @@
     const kl = state.keranjangLama;
     const catatanLama = kl && kl.tidakDipindah && kl.tidakDipindah.length ? `<p class="hint warn-text">${kl.tidakDipindah.length} isi keranjang lama tidak dipindahkan karena produknya tidak ada di katalog: ${esc(kl.tidakDipindah.map(x => x.productId).join(', '))}. Data aslinya tetap tersimpan.</p>` : '';
     const list = entries.length ? entries.map(belanjaRow).join('') : empty('▣', 'Belum ada belanja di tanggal ini', 'Catat belanja dari halaman produk dengan tombol ＋ Keranjang.', '<button class="btn primary" data-go="catalog">Buka katalog</button>');
-    return `${head('Keranjang', 'Catatan belanja per tanggal: yang kamu beli, bukan yang kamu makan.', '<button class="btn primary" data-go="catalog">＋ Catat belanja</button>')}
+    return `${head('Keranjang', 'Catatan belanja per tanggal: yang kamu beli, bukan yang kamu makan.', `<button class="btn primary" data-go="catalog">${IKON_TAMBAH} Catat belanja</button>`)}
       <div class="date-nav"><button class="icon-btn" data-act="beli-day" data-d="-1" aria-label="Hari sebelumnya">‹</button><input type="date" id="belanja-date" value="${esc(d)}" aria-label="Pilih tanggal belanja"><span>${esc(longDate(d))}</span><button class="icon-btn" data-act="beli-day" data-d="1" aria-label="Hari berikutnya">›</button><button type="button" class="btn ghost sm hari-ini" data-act="beli-today" ${d === todayLocal() ? 'disabled' : ''}>Hari ini</button></div>
       <div class="grid-2"><section class="card"><h3>${entries.length ? `${r.count} kemasan` : 'Belanja'}</h3>${list}${catatanLama}</section>
       <section class="card"><h3>Total belanja tanggal ini</h3>${totalLines(r)}<p class="hint">Dihitung dari data katalog saat belanja dicatat. Kalau ada produk yang tidak mencantumkan suatu nutrien, totalnya ditandai tidak lengkap, bukan dianggap nol.</p></section></div>
@@ -1051,21 +1057,21 @@
     const t = N.dailyTotals(entries);
     const tile = key => `<div class="tile ${key === state.focus ? 'hl' : ''}"><small>${META[key].label}</small><strong>${t[key] === null ? 'Tidak lengkap' : val(t[key], key)}</strong>${key === 'sugar' ? sendokMarkup(t[key], false, true) : ''}${refBar(key, t[key], 'short')}</div>`;
     const list = entries.length ? entries.map(e => `<div class="entry"><div><strong>${esc(e.productName || 'Produk')}</strong><small>${fmt(e.amount)} ${esc(e.unit)}${e.belanjaId ? ' · dari keranjangku' : ''}</small></div><div class="entry-val">${val(e.nutrients?.[state.focus] ?? null, state.focus)}<button class="text-btn danger" data-act="del-entry" data-id="${esc(e.id)}">Hapus</button></div></div>`).join('')
-      : empty('◷', 'Belum ada catatan', 'Catat makanan atau minuman yang benar-benar kamu konsumsi.', '<button type="button" class="btn primary" data-act="log">＋ Catat yang kumakan</button>');
-    return `${head('Catatan harian', 'Yang benar-benar kamu makan atau minum. Terpisah dari keranjang.', '<button class="btn primary" data-act="log">＋ Catat</button>')}
+      : empty('◷', 'Belum ada catatan', 'Catat makanan atau minuman yang benar-benar kamu konsumsi.', `<button type="button" class="btn primary" data-act="log">${IKON_TAMBAH} Catat yang kumakan</button>`);
+    return `${head('Catatan harian', 'Yang benar-benar kamu makan atau minum. Terpisah dari keranjang.', `<button class="btn primary" data-act="log">${IKON_TAMBAH} Catat</button>`)}
       <div class="date-nav"><button class="icon-btn" data-act="day" data-d="-1" aria-label="Hari sebelumnya">‹</button><input type="date" id="daily-date" value="${esc(d)}" aria-label="Pilih tanggal"><span>${esc(longDate(d))}</span><button class="icon-btn" data-act="day" data-d="1" aria-label="Hari berikutnya">›</button><button type="button" class="btn ghost sm hari-ini" data-act="day-today" ${d === todayLocal() ? 'disabled' : ''}>Hari ini</button></div>
       <section class="card"><div class="tiles">${N.KEYS.map(tile).join('')}</div><p class="hint">Bilah = perkiraan terhadap batas harian dewasa (Permenkes 30/2013). Bukan target pribadi atau penilaian medis.</p></section>
       <section class="card"><h3>${entries.length} catatan</h3>${list}</section>`;
   }
 
   /* ---------- SHEET: catat konsumsi ---------- */
-  function openLogSheet(productId) {
+  function openLogSheet(productId, pemicu) {
     const p = byId(productId) || byId(state.productId) || state.products[0];
     if (!p) return toast('Katalog kosong.', 'error');
     const amount = state.page === 'product' && p.id === state.productId ? portionAmount(p) : Number(p.servingSize);
-    state.sheet = { kind: 'log', sumber: 'katalog', hari: 14, belanjaId: null, productId: p.id, amount: amount || Number(p.servingSize), date: state.page === 'daily' ? state.dailyDate : todayLocal(), lockProduct: state.page === 'product' };
+    state.sheet = { kind: 'log', pemicu, sumber: 'katalog', hari: 14, belanjaId: null, productId: p.id, amount: amount || Number(p.servingSize), date: state.page === 'daily' ? state.dailyDate : todayLocal(), lockProduct: state.page === 'product' };
     renderSheet(); bukaLembar();
-    setTimeout(() => sheet.querySelector('#log-amount')?.focus(), 50);
+    sheet.querySelector('#log-amount')?.focus();
   }
   /** Entri belanja yang dipilih di tab "Dari keranjangku" (null bila tidak ada). */
   function belanjaSheet() { const s = state.sheet; return s && s.belanjaId ? belanjaSah().find(e => e.id === s.belanjaId) || null : null; }
@@ -1141,7 +1147,14 @@
     const s = state.sheet;
     state.sheet = null; sheetBackdrop.hidden = true; sheet.innerHTML = '';
     document.body.classList.remove('lembar-terbuka');
-    const selesai = () => { if (s && s.kind === 'konfirmasi' && typeof s.selesai === 'function') s.selesai(!!opsi.ya); if (opsi.lalu) opsi.lalu(); };
+    const selesai = () => {
+      if (s?.kind === 'konfirmasi' && typeof s.selesai === 'function') s.selesai(!!opsi.ya);
+      if (opsi.lalu) opsi.lalu();
+      if (s?.pemicu && !state.sheet) {
+        const tujuan = s.pemicu.isConnected ? s.pemicu : page.querySelector('[data-act="log"]');
+        tujuan?.focus();
+      }
+    };
     const adaEntri = lembarDiRiwayat; lembarDiRiwayat = false;
     if (adaEntri && !opsi.dariPop) navIdx = Math.max(0, navIdx - 1);
     if (adaEntri && !opsi.dariPop && !opsi.tanpaRiwayat && typeof history.back === 'function') {
@@ -1230,8 +1243,8 @@
         </div>
         <input type="file" id="enroll-input" accept="image/jpeg,image/png,image/webp" multiple hidden>
         <input type="file" id="unknown-input" accept="image/jpeg,image/png,image/webp" multiple hidden>
-        <div class="row"><button class="btn primary" data-act="g-enroll" ${rs.busy ? 'disabled' : ''}>＋ Tambah foto produk ini</button>
-          <button class="btn ghost" data-act="g-unknown" ${rs.busy ? 'disabled' : ''}>＋ Foto produk di luar katalog (${g.unknowns.length})</button>
+        <div class="row"><button class="btn primary" data-act="g-enroll" ${rs.busy ? 'disabled' : ''}>${IKON_TAMBAH} Tambah foto produk ini</button>
+          <button class="btn ghost" data-act="g-unknown" ${rs.busy ? 'disabled' : ''}>${IKON_TAMBAH} Foto produk di luar katalog (${g.unknowns.length})</button>
           ${g.unknowns.length ? '<button class="text-btn danger" data-act="g-clear-unknown">Hapus foto luar katalog</button>' : ''}</div>
         ${rs.progress ? `<div class="ml-box busy"><span class="spinner" aria-hidden="true"></span>${esc(rs.progress)}</div>` : ''}
         <div class="table-wrap"><table class="table gtable"><thead><tr><th>Produk</th><th>Foto</th><th>Kemasan</th><th>Sesi</th><th>Contoh</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
@@ -1570,7 +1583,7 @@
       const f = document.getElementById('form-katalog');
       if (f) { f.open = true; f.scrollIntoView?.({ block: 'start' }); document.getElementById('f-brand')?.focus({ preventScroll: true }); }
     }
-    else if (act === 'log') openLogSheet(id);
+    else if (act === 'log') openLogSheet(id, el);
     else if (act === 'compare-from') { state.compare.a = id; state.compare.b = ''; go('compare', { dari: id }); }
     else if (act === 'compare-swap') {
       const c = state.compare, a = byId(c.a), b = byId(c.b);
@@ -1716,7 +1729,18 @@
     } });
   });
   sheetBackdrop.addEventListener('click', e => { if (e.target === sheetBackdrop) closeSheet(); });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && state.sheet) closeSheet(); });
+  document.addEventListener('keydown', e => {
+    if (!state.sheet) return;
+    if (e.key === 'Escape') { e.preventDefault(); closeSheet(); return; }
+    if (state.sheet.kind !== 'log' || e.key !== 'Tab') return;
+    const kontrol = Array.from(sheet.querySelectorAll('button:not(:disabled), input:not(:disabled), select:not(:disabled)'))
+      .filter(el => el.tabIndex >= 0 && el.getClientRects().length);
+    const awal = kontrol[0], akhir = kontrol.at(-1), aktif = document.activeElement;
+    if (!sheet.contains(aktif) || (e.shiftKey ? aktif === awal : aktif === akhir)) {
+      e.preventDefault();
+      (e.shiftKey ? akhir : awal)?.focus();
+    }
+  });
   document.getElementById('theme-toggle').addEventListener('click', () => { applyTheme(state.theme === 'dark' ? 'light' : 'dark'); persist(); });
   document.getElementById('import-input').addEventListener('change', e => importFile(e.target.files?.[0]));
 

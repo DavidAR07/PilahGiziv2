@@ -265,7 +265,7 @@ test('Mode Peneliti: muat contoh label asli sebagai katalog TERPISAH; badge, "�
   assert.equal(app.store.get('pilahgizi_v3'), utamaSebelum);
   const setelahHapus = app.pindah('#product/real-koala-march-strawberry-37g');
   assert.ok(!/Contoh dari web/.test(setelahHapus), 'produk contoh tidak bisa dibuka lagi');
-  assert.match(setelahHapus, /Kenali produkmu/, 'kembali ke halaman Scan');
+  assert.match(setelahHapus, /id="scan-search"/, 'kembali ke halaman Scan');
 });
 
 test('v0.5.1 riwayat: buka dari Scan & Katalog → "Terakhir dilihat" di halaman Scan; hapus riwayat', async () => {
@@ -277,7 +277,8 @@ test('v0.5.1 riwayat: buka dari Scan & Katalog → "Terakhir dilihat" di halaman
   app.aksi('open-product', 'fixture-mi-instan');
   const html = app.pindah('#scan');
   assert.match(html, /Terakhir dilihat/);
-  assert.ok(html.indexOf('Mi Instan') < html.indexOf('Teh Lemon'), 'terbaru di depan');
+  const riwayat = html.slice(html.indexOf('class="recent"'));
+  assert.ok(riwayat.indexOf('Mi Instan') < riwayat.indexOf('Teh Lemon'), 'terbaru di depan');
   const simpan = JSON.parse(app.store.get('pilahgizi_riwayat_v1'));
   assert.deepEqual(simpan.map(e => e.productId), ['fixture-mi-instan', 'fixture-teh-lemon']);
   assert.ok(!('riwayat' in app.simpanan()), 'riwayat tidak masuk data app/ekspor');
@@ -415,7 +416,7 @@ test('v0.5.2 Scan produk lain: foto & kandidat lama dikosongkan, pemilih foto di
   app.aksi('confirm-scan');
   app.aksi('scan-lain');
   assert.equal(diklik, 1);
-  assert.match(app.els.page.innerHTML, /Kenali produkmu/);
+  assert.match(app.els.page.innerHTML, /id="scan-search"/);
   assert.match(app.els.page.innerHTML, /Pilih produk dulu/, 'pilihan lama dikosongkan');
 });
 

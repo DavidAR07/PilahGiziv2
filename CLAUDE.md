@@ -76,6 +76,8 @@ Deploy: push ke GitHub → Vercel men-deploy otomatis (paket Hobby, non-komersia
 - Jangan commit foto mentah, foto pengguna, atau bobot `.pth`/`.pt` (lihat `.gitignore`). **Foto mentah disimpan di `data/raw/` dan tidak pernah di-commit**; foto peserta di `data/foto_pengguna/`, dataset di `data/dataset_*/`.
 
 ## Status saat ini (7 Des 2026)
+- Perbaikan audit: pencarian didahulukan saat galeri kosong, centang Bandingkan hanya per 100 g/ml, dan basis label serta pernyataan alergen terpisah di Produk.
+- Cadangan v0.4/v2 yang tidak konsisten ditolak sebelum mengganti katalog. Impor ditandai belum diperiksa. Dialog Catat menahan dan memulihkan fokus.
 - Katalog bawaan: delapan produk dari kemasan fisik. Perbedaan isi bersih dan jumlah sajian untuk Nabati Richeese dan ABC Mangga dicatat tanpa mengubah angka label.
 - Tanpa galeri lokal aktif yang cocok dengan ID katalog, Scan hanya menampilkan foto, memeriksa kualitasnya, dan menawarkan pilihan manual. Tidak ada kandidat otomatis atau unduhan model.
 - Katalog dan gambar fiktif sebelumnya dipakai hanya sebagai fixture uji. Gate penilaian pemecah belum lulus; delapan label ini tidak digunakan untuk mengukur gate.

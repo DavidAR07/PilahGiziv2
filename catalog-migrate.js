@@ -160,7 +160,10 @@
       if (validasi(rekaman).galat.length) throw new Error(`Rekaman katalog v2 tidak sah untuk produk ${id}.`);
       const { produk: v, tabelDipakai } = keTampilanV04(rekaman);
       const bidang = ['brand', 'name', 'variant', 'category', 'packageSize', 'packageUnit', 'nutriLevel'];
-      if (tabelDipakai) bidang.push('servingSize', 'servingUnit', 'servingsPerPackage');
+      if (tabelDipakai) {
+        bidang.push('servingSize', 'servingUnit');
+        if (tabelDipakai.sajian_per_kemasan != null || p.servingsPerPackage != null) bidang.push('servingsPerPackage');
+      }
       if (bidang.some(k => p[k] !== v[k]) || p.ingredients.trim() !== v.ingredients.trim() ||
           KUNCI_V04.some(k => p.nutrients[k] !== v.nutrients[k])) gagal(id);
       return [id, rekaman.verifikasi.status === 'terverifikasi'

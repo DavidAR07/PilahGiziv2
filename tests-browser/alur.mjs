@@ -26,7 +26,7 @@ async function langkah(nama, fn) {
   catch (err) { gagal++; hasil.push(`✖ ${nama}\n    ${String(err.message).split('\n').slice(0, 4).join('\n    ')}`); }
 }
 async function tungguServer() {
-  for (let i = 0; i < 60; i++) { try { const r = await fetch(URL0); if (r.ok) return; } catch { /* belum */ } await new Promise(r => setTimeout(r, 100)); }
+  for (let i = 0; i < 60; i++) { try { const r = await fetch(URL0, { method: 'HEAD' }); if (r.ok) return; } catch { /* belum */ } await new Promise(r => setTimeout(r, 100)); }
   throw new Error('serve.py tidak menyala');
 }
 /** Tidak ada gulir horizontal pada halaman. */
@@ -162,6 +162,25 @@ try {
       assert.doesNotMatch(await p.textContent('.product-head'), /Label: 1 sajian/);
     });
 
+    await langkah(`[${w}px] Catat menahan Tab dan Shift+Tab, lalu Esc dan Back memulihkan fokus`, async () => {
+      await buka('#product/abc-minuman-buah-mangga-250ml');
+      const pemicu = p.locator('.actions [data-act="log"]');
+      const aktif = () => p.locator(':focus');
+      await pemicu.click();
+      assert.equal(await aktif().getAttribute('id'), 'log-amount');
+      await p.locator('#log-form [type="submit"]').focus();
+      await p.keyboard.press('Tab');
+      assert.equal(await aktif().getAttribute('aria-label'), 'Tutup');
+      await p.keyboard.press('Shift+Tab');
+      assert.equal(await aktif().getAttribute('type'), 'submit');
+      await p.keyboard.press('Escape');
+      await p.waitForFunction(() => document.activeElement?.matches('.actions [data-act="log"]'));
+      await pemicu.click();
+      await p.goBack();
+      await p.waitForFunction(() => document.activeElement?.matches('.actions [data-act="log"]'));
+      assert.equal(await p.locator('.tab[aria-current="page"]').count(), 1);
+    });
+
     await langkah(`[${w}px] Pernyataan alergen memisahkan kandungan, peralatan bersama, dan data kosong`, async () => {
       await buka('#product/garuda-pilus-sapi-panggang-80g');
       const alergen = p.getByRole('region', { name: 'Pernyataan alergen pada kemasan' });
@@ -172,6 +191,7 @@ try {
     });
 
     await langkah(`[${w}px] L5 Bagikan gambar: navigator.share dengan file bila didukung`, async () => {
+      await buka('#compare');
       await p.evaluate(() => {
         window.__dibagikan = null;
         Object.defineProperty(navigator, 'canShare', { configurable: true, value: d => Array.isArray(d.files) && d.files.length === 1 });
@@ -310,6 +330,8 @@ try {
       assert.match(await p.textContent('.footer'), /Katalog bawaan bersumber dari label kemasan/);
       const cari = p.getByLabel('Cari produk', { exact: true });
       assert.ok((await cari.boundingBox()).y < 390, 'pencarian muncul sebelum menggulir');
+      const pertama = await p.locator('#pick-list .pick').first().boundingBox();
+      assert.ok(pertama.y + pertama.height < 760, 'produk pertama muncul sebelum menggulir');
       assert.match(await p.textContent('.grid-2 > section:nth-child(2) .step'), /Foto opsional · hanya cek kualitas/);
       await p.setInputFiles('#photo-input', fotoUji);
       await p.waitForSelector('.photo img');
@@ -503,8 +525,9 @@ try {
       data.katalog_v2[abc].gizi[0].nilai.sugar.nilai = 18;
       await impor();
       await p.click('[data-konfirmasi="ya"]');
-      await p.waitForSelector('.list-row');
-      await p.click(`[data-act="open-product"][data-id="${abc}"]`);
+      const baris = p.locator(`[data-act="open-product"][data-id="${abc}"]`);
+      assert.match(await baris.innerText(), /Data impor · belum diperiksa/);
+      await baris.click();
       assert.match(await p.textContent('.product-head'), /Data impor · belum diperiksa/);
       await p.reload();
       assert.match(await p.textContent('.product-head'), /Data impor · belum diperiksa/);
@@ -512,8 +535,13 @@ try {
   });
 
   await langkah('file repo tertutup (404) & file aplikasi terbuka lewat serve.py', async () => {
-    for (const x of ['CLAUDE.md', 'docs/ROADMAP.md', 'tests/ui-asap.test.js', 'package.json']) assert.equal((await fetch(URL0 + x)).status, 404, x);
-    for (const x of ['app.js', 'belanja.js', 'gula-sendok.js', 'data/contoh/contoh_label_asli.v2.json']) assert.equal((await fetch(URL0 + x)).status, 200, x);
+    const status = async x => {
+      const r = await fetch(URL0 + x);
+      await r.arrayBuffer();
+      return r.status;
+    };
+    for (const x of ['CLAUDE.md', 'docs/ROADMAP.md', 'tests/ui-asap.test.js', 'package.json']) assert.equal(await status(x), 404, x);
+    for (const x of ['app.js', 'belanja.js', 'gula-sendok.js', 'data/contoh/contoh_label_asli.v2.json']) assert.equal(await status(x), 200, x);
   });
 } finally {
   await browser.close();
