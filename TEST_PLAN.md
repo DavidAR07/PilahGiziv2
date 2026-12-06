@@ -30,7 +30,15 @@
 - Uji browser (Chromium, 1280 px dan 390 px) untuk skenario 1–18: lolos saat paket dibuat.
 - Uji ML end-to-end dengan CSP aktif: daftar 112 foto lewat UI → evaluasi → ekspor galeri → scan 48 foto uji + 30 produk asing di konteks browser baru. Hasil: 0 salah terima, 1/30 produk asing diterima.
 
-## Manual
+## Katalog fisik: cek rilis 7 Desember 2026
+
+- Pada profil baru, Katalog memuat delapan produk dan tidak menampilkan produk simulasi. Halaman produk menampilkan sumber foto, transkripsi komposisi, %AKG yang tercetak, serta `—` untuk nilai yang hilang.
+- Di Scan, unggah foto tanpa galeri lokal. Foto dan chip kualitas tampil; tidak ada kandidat otomatis dan model tidak dimuat. Cari produk dan konfirmasi secara manual.
+- Di Mode Peneliti, daftarkan foto bagian depan salah satu produk. Dengan galeri lokal aktif, Scan memuat model dan menampilkan kandidat. Matikan galeri lokal, ulangi Scan, lalu pastikan pilihan manual tetap tersedia.
+- Buka data demo lama: produk simulasi diganti dengan katalog fisik; produk tambahan dan snapshot belanja/harian tetap. Foto lokal dengan ID yang sudah tidak ada tidak dipakai untuk Scan.
+- Uji otomatis: `npm test` (termasuk validator katalog, migrasi, dan galeri kosong) serta `npm run test:browser` (Chromium, 390/1280 px).
+
+## Manual (skenario historis v0.4)
 
 | # | Langkah | Hasil yang diharapkan |
 |---:|---|---|
@@ -52,7 +60,7 @@
 | 16 | Tema gelap → muat ulang | Tema tetap gelap |
 | 17 | Buka dengan data v0.2.2 di browser yang sama | Produk buatan sendiri, keranjang, dan catatan dipertahankan; profil hipertensi → sorot Natrium |
 | 18 | Lebar 390 px | Tidak ada scroll horizontal, tab bawah tidak menutupi konten |
-| 19 | Scan `demo_kemasan/demo-teh-lemon.png` | "Paling mirip: Teh Lemon", kandidat terpilih, ada gambar referensi & skor kemiripan |
+| 19 | Scan foto produk dengan referensi terdaftar di galeri lokal | Kandidat, gambar referensi, dan skor kemiripan tampil |
 | 20 | Scan foto produk lain (bukan dari katalog) | "Kurang mirip…", tidak ada produk terpilih otomatis |
 | 21 | Pilih produk manual sebelum model selesai | Pilihan manual tidak ditimpa |
 | 22 | Mode Peneliti: tambah 2 foto untuk 2 produk → Jalankan evaluasi | Tabel jumlah foto/kemasan/sesi bertambah, statistik tampil |
@@ -60,7 +68,7 @@
 | 24 | Buka lewat `file://` | Scan otomatis "belum aktif", fungsi lain tetap jalan |
 | 25 | Buka di ponsel lewat HTTPS | Tombol foto membuka kamera belakang; latensi dicatat di Mode Peneliti |
 
-Data uji fiktif. "Lolos" berarti perangkat lunak mengikuti data simulasi, bukan bahwa informasi tervalidasi secara gizi.
+Untuk skenario historis yang menyebut produk simulasi, gunakan fixture `tests/fixtures/katalog-v04-fiktif.json` di profil pengujian terpisah dan ubah awalan ID `demo-` menjadi `fixture-` sebelum impor. Skenario ini bukan verifikasi nilai gizi nyata.
 
 
 ## Manual v0.5.0 (Playwright belum tersedia; cek di 390 px dan 1280 px)
@@ -94,7 +102,7 @@ Yang **tidak** bisa diuji Playwright: dialog bagikan asli di ponsel, tampilan ga
 | # | Langkah | Hasil yang diharapkan | 390 | 1280 |
 |---:|---|---|:-:|:-:|
 | 40 | **Setelah deploy**: buka `/CLAUDE.md`, `/docs/ROADMAP.md`, `/tests/ui-asap.test.js`, `/serve.py`, `/data/contoh_label_asli/contoh_label_asli.json` di situs Vercel | Semua 404 | ☐ | — |
-| 41 | **Setelah deploy**: Scan foto demo, Mode Peneliti → "Muat contoh label asli" | Pengenalan jalan (ONNX termuat); 16 contoh termuat dari `data/contoh/` | ☐ | ☐ |
+| 41 | **Setelah deploy**: Scan foto tanpa galeri lokal; Mode Peneliti → "Muat contoh label asli" | Scan meminta pilihan manual; 16 contoh termuat terpisah dari `data/contoh/` | ☐ | ☐ |
 | 42 | Katalog → buka 2 produk; Scan → konfirmasi 1 produk; kembali ke Scan | Baris "Terakhir dilihat" (terbaru di kiri), bisa digeser di ponsel | ☐ | ☐ |
 | 43 | "Hapus riwayat" → muat ulang | Baris hilang dan tetap hilang | ☐ | ☐ |
 | 44 | Produk → ＋ Keranjang → jumlah 2, tanggal kemarin → Simpan | Keranjang tanggal kemarin berisi 2 kemasan; lencana tab hanya menghitung hari ini | ☐ | ☐ |
@@ -121,7 +129,7 @@ Yang **tidak** bisa diuji Playwright: dialog bagikan asli di ponsel, tampilan ga
   - Scan produk lain.
 
   Bagian B:
-  - foto demo → bilah progres unduhan → kandidat, dan di 390 px digulir ke kandidat;
+  - galeri lokal aktif → foto → bilah progres unduhan → kandidat, dan di 390 px digulir ke kandidat;
   - catat tetap di produk + Lihat Harian;
   - hapus + Urungkan;
   - kolom "Atur" tidak dirender ulang;

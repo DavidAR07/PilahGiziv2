@@ -37,16 +37,16 @@ PilahGizi adalah web app (statis, tanpa build step) yang mengenali kemasan makan
 | `gula-sendok.js` | Gula sebagai sendok teh (1 sdt ≈ 4 g, ½ sendok, "<"), varian A/B. Fitur penelitian, default mati |
 | `vision.js` | Inferensi ONNX Runtime Web (WASM, 1 thread). Sejak v0.5.2 mengunduh model + `.wasm` sendiri (progres) lalu memberi buffer ke ORT (`wasmBinary`) |
 | `models/embedder.onnx` | MobileNetV3-Small (timm, ImageNet, Apache-2.0) → embedding 1024-d, ternormalisasi L2 |
-| `models/gallery.json` | Galeri referensi + ambang. **Saat ini DEMO SINTETIS** |
+| `models/gallery.json` | Galeri referensi + ambang. **Belum berisi foto referensi** |
 | `models/MODEL_CARD.md` | Hasil & batasan model |
 | `vendor/ort/` | onnxruntime-web 1.22.0 (disimpan lokal; jangan ganti ke CDN — CSP melarang) |
 | `vercel.json` | Header keamanan (CSP, dll.). Ubah CSP dengan hati-hati: butuh `'wasm-unsafe-eval'` |
 | `.vercelignore` | **Daftar izin** file yang dideploy; yang lain 404 (CLAUDE.md, docs, tests, tools, *.py…). File baru yang dibutuhkan aplikasi → tambahkan `!/…` di sini. `serve.py` membaca file yang sama |
-| `sw.js` | Service worker. **Naikkan `CACHE` setiap kali model/runtime berubah** |
+| `sw.js` | Service worker. **Naikkan `CACHE` setiap kali data bawaan atau model/runtime berubah** |
 | `serve.py` | Server lokal dengan MIME, header, dan daftar izin (.vercelignore) seperti Vercel. Jangan pakai `python -m http.server` |
 | `tools/` | `export_embedder.py`, `make_demo_images.py`, `konversi_contoh_v2.js` (data contoh → skema v2), `validasi_katalog.js`, `evaluasi_pemecah.js` (skor pemecah), `cek_konsistensi.js` |
 | `.github/workflows/test.yml` | CI: unit test Node 20 & 22, validator, sinkron data v2 (+ salinan `data/contoh/`), job `browser` (Playwright) |
-| `data/pilahgizi_katalog_uji_8_produk.json` | Katalog fiktif (format impor) |
+| `katalog-bawaan.js` | Delapan label dari kemasan fisik (skema v2) |
 | `data/contoh/contoh_label_asli.v2.json` | Salinan yang dimuat aplikasi ("Muat contoh label asli"); dibuat `tools/konversi_contoh_v2.js`, harus identik dengan versi di `data/contoh_label_asli/` (yang tidak dideploy) |
 | `data/contoh_label_asli/` | 16 contoh label produk asli dari web + kunci jawaban pemecah + `cek_konsistensi.js`. `contoh_label_asli.v2.json` = versi skema v2 (dibuat `tools/konversi_contoh_v2.js`; file lama jangan diubah). **Belum diverifikasi ke kemasan** |
 | `tests-browser/alur.mjs` | Uji browser Playwright (devDependency di `package.json`), 390 & 1280 px. Hasil di `tests-browser/hasil/` (tidak di-commit) |
@@ -75,8 +75,12 @@ Deploy: push ke GitHub → Vercel men-deploy otomatis (paket Hobby, non-komersia
 - Teks UI singkat dan netral, minimal 13 px, ramah ponsel (tab bawah di ≤ 760 px).
 - Jangan commit foto mentah, foto pengguna, atau bobot `.pth`/`.pt` (lihat `.gitignore`). **Foto mentah disimpan di `data/raw/` dan tidak pernah di-commit**; foto peserta di `data/foto_pengguna/`, dataset di `data/dataset_*/`.
 
-## Status saat ini (checkpoint akhir sesi 17 Nov 2026)
-**Selesai hari ini (v0.5.2, kenyamanan pengguna; commit lokal "v0.5.2 UX: Bagian A/B/C" + dokumen, belum di-push):**
+## Status saat ini (7 Des 2026)
+- Katalog bawaan: delapan produk dari kemasan fisik. Perbedaan isi bersih dan jumlah sajian untuk Nabati Richeese dan ABC Mangga dicatat tanpa mengubah angka label.
+- Tanpa galeri lokal aktif yang cocok dengan ID katalog, Scan hanya menampilkan foto, memeriksa kualitasnya, dan menawarkan pilihan manual. Tidak ada kandidat otomatis atau unduhan model.
+- Katalog dan gambar fiktif sebelumnya dipakai hanya sebagai fixture uji. Gate penilaian pemecah belum lulus; delapan label ini tidak digunakan untuk mengukur gate.
+
+**Checkpoint sebelumnya (17 Nov 2026, v0.5.2 — kenyamanan pengguna):**
 - (A) Navigasi: "← Kembali" di Produk, Bandingkan-dari-produk, Pengaturan, Mode Peneliti. Kembali (layar & browser) memulihkan:
   - porsi dan pasangan Bandingkan;
   - gulir dan lipatan;
@@ -108,9 +112,9 @@ Deploy: push ke GitHub → Vercel men-deploy otomatis (paket Hobby, non-komersia
 - **Gate v0.5.0 BELUM LOLOS.** Menunggu 10 label fisik dari David → kunci jawaban → pemecah dijalankan sekali (§10.7 `docs/data_dictionary.md`).
 - Keputusan "OTOMATIS — perlu ditinjau David" di `docs/decision_log.md`: 14 dari v0.5.0 + 11 dari v0.5.1 + 8 dari v0.5.2 (bertanggal 2026-11-17).
 
-**Langkah berikutnya yang paling konkret:** David push v0.5.2, lalu di **ponsel sungguhan**:
+**Langkah berikutnya yang paling konkret:** daftarkan foto referensi produk asli lewat Mode Peneliti, lalu di **ponsel sungguhan**:
 - (a) jalankan TEST_PLAN #53–60, terutama tombol back fisik Android (#58: Chrome bisa melewati entri riwayat yang dibuat tanpa interaksi);
-- (b) cek #63, unduhan model pertama dengan progres. `wasmBinary` belum diuji di Safari iOS;
+- (b) cek #63 dengan galeri lokal aktif, unduhan model pertama dengan progres. `wasmBinary` belum diuji di Safari iOS;
 - (c) cek #40–41 dan #49 dari v0.5.1 yang belum dicentang;
 - (d) lihat tab Actions (job `unit` dan `browser`).
 

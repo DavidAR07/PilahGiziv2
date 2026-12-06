@@ -1,10 +1,10 @@
-# PilahGizi Web v0.4.0
+# PilahGizi Web
 
 Prototipe web PilahGizi: kenali produk kemasan, lalu lihat **berapa gizi yang benar-benar kamu konsumsi**, bukan hanya angka per sajian.
 
-Katalog bawaan berisi 8 produk **fiktif** untuk menguji fungsi. **Pengenalan kemasan berbasis ML berjalan langsung di browser** (MobileNetV3-Small + pencarian kemiripan). Identitas produk tetap wajib dikonfirmasi pengguna.
+Katalog bawaan berisi **8 produk dari label kemasan fisik**, difoto pada 7 Desember 2026. Galeri pengenal kemasan bawaan masih kosong: pilih produk manual atau aktifkan galeri lokal lewat Mode Peneliti. Identitas produk tetap wajib dikonfirmasi pengguna.
 
-**Pemula? Mulai dari [`PANDUAN.md`](PANDUAN.md)**: coba di laptop, online di Vercel, dan mengganti galeri demo dengan produk asli.
+**Pemula? Mulai dari [`PANDUAN.md`](PANDUAN.md)**: coba di laptop, online di Vercel, dan daftarkan foto referensi.
 
 ## Menjalankan
 
@@ -13,7 +13,7 @@ cd PilahGizi_Web_MVP
 python serve.py          # Mac/Linux: python3 serve.py
 ```
 
-Buka `http://localhost:8000`. Pakai `serve.py`, bukan `python -m http.server`, karena tipe file `.mjs`/`.wasm` harus benar agar model bisa dimuat. Data disimpan di browser (localStorage). Untuk mencoba scan, unggah gambar dari `demo_kemasan/`.
+Buka `http://localhost:8000`. Pakai `serve.py`, bukan `python -m http.server`, karena tipe file `.mjs`/`.wasm` harus benar agar model bisa dimuat. Data disimpan di browser (localStorage). Untuk mencoba alur Scan, cari produk di daftar, pilih, lalu konfirmasi. Unggah foto bersifat opsional.
 
 ## Menguji mesin hitung
 
@@ -34,15 +34,14 @@ node --test tests/nutrition.test.js tests/recognition.test.js
 | `app.js` | Antarmuka, penyimpanan, migrasi data, Mode Peneliti |
 | `styles.css` | Tampilan mobile-first, terang/gelap |
 | `models/embedder.onnx` | Model embedding MobileNetV3-Small (± 6 MB) |
-| `models/gallery.json` | Galeri foto referensi + ambang. **Saat ini demo sintetis.** |
+| `models/gallery.json` | Galeri foto referensi + ambang. **Belum berisi foto referensi.** |
 | `models/MODEL_CARD.md` | Kartu model: cara kerja, hasil, batasan |
 | `vendor/ort/` | ONNX Runtime Web 1.22 (disimpan lokal, tidak dari CDN) |
-| `demo_kemasan/` | 8 gambar kemasan fiktif untuk mencoba scan |
+| `katalog-bawaan.js` | Delapan transkripsi label kemasan fisik (skema v2) |
 | `sw.js` | Service worker: cache model & offline |
 | `vercel.json` | Header keamanan (CSP dll.) untuk Vercel |
 | `serve.py` | Server lokal dengan tipe file & header yang sama dengan Vercel |
-| `tools/` | Skrip ekspor model dan pembuat gambar demo (Python) |
-| `data/…json` | Katalog uji 8 produk (format impor) |
+| `tools/` | Skrip ekspor model dan alat uji katalog (Python/Node) |
 | `tests/` | Unit test |
 | `CLAUDE.md` | Konteks proyek untuk Claude Code (dibaca otomatis) |
 | `docs/` | Brief, roadmap, decision log |
@@ -50,7 +49,7 @@ node --test tests/nutrition.test.js tests/recognition.test.js
 
 ## Alur utama
 
-1. **Scan**: foto kemasan → cek cahaya/ketajaman → model mencari foto referensi paling mirip → 3 kandidat + kemiripan → **pengguna konfirmasi**. Bila kurang yakin (skor < τ atau selisih < margin), aplikasi meminta foto ulang atau pilih manual.
+1. **Scan**: unggah foto kemasan untuk cek cahaya/ketajaman atau langsung cari produk manual. Bila ada galeri dengan referensi yang cocok dengan ID katalog, model mencari kandidat di browser. **Pengguna tetap mengonfirmasi pilihan.**
 2. **Halaman produk**: pilih porsi (1 sajian · ½ kemasan · **1 kemasan** · jumlah bebas). Angka nutrien yang disorot tampil besar, dengan bilah terhadap batas harian dan peringatan bila satu kemasan berisi lebih dari satu sajian.
 3. Dari sana: **Catat yang kumakan**, **+ Keranjang**, atau **Bandingkan**. Alternatif seukuran muncul di bawahnya.
 
@@ -74,7 +73,7 @@ Menu: Scan · Katalog · Bandingkan · Keranjang · Harian. Pengaturan (⚙) ber
 
 ## Batasan
 
-- **Galeri bawaan adalah demo sintetis.** Kinerja pada produk asli belum diukur (lihat `models/MODEL_CARD.md`).
+- **Galeri bawaan kosong.** Kinerja pada produk asli belum diukur (lihat `models/MODEL_CARD.md`).
 - Model belum di-fine-tune. Varian dengan desain hampir sama bisa tertukar atau ditolak.
 - OCR dan barcode belum aktif. Upload foto dari pengguna uji belum dibuat.
 - Tanpa backend, akun, atau sinkronisasi.

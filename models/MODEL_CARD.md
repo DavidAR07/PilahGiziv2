@@ -24,8 +24,11 @@
 - Diterima atau tidak, **pengguna tetap wajib mengonfirmasi**.
 - τ dan margin disimpan di `gallery.json` dan dipilih dari data validasi lewat Mode Peneliti. Aturannya: cakupan terbesar dengan kesalahan ≤ 2% dan produk asing yang diterima ≤ 5%, ditambah margin pengaman 0,03 terhadap skor produk asing.
 
-## Hasil saat ini: HANYA DATA DEMO SINTETIS
-`gallery.json` bawaan dibuat dari **gambar kemasan fiktif yang disintesis** (`tools/make_demo_images.py`), bukan foto produk asli.
+## Status galeri
+`gallery.json` bawaan belum berisi referensi. Pengenalan otomatis tersedia di perangkat yang memakai galeri lokal dengan ID produk yang cocok dengan katalog; tanpa itu pengguna memilih manual.
+
+### Hasil historis — uji sintetis, bukan galeri bawaan
+Angka berikut berasal dari pengujian sebelumnya dengan kemasan sintetis (`tools/make_demo_images.py`).
 
 | Ukuran | Validasi (112 foto, leave-one-kemasan-out) | Uji terpisah (48 foto dari kemasan ke-4 + 30 produk asing) |
 |---|---|---|
@@ -47,6 +50,6 @@ Kesalahan top-1 terbanyak terjadi pada **pasangan berdesain sama** (Keripik Kent
 - Latensi di ponsel kelas bawah belum diukur.
 
 ## Langkah lanjut
-1. Ganti galeri demo dengan foto asli: ≥ 20 foto per produk dari ≥ 3 kemasan fisik, plus ≥ 30 foto produk di luar katalog.
+1. Isi galeri dengan foto asli: ≥ 20 foto per produk dari ≥ 3 kemasan fisik, plus ≥ 30 foto produk di luar katalog.
 2. Ukur latensi di ponsel target.
 3. Jalur penelitian: bandingkan dengan classifier MobileNetV3Small yang di-fine-tune dan dengan embedding hasil metric learning, pada set uji yang sama.

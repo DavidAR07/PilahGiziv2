@@ -10,9 +10,11 @@ const path = require('path');
 const vm = require('vm');
 
 const ROOT = path.join(__dirname, '..');
-const BERKAS = ['nutrition.js', 'navigasi.js', 'ux-bantu.js', 'riwayat.js', 'belanja.js', 'bagikan.js', 'gula-sendok.js', 'catalog-schema.js', 'catalog-migrate.js', 'ingredient-parser.js', 'ingredient-dictionary.js', 'consistency-check.js', 'recognition.js', 'vision.js', 'app.js'];
+const BERKAS = ['nutrition.js', 'navigasi.js', 'ux-bantu.js', 'riwayat.js', 'belanja.js', 'bagikan.js', 'gula-sendok.js', 'catalog-schema.js', 'catalog-migrate.js', 'katalog-bawaan.js', 'ingredient-parser.js', 'ingredient-dictionary.js', 'consistency-check.js', 'recognition.js', 'vision.js', 'app.js'];
+const fixtureV04 = require('./fixtures/katalog-v04-fiktif.json').products;
+const galeriBawaan = require('../models/gallery.json');
 
-function bootApp(simpananAwal = null, opsi = {}) {
+function bootApp(simpananAwal = { products: fixtureV04.map(p => ({ ...p, id: p.id.replace('demo-', 'fixture-') })) }, opsi = {}) {
   class El {
     constructor(id) {
       this.id = id; this.innerHTML = ''; this.textContent = ''; this.hidden = false; this.value = ''; this.checked = false;
@@ -35,7 +37,7 @@ function bootApp(simpananAwal = null, opsi = {}) {
     createElement: () => new El(), _doc: {}, addEventListener(t, f) { (this._doc[t] = this._doc[t] || []).push(f); }
   };
   const ctx = {
-    console, document, setTimeout, clearTimeout, URL, Blob: class {}, Intl, structuredClone,
+    console, document, setTimeout, clearTimeout, URL, Blob: class {}, Intl, structuredClone, atob, btoa,
     localStorage: { getItem: k => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) },
     location: { hash: '', pathname: '/', origin: 'http://localhost:8000' }, history: { pushState() {}, replaceState() {} },
     navigator: {}, fetch: opsi.fetch || (() => Promise.reject(new Error('offline'))), confirm: () => true,
@@ -59,13 +61,43 @@ async function jawabKonfirmasi(app, jawab = 'ya') {
   await tunggu(0);
 }
 
-test('aplikasi termuat; katalog v2 hasil migrasi tersimpan di samping produk v0.4', () => {
-  const app = bootApp();
+test('instalasi baru memuat delapan label fisik v2 dan proyeksi v0.4 untuk perhitungan', () => {
+  const app = bootApp(null);
   const s = app.simpanan();
   assert.equal(s.version, '0.5.2');
   assert.equal(s.skema_katalog, 2);
+  assert.equal(s.products.length, 8);
   assert.equal(Object.keys(s.katalog_v2).length, s.products.length);
   assert.ok(s.products.every(p => typeof p.packageSize === 'number'), 'produk v0.4 tetap utuh');
+  assert.ok(s.products.every(p => p.status === 'verified'));
+  const abc = s.katalog_v2['abc-minuman-buah-mangga-250ml'];
+  assert.equal(abc.isi_bersih.nilai, 250);
+  assert.equal(abc.gizi[0].takaran_saji.nilai, 200);
+  assert.equal(abc.gizi[0].nilai.sugar.nilai, 18);
+  assert.equal(abc.gizi[0].nilai.transFat, null);
+  assert.match(teksSaja(app.pindah('#product/abc-minuman-buah-mangga-250ml')), /Vitamin C 100% AKG/);
+});
+
+test('katalog demo lama diganti tanpa membuang produk pengguna, snapshot belanja, atau galeri lokal', async () => {
+  const demo = fixtureV04[0], custom = { ...demo, id: 'user-lama' };
+  const v = Buffer.alloc(1024, 1).toString('base64');
+  const galeri = JSON.stringify({ ...galeriBawaan, references: [{ productId: demo.id, v }, { productId: custom.id, v }], useLocal: true });
+  const fetch = async () => ({ ok: true, json: async () => galeriBawaan });
+  const app = bootApp({ products: [demo, custom], basket: { [demo.id]: 1 } }, { fetch, store: { pilahgizi_gallery_local_v1: galeri } });
+  await tunggu(0);
+  const s = app.simpanan();
+  assert.equal(s.products.length, 9);
+  assert.ok(s.products.some(p => p.id === custom.id));
+  assert.ok(!s.products.some(p => p.id === demo.id));
+  assert.ok(!(demo.id in s.katalog_v2));
+  assert.equal(s.belanja[0].catalogSnapshot.id, demo.id);
+  assert.equal(app.store.get('pilahgizi_gallery_local_v1'), galeri);
+  assert.match(app.pindah('#scan'), /Foto kemasan untuk mengisi kandidat otomatis/);
+  const yatim = JSON.stringify({ ...galeriBawaan, references: [{ productId: demo.id, v }], useLocal: true });
+  const app2 = bootApp(null, { fetch, store: { pilahgizi_gallery_local_v1: yatim } });
+  await tunggu(0);
+  assert.match(app2.pindah('#scan'), /Pilih produk secara manual/);
+  assert.match(app2.els.page.innerHTML, /data-pick="tictac-sapi-panggang-80g"/);
 });
 
 test('migrasi data v0.4 yang sudah tersimpan: produk, keranjang, catatan dipertahankan', () => {
@@ -92,7 +124,7 @@ test('migrasi data v0.4 yang sudah tersimpan: produk, keranjang, catatan diperta
 
 test('halaman produk: jejak hitung "16 g per sajian × 2 sajian = 32 g" dan kotak jenis gula', () => {
   const app = bootApp();
-  const html = app.pindah('#product/demo-teh-lemon');
+  const html = app.pindah('#product/fixture-teh-lemon');
   const jejak = teksSaja((html.match(/<p class="jejak">[\s\S]*?<\/p>/) || [''])[0]);
   assert.match(jejak, /16 g per sajian \(175 ml\) × 2 sajian = 32 g/);
   const kotak = teksSaja((html.match(/<section class="card sugar-box">[\s\S]*?<\/section>/) || [''])[0]);
@@ -213,14 +245,14 @@ test('v0.5.1 riwayat: buka dari Scan & Katalog → "Terakhir dilihat" di halaman
   const app = bootApp();
   assert.ok(!/Terakhir dilihat/.test(app.pindah('#scan')), 'kosong: baris tidak tampil');
   app.ctx.location.hash = '#catalog'; for (const f of app.ctx._win.popstate) f();
-  app.aksi('open-product', 'demo-teh-lemon');
+  app.aksi('open-product', 'fixture-teh-lemon');
   app.pindah('#catalog');
-  app.aksi('open-product', 'demo-mi-instan');
+  app.aksi('open-product', 'fixture-mi-instan');
   const html = app.pindah('#scan');
   assert.match(html, /Terakhir dilihat/);
   assert.ok(html.indexOf('Mi Instan') < html.indexOf('Teh Lemon'), 'terbaru di depan');
   const simpan = JSON.parse(app.store.get('pilahgizi_riwayat_v1'));
-  assert.deepEqual(simpan.map(e => e.productId), ['demo-mi-instan', 'demo-teh-lemon']);
+  assert.deepEqual(simpan.map(e => e.productId), ['fixture-mi-instan', 'fixture-teh-lemon']);
   assert.ok(!('riwayat' in app.simpanan()), 'riwayat tidak masuk data app/ekspor');
   app.aksi('riwayat-hapus');
   await jawabKonfirmasi(app);
@@ -233,8 +265,8 @@ const klik = (app, dataset) => { for (const f of app.document._doc.click || []) 
 test('v0.5.1 belanja: ＋ Keranjang → lembar catat belanja → halaman Keranjang per tanggal + ringkasan', () => {
   const app = bootApp();
   const d0 = new Date(), hariIni = `${d0.getFullYear()}-${String(d0.getMonth() + 1).padStart(2, '0')}-${String(d0.getDate()).padStart(2, '0')}`;
-  app.pindah('#product/demo-teh-lemon');
-  app.aksi('add-basket', 'demo-teh-lemon');
+  app.pindah('#product/fixture-teh-lemon');
+  app.aksi('add-basket', 'fixture-teh-lemon');
   assert.match(app.els.sheet.innerHTML, /Catat belanja/);
   assert.match(app.els.sheet.innerHTML, /Tanggal beli/);
   app.document.getElementById('beli-date').value = hariIni;
@@ -243,7 +275,7 @@ test('v0.5.1 belanja: ＋ Keranjang → lembar catat belanja → halaman Keranja
   assert.equal(s.belanja.length, 1);
   assert.equal(s.belanja[0].qty, 1);
   assert.equal(s.belanja[0].date, hariIni);
-  assert.equal(s.belanja[0].catalogSnapshot.id, 'demo-teh-lemon');
+  assert.equal(s.belanja[0].catalogSnapshot.id, 'fixture-teh-lemon');
   assert.equal(s.consumption.length, 0, 'belanja tidak masuk catatan konsumsi');
   let html = app.pindah('#basket');
   assert.match(html, /Teh Lemon/);
@@ -263,8 +295,8 @@ test('v0.5.1 belanja: ＋ Keranjang → lembar catat belanja → halaman Keranja
 
 test('v0.5.1 belanja: entri bernilai kosong → "Tidak lengkap", bukan 0', () => {
   const app = bootApp();
-  app.pindah('#product/demo-air-mineral');
-  app.aksi('add-basket', 'demo-air-mineral');
+  app.pindah('#product/fixture-air-mineral');
+  app.aksi('add-basket', 'fixture-air-mineral');
   const d = new Date(), hariIni = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   app.document.getElementById('beli-date').value = hariIni;
   for (const f of app.els.sheet.listeners.submit) f({ preventDefault() {} });
@@ -276,8 +308,8 @@ test('v0.5.1 belanja: entri bernilai kosong → "Tidak lengkap", bukan 0', () =>
 test('v0.5.1 Harian: catat dari "Dari keranjangku" → belanjaId tersimpan, sisa berkurang, tandai habis', () => {
   const app = bootApp();
   const d0 = new Date(), hariIni = `${d0.getFullYear()}-${String(d0.getMonth() + 1).padStart(2, '0')}-${String(d0.getDate()).padStart(2, '0')}`;
-  app.pindah('#product/demo-teh-lemon');
-  app.aksi('add-basket', 'demo-teh-lemon');
+  app.pindah('#product/fixture-teh-lemon');
+  app.aksi('add-basket', 'fixture-teh-lemon');
   app.document.getElementById('beli-date').value = hariIni;
   for (const f of app.els.sheet.listeners.submit) f({ preventDefault() {} });
   const beliId = app.simpanan().belanja[0].id;
@@ -315,11 +347,11 @@ test('v0.5.1 Bandingkan: tombol "Bagikan gambar" ada', () => {
 test('v0.5.1 sendok teh: default mati; dinyalakan di Pengaturan → tampil di produk, varian tersimpan', () => {
   const app = bootApp();
   assert.equal(app.simpanan().varian_tampilan.gula, 'gram');
-  assert.ok(!/class="sdt/.test(app.pindah('#product/demo-teh-lemon')), 'mati secara bawaan');
+  assert.ok(!/class="sdt/.test(app.pindah('#product/fixture-teh-lemon')), 'mati secara bawaan');
   assert.match(app.pindah('#settings'), /Gula dalam sendok teh/);
   for (const f of app.els.page.listeners.change) f({ target: { id: '', dataset: { sendok: '' }, checked: true, closest: () => null } });
   assert.equal(app.simpanan().varian_tampilan.gula, 'gram+sendok');
-  const html = teksSaja(app.pindah('#product/demo-teh-lemon'));
+  const html = teksSaja(app.pindah('#product/fixture-teh-lemon'));
   assert.match(html, /32 g/);
   assert.match(html, /≈ 8 sdt \(1 sdt ≈ 4 g\)/);
   assert.match(app.pindah('#research'), /Varian tampilan \(uji A\/B, v0\.8\)/);
@@ -330,18 +362,18 @@ test('v0.5.2 navigasi: tombol Kembali di subhalaman saja; Bandingkan dari produk
   const app = bootApp();
   const adaKembali = html => /data-act="back"/.test(html);
   for (const h of ['#scan', '#catalog', '#compare', '#basket', '#daily']) assert.ok(!adaKembali(app.pindah(h)), `tab utama ${h} tanpa Kembali`);
-  for (const h of ['#product/demo-teh-lemon', '#research', '#settings']) assert.ok(adaKembali(app.pindah(h)), `${h} punya Kembali`);
-  const produk = app.pindah('#product/demo-teh-lemon');
+  for (const h of ['#product/fixture-teh-lemon', '#research', '#settings']) assert.ok(adaKembali(app.pindah(h)), `${h} punya Kembali`);
+  const produk = app.pindah('#product/fixture-teh-lemon');
   assert.match(produk, /data-act="scan-lain"/, 'tombol Scan produk lain');
-  app.aksi('compare-from', 'demo-teh-lemon');
+  app.aksi('compare-from', 'fixture-teh-lemon');
   assert.ok(adaKembali(app.els.page.innerHTML), 'Bandingkan dari produk punya Kembali');
-  assert.match(app.els.page.innerHTML, /<option value="demo-teh-lemon" selected>/, 'produk asal jadi A');
+  assert.match(app.els.page.innerHTML, /<option value="fixture-teh-lemon" selected>/, 'produk asal jadi A');
   // Tanpa riwayat di situs (state kosong) → Kembali ke induk = produk asal.
   app.aksi('back');
   assert.match(app.els.page.innerHTML, /class="focus-value"/);
   assert.match(app.els.page.innerHTML, /Teh Lemon/);
   // Produk dibuka lewat link langsung → induk = Katalog.
-  app.pindah('#product/demo-mi-instan');
+  app.pindah('#product/fixture-mi-instan');
   app.aksi('back');
   assert.match(teksSaja(app.els.page.innerHTML), /Katalog/);
 });
@@ -351,7 +383,7 @@ test('v0.5.2 Scan produk lain: foto & kandidat lama dikosongkan, pemilih foto di
   app.pindah('#scan');
   let diklik = 0;
   app.document.getElementById('photo-input').click = () => { diklik++; };
-  for (const f of app.document._doc.click || []) f({ target: { closest: sel => (sel === '[data-pick]' ? { dataset: { pick: 'demo-teh-lemon' } } : null) }, preventDefault() {} });
+  for (const f of app.document._doc.click || []) f({ target: { closest: sel => (sel === '[data-pick]' ? { dataset: { pick: 'fixture-teh-lemon' } } : null) }, preventDefault() {} });
   assert.match(app.els.page.innerHTML, /Ya, ini Teh Lemon/);
   app.aksi('confirm-scan');
   app.aksi('scan-lain');
@@ -369,8 +401,8 @@ function toastTerakhir(app) {
 
 test('v0.5.2 B1: catat dari halaman produk → tetap di produk + notifikasi "Lihat Harian"', () => {
   const app = bootApp();
-  app.pindah('#product/demo-teh-lemon');
-  app.aksi('log', 'demo-teh-lemon');
+  app.pindah('#product/fixture-teh-lemon');
+  app.aksi('log', 'fixture-teh-lemon');
   app.document.getElementById('log-amount').value = '175';
   app.document.getElementById('log-date').value = hariIniLokal();
   for (const f of app.els.sheet.listeners.submit) f({ preventDefault() {} });
@@ -385,8 +417,8 @@ test('v0.5.2 B1: catat dari halaman produk → tetap di produk + notifikasi "Lih
 
 test('v0.5.2 B2: hapus catatan harian & belanja tanpa dialog → "Urungkan" mengembalikan', () => {
   const app = bootApp();
-  app.pindah('#product/demo-mi-instan');
-  app.aksi('log', 'demo-mi-instan');
+  app.pindah('#product/fixture-mi-instan');
+  app.aksi('log', 'fixture-mi-instan');
   app.document.getElementById('log-amount').value = '85';
   app.document.getElementById('log-date').value = hariIniLokal();
   for (const f of app.els.sheet.listeners.submit) f({ preventDefault() {} });
@@ -402,8 +434,8 @@ test('v0.5.2 B2: hapus catatan harian & belanja tanpa dialog → "Urungkan" meng
   assert.deepEqual(app.simpanan().consumption.map(e => e.id), [id]);
   assert.match(app.els.page.innerHTML, /Mi Instan/);
 
-  app.pindah('#product/demo-mi-instan');
-  app.aksi('add-basket', 'demo-mi-instan');
+  app.pindah('#product/fixture-mi-instan');
+  app.aksi('add-basket', 'fixture-mi-instan');
   app.document.getElementById('beli-date').value = hariIniLokal();
   for (const f of app.els.sheet.listeners.submit) f({ preventDefault() {} });
   const beli = app.simpanan().belanja[0].id;
@@ -418,14 +450,14 @@ test('v0.5.2 B2: hapus catatan harian & belanja tanpa dialog → "Urungkan" meng
 
 test('v0.5.2 B6/B7/B10: tukar A ↔ B, tombol "Hari ini", halaman kosong punya tombol tindakan', () => {
   const app = bootApp();
-  app.pindah('#product/demo-teh-lemon');
-  app.aksi('compare-from', 'demo-teh-lemon');
+  app.pindah('#product/fixture-teh-lemon');
+  app.aksi('compare-from', 'fixture-teh-lemon');
   const sel = (html, id) => (html.match(new RegExp(`id="${id}"[\\s\\S]*?</select>`)) || [''])[0].match(/<option value="([^"]+)" selected>/)[1];
   const b0 = sel(app.els.page.innerHTML, 'compare-b');
-  assert.equal(sel(app.els.page.innerHTML, 'compare-a'), 'demo-teh-lemon');
+  assert.equal(sel(app.els.page.innerHTML, 'compare-a'), 'fixture-teh-lemon');
   app.aksi('compare-swap');
   assert.equal(sel(app.els.page.innerHTML, 'compare-a'), b0);
-  assert.equal(sel(app.els.page.innerHTML, 'compare-b'), 'demo-teh-lemon');
+  assert.equal(sel(app.els.page.innerHTML, 'compare-b'), 'fixture-teh-lemon');
 
   let html = app.pindah('#daily');
   assert.match(html, /data-act="day-today" disabled/, 'hari ini: tombol nonaktif');
@@ -457,7 +489,7 @@ test('v0.5.2 B3: tidak ada confirm() bawaan; Batal/× pada lembar konfirmasi tid
   const sebelum = app.simpanan().products.length;
   app.pindah('#settings');
   app.aksi('reset');
-  assert.match(app.els.sheet.innerHTML, /Reset ke data demo\?/);
+  assert.match(app.els.sheet.innerHTML, /Reset ke katalog bawaan\?/);
   for (const f of app.els.sheet.listeners.click) f({ target: { closest: sel => (sel === '[data-close]' ? {} : null) } });
   await tunggu(0);
   assert.equal(app.els.sheet.innerHTML, '');
