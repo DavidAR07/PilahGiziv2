@@ -36,6 +36,16 @@ test('tautan produk memulihkan porsi tanpa merusak ID atau menerima angka tidak 
   }
 });
 
+test('pemindai pembanding menyimpan produk asal; Metodologi berada di bawah Pengaturan', () => {
+  const lok = { page: 'scan-bandingkan', dari: 'demo/a' };
+  assert.deepEqual(NAV.bacaHash(NAV.hashDari(lok)), lok);
+  assert.equal(NAV.sah(NAV.entri(lok, 3)), true);
+  assert.deepEqual(NAV.induk(lok), { page: 'product', productId: 'demo/a' });
+  assert.deepEqual(NAV.bacaHash('#scan-bandingkan'), { page: 'scan' });
+  assert.equal(NAV.adalahSubhalaman(lok), true);
+  assert.deepEqual(NAV.induk({ page: 'metodologi' }), { page: 'settings' });
+});
+
 test('induk & rantaiInduk: link langsung tidak membawa keluar situs', () => {
   assert.equal(NAV.induk({ page: 'scan' }), null);
   assert.deepEqual(NAV.induk({ page: 'product', productId: 'p' }), { page: 'catalog' });

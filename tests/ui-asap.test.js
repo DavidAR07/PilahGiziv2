@@ -53,8 +53,9 @@ function bootApp(simpananAwal = { products: fixtureV04.map(p => ({ ...p, id: p.i
   const pindah = hash => { ctx.location.hash = hash; for (const f of ctx._win.popstate || []) f(); return els.page.innerHTML; };
   els.page.contains = () => true;
   const aksi = (act, id) => { for (const f of document._doc.click || []) f({ target: { closest: sel => (sel === '[data-act]' ? { dataset: { act, id } } : null) }, preventDefault() {} }); };
+  const pilihKandidat = id => { for (const f of document._doc.click || []) f({ target: { closest: sel => (sel === '[data-pick]' ? { dataset: { pick: id } } : null) }, preventDefault() {} }); };
   const simpanan = () => { const s = JSON.parse(store.get('pilahgizi_v4')); return { ...s.katalog, ...s.perangkat, ...s.tamu }; };
-  return { ctx, els, store, document, pindah, aksi, simpanan };
+  return { ctx, els, store, document, pindah, aksi, pilihKandidat, simpanan };
 }
 const teksSaja = html => html.replace(/<[^>]+>/g, ' ').replace(/&lt;/g, '<').replace(/\s+/g, ' ').trim();
 const tunggu = ms => new Promise(r => setTimeout(r, ms));
@@ -536,6 +537,9 @@ test('v0.5.2 navigasi: tombol Kembali di subhalaman saja; Bandingkan dari produk
   const produk = app.pindah('#product/fixture-teh-lemon');
   assert.match(produk, /data-act="scan-lain"/, 'tombol Scan produk lain');
   app.aksi('compare-from', 'fixture-teh-lemon');
+  assert.match(app.els.page.innerHTML, /Foto produk kedua/);
+  app.pilihKandidat('fixture-teh-hijau');
+  app.aksi('confirm-scan');
   assert.ok(adaKembali(app.els.page.innerHTML), 'Bandingkan dari produk punya Kembali');
   assert.match(app.els.page.innerHTML, /<option value="fixture-teh-lemon" selected>/, 'produk asal jadi A');
   // Tanpa riwayat di situs (state kosong) → Kembali ke induk = produk asal.
@@ -650,6 +654,8 @@ test('v0.5.2 B6/B7/B10: tukar A ↔ B, tombol "Hari ini", halaman kosong punya t
   const app = bootApp();
   app.pindah('#product/fixture-teh-lemon');
   app.aksi('compare-from', 'fixture-teh-lemon');
+  app.pilihKandidat('fixture-teh-hijau');
+  app.aksi('confirm-scan');
   const sel = (html, id) => (html.match(new RegExp(`id="${id}"[\\s\\S]*?</select>`)) || [''])[0].match(/<option value="([^"]+)" selected>/)[1];
   const b0 = sel(app.els.page.innerHTML, 'compare-b');
   assert.equal(sel(app.els.page.innerHTML, 'compare-a'), 'fixture-teh-lemon');

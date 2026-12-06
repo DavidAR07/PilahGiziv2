@@ -43,6 +43,14 @@ test('kuis memiliki lima produk fisik berbeda, mempertahankan 0 dan melewati nul
   assert.deepEqual(L.kuis(daftar.slice(0, 2)), []);
 });
 
+test('Buavita hanya dibandingkan dengan minuman buah; kategori yang terlalu umum tidak cukup', () => {
+  const kondisi = p => M.keTampilanV04(produk.find(r => r.id === p.id) || {}).tabelDipakai?.kondisi;
+  const buavita = daftar.find(p => p.id.startsWith('buavita-'));
+  assert.deepEqual(L.pilihan(buavita, daftar, 'sodium', kondisi).map(x => x.p.id), [abc.id]);
+  assert.deepEqual(L.pilihan(buavita, daftar.filter(p => p !== abc), 'sodium', kondisi), []);
+  assert.deepEqual(L.pilihan({ ...buavita, name: 'Minuman spesial' }, daftar, 'sodium', kondisi), []);
+});
+
 test('banyak produk nol tidak bisa mengisi lima ronde; sumber foto dibaca satu kali', () => {
   const nol = Array.from({ length: 6 }, (_, i) => ({ ...abc, id: `fiktif-${i}`, nutrients: { sugar: 0 } }));
   assert.deepEqual(L.kuis([...nol, abc]), []);

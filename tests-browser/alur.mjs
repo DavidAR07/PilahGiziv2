@@ -249,7 +249,12 @@ try {
 
     /* ---------- v0.5.2 Bagian A: navigasi & tombol Kembali ---------- */
     const porsiAktif = () => p.getAttribute('[data-seg="portion"][aria-checked="true"]', 'data-value');
-    await langkah(`[${w}px] A scan → produk → bandingkan → Kembali (layar) → Kembali (browser): keadaan pulih`, async () => {
+    const pilihProdukKedua = async id => {
+      await p.click('.actions [data-act="compare-from"]');
+      await p.click(`[data-pick="${id}"]`);
+      await p.click('[data-act="confirm-scan"]');
+    };
+    await langkah(`[${w}px] A scan → produk → foto produk kedua → bandingkan → kembali: keadaan pulih`, async () => {
       await buka('#scan');
       await p.fill('#scan-search', 'cokelat');
       await p.click('[data-pick="diamond-milk-cokelat-125ml"]');
@@ -258,10 +263,27 @@ try {
       assert.equal(await p.locator('.backbar .back').count(), 1, 'produk punya Kembali');
       await p.click('[data-seg="portion"][data-value="half"]');
       await p.click('.actions [data-act="compare-from"]');
+      await p.waitForSelector('#drop');
+      assert.equal(await p.locator('[data-act="confirm-scan"]').isDisabled(), true);
+      assert.equal(await p.locator('[data-pick="diamond-milk-cokelat-125ml"]').count(), 0);
+      assert.equal(await p.locator('[data-pick="tictac-sapi-panggang-80g"]').count(), 0);
+      assert.equal(await p.evaluate(() => !!(document.getElementById('drop').compareDocumentPosition(document.getElementById('scan-search')) & Node.DOCUMENT_POSITION_FOLLOWING)), true);
+      await p.setInputFiles('#photo-input', fotoUji);
+      await p.waitForSelector('.photo img');
+      assert.equal(await p.locator('[data-act="confirm-scan"]').isDisabled(), true);
+      await p.fill('#scan-search', 'ultra');
+      await p.click('[data-pick="ultra-milk-uht-cokelat-125ml"]');
+      assert.match(await p.locator('[data-act="confirm-scan"]').innerText(), /Ya, ini Susu UHT/);
+      assert.match(p.url(), /#scan-bandingkan\//);
+      await p.click('[data-act="confirm-scan"]');
       await p.waitForSelector('#compare-a');
       assert.equal(await p.inputValue('#compare-a'), 'diamond-milk-cokelat-125ml', 'produk asal = A');
+      assert.equal(await p.inputValue('#compare-b'), 'ultra-milk-uht-cokelat-125ml', 'produk kedua = B');
       assert.equal(await p.locator('.backbar .back').count(), 1, 'Bandingkan dari produk punya Kembali');
       await foto(p, `${w}-a-bandingkan-kembali`);
+      await p.click('.backbar .back');
+      await p.waitForSelector('.photo img');
+      assert.equal(await p.inputValue('#scan-search'), 'ultra');
       await p.click('.backbar .back');
       await p.waitForSelector('.focus-value');
       assert.equal(await porsiAktif(), 'half', 'porsi yang dipilih pulih');
@@ -436,7 +458,7 @@ try {
 
     await langkah(`[${w}px] B6 tukar A ↔ B; B7 "Hari ini"; B10 kosong → tombol tindakan`, async () => {
       await buka('#product/diamond-milk-cokelat-125ml');
-      await p.click('.actions [data-act="compare-from"]');
+      await pilihProdukKedua('ultra-milk-uht-cokelat-125ml');
       const b0 = await p.inputValue('#compare-b');
       await p.click('[data-act="compare-swap"]');
       assert.equal(await p.inputValue('#compare-a'), b0);
@@ -459,13 +481,13 @@ try {
     await langkah(`[${w}px] B8 target sentuh ≥ 44×44 px (ponsel)`, async () => {
       if (w >= 760) return;
       const cek = async label => {
-        const kecil = await p.$$eval('#page button, #page a[href], #page summary, #page select, #page input:not([type=hidden]):not([type=checkbox]), #page label.check, .tabs .tab, .topbar button, .topbar a, #sheet button, .toast-aksi', els => els
+        const kecil = await p.$$eval('#page button, #page a[href], footer a[href], #page summary, #page select, #page input:not([type=hidden]):not([type=checkbox]), #page label.check, .tabs .tab, .topbar button, .topbar a, #sheet button, .toast-aksi', els => els
           .filter(e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden')
           .map(e => { const r = e.getBoundingClientRect(); return [e.textContent.trim().slice(0, 24) || e.id || e.className, Math.round(r.width), Math.round(r.height)]; })
           .filter(([, lw, lh]) => lw < 44 || lh < 44));
         assert.deepEqual(kecil, [], `${label}: target < 44 px`);
       };
-      for (const h of ['#scan', '#catalog', '#product/diamond-milk-cokelat-125ml', '#compare', '#basket', '#daily', '#settings', '#research']) {
+      for (const h of ['#scan', '#catalog', '#product/diamond-milk-cokelat-125ml', '#scan-bandingkan/diamond-milk-cokelat-125ml', '#compare', '#basket', '#daily', '#settings', '#research', '#metodologi']) {
         await buka(h);
         await p.$$eval('#page details', ds => ds.forEach(d => { d.open = true; }));
         await cek(h);
@@ -493,7 +515,7 @@ try {
       await p.click('summary:text("Tabel gizi lengkap")');
       const geser = sel => p.$eval(sel, t => t.parentElement.scrollWidth - t.parentElement.clientWidth);
       assert.ok(await geser('details[open] .table') <= 1, 'tabel gizi lengkap bergeser');
-      await p.click('.actions [data-act="compare-from"]');
+      await pilihProdukKedua('diamond-milk-cokelat-125ml');
       assert.ok(await geser('.table.compare') <= 1, 'tabel Bandingkan bergeser');
       // Notifikasi saat lembar terbuka berada di atas, tidak menutupi tombol lembar.
       await buka('#product/diamond-milk-cokelat-125ml');
@@ -979,6 +1001,8 @@ try {
         await p.click('[data-act="confirm-scan"]');
         assert.equal(await p.locator('.lorong-pilihan').count(), 1);
         assert.match(await p.locator('.lorong-pilihan').innerText(), /SETELAH KONFIRMASI/);
+        assert.equal(await p.evaluate(() => !!(document.querySelector('.focus-value').compareDocumentPosition(document.querySelector('.lorong-pilihan')) & Node.DOCUMENT_POSITION_FOLLOWING)), true);
+        assert.deepEqual(await p.locator('.lorong-pilihan [data-act="compare-pair"]').evaluateAll(els => els.map(el => el.dataset.b)), ['abc-minuman-buah-mangga-250ml']);
         await p.click('.lorong-pilihan [data-value="sodium"]');
         assert.match(await p.locator('.lorong-pilihan').innerText(), /per 100 ml/);
         assert.ok(await p.locator('.lorong-pilihan [data-act="compare-pair"]').count() > 0);
@@ -998,6 +1022,29 @@ try {
         assert.equal(await penerima.inputValue('#custom-amount'), '125.5');
         await penerima.reload();
         assert.equal(await penerima.inputValue('#custom-amount'), '125.5');
+        await p.goto(URL0 + '#scan');
+        await p.fill('#scan-search', 'ultra');
+        await p.click('[data-pick="ultra-milk-uht-cokelat-125ml"]');
+        await p.click('[data-act="confirm-scan"]');
+        assert.equal(await p.locator('.lorong-pilihan').count(), 0);
+      } finally { await ctx.close(); }
+    });
+    await langkah(`[${w}px] Tentang & Metodologi dari footer dan Pengaturan`, async () => {
+      const ctx = await browser.newContext({ viewport: { width: w, height: 900 } });
+      try {
+        const p = await ctx.newPage();
+        await p.goto(URL0 + '#settings');
+        const judul = 'Tentang & Metodologi';
+        for (const bagian of ['footer', 'main']) {
+          await p.locator(bagian).getByRole('link', { name: judul }).click();
+          assert.match(p.url(), /#metodologi$/);
+          assert.equal(await p.locator('#page h1').innerText(), judul);
+          for (const teks of ['8 label fisik', '7 Desember 2026', 'nutrition.js', 'MobileNetV3-Small', 'bukan 0', 'Permenkes 28/2019', 'Permenkes 41/2014']) {
+            assert.ok((await p.locator('.metodologi').innerText()).includes(teks), teks);
+          }
+          await p.click('.backbar .back');
+          await p.waitForURL(/#settings$/);
+        }
       } finally { await ctx.close(); }
     });
     await langkah(`[${w}px] axe WCAG 2.0/2.1/2.2 A+AA, terang dan gelap`, async () => {
@@ -1007,9 +1054,11 @@ try {
         await p.goto(URL0);
         for (const tema of ['terang', 'gelap']) {
           if (tema === 'gelap') await p.click('#theme-toggle');
-          for (const rute of ['scan', 'catalog', 'product/abc-minuman-buah-mangga-250ml', 'compare', 'basket', 'daily', 'masuk', 'paket', 'settings', 'research', 'tebak-gula', 'nutri-level']) {
+          for (const rute of ['scan', 'catalog', 'product/abc-minuman-buah-mangga-250ml', 'scan-bandingkan/abc-minuman-buah-mangga-250ml', 'compare', 'basket', 'daily', 'masuk', 'profil', 'paket', 'gabung', 'privasi', 'settings', 'research', 'tebak-gula', 'nutri-level', 'metodologi']) {
             await p.goto(URL0 + '#' + rute);
             await p.locator('#page h1').waitFor();
+            await tanpaGulirSamping(p, rute);
+            await foto(p, `${w}-v07-final-${rute.split('/')[0]}-${tema}`);
             const hasil = await new AxeBuilder({ page: p }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa']).analyze();
             for (const v of hasil.violations) temuan.push(`${tema} ${rute} ${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(', ')}`);
           }

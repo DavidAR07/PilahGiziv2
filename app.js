@@ -13,6 +13,7 @@
   const SKEMA = window.PGCatalogSchema, PEMECAH = window.PGIngredientParser, KAMUS = window.PGKamus, KONSIST = window.PGConsistency;
   const META = N.NUTRIENTS;
   const VERSION = '0.7.0';
+  const UJI_RILIS = Object.freeze({ unit: 238, browser: 61, audit: 68 });
   const P = window.PGProfil, A = window.PGAcuan, H = window.PGHarian, PK = window.PGPaket;
   const L = window.PGLorong;
   const storageApp = { getItem: key => localStorage.getItem(key), setItem: (key, raw) => localStorage.setItem(key, raw) };
@@ -56,7 +57,7 @@
 
   const state = {
     page: 'scan', products: [], katalogV2: {}, contoh: null, belanja: [], keranjangLama: null, consumption: [], focus: 'sugar', theme: 'light',
-    scan: { fileUrl: null, fileName: '', quality: null, query: '', selectedId: '' },
+    scan: drafScan(), scanBandingkan: drafScan(),
     productId: '', portion: { mode: 'package', custom: '' },
     catalog: { q: '', cat: 'Semua', multiSajian: false },
     compare: { a: '', b: '', basis: '100', dari: '' },
@@ -336,7 +337,7 @@
      Kembali (porsi, pasangan Bandingkan, posisi gulir, bagian lipat yang terbuka). Keadaan Scan (foto, kandidat,
      kata kunci) dan kata kunci Katalog tetap di memori sehingga tidak hilang saat berpindah halaman.
      Lembar (sheet) yang terbuka punya entri sendiri: tombol back browser menutup lembar, bukan pindah halaman. */
-  const TABS = { scan: 'scan', product: 'scan', catalog: 'catalog', compare: 'compare', basket: 'basket', daily: 'daily', settings: 'settings', research: 'settings', 'tebak-gula': 'catalog', 'nutri-level': 'catalog' };
+  const TABS = { scan: 'scan', product: 'scan', catalog: 'catalog', compare: 'compare', basket: 'basket', daily: 'daily', settings: 'settings', research: 'settings', 'tebak-gula': 'catalog', 'nutri-level': 'catalog', 'scan-bandingkan': 'compare', metodologi: 'settings' };
   let navIdx = 0;               // idx entri riwayat saat ini (0 = entri pertama di situs ini)
   let tabProduk = 'catalog';    // tab yang menyala di halaman produk = tab asal (Scan/Katalog/…); link langsung → Katalog
   let produkDikonfirmasi = false;
@@ -344,7 +345,7 @@
   let abaikanPop = 0;           // popstate yang dipicu history.back() milik aplikasi sendiri (menutup lembar)
   let setelahPop = null;        // dijalankan setelah popstate tersebut tiba
   function lokasiKini() {
-    return { page: state.page, productId: state.page === 'product' ? state.productId : undefined, dari: state.page === 'compare' ? state.compare.dari || undefined : undefined };
+    return { page: state.page, productId: state.page === 'product' ? state.productId : undefined, dari: state.page === 'compare' ? state.compare.dari || undefined : state.page === 'scan-bandingkan' ? state.scanBandingkan.dari : undefined };
   }
   function scrollKini() { return Math.max(0, Math.round(window.scrollY || window.pageYOffset || 0)); }
   function lipatKini() { return [...page.querySelectorAll('details')].map(d => !!d.open); }
@@ -365,7 +366,7 @@
   function go(pageName, opts = {}) {
     if (state.sheet) closeSheet({ tanpaRiwayat: true });
     const sebelum = lokasiKini();
-    const tujuan = { page: pageName, productId: pageName === 'product' ? opts.productId || state.productId : undefined, dari: pageName === 'compare' ? opts.dari || undefined : undefined };
+    const tujuan = { page: pageName, productId: pageName === 'product' ? opts.productId || state.productId : undefined, dari: ['compare', 'scan-bandingkan'].includes(pageName) ? opts.dari || undefined : undefined };
     const sama = NAV.samaLokasi(sebelum, tujuan);
     if (!sama) bersihkanToast();
     // Simpan keadaan halaman lama (porsi, gulir, …) SEBELUM state diubah ke halaman tujuan.
@@ -375,6 +376,7 @@
       state.compare.dari = opts.dari || '';
       state.compare.nutrien = N.FOCUS_KEYS.includes(opts.nutrien) ? opts.nutrien : '';
     }
+    if (pageName === 'scan-bandingkan') siapkanScanBandingkan(tujuan.dari);
     if (pageName === 'product' && sebelum.page !== 'product') tabProduk = TABS[sebelum.page] && sebelum.page !== 'research' ? TABS[sebelum.page] : 'catalog';
     produkDikonfirmasi = pageName === 'product' && opts.dikonfirmasi === true;
     state.page = pageName;
@@ -403,7 +405,8 @@
       state.page = 'product'; state.productId = lok.productId;
       if (lok.portion || produkBaru) state.portion = lok.portion || { mode: 'package', custom: '' };
     }
-    else { state.page = lok.page === 'product' ? 'scan' : lok.page; if (state.page === 'compare') { state.compare.dari = ''; state.compare.nutrien = ''; } }
+    else if (lok.page === 'scan-bandingkan' && byId(lok.dari)) { siapkanScanBandingkan(lok.dari); state.page = lok.page; }
+    else { state.page = ['product', 'scan-bandingkan'].includes(lok.page) ? 'scan' : lok.page; if (state.page === 'compare') { state.compare.dari = ''; state.compare.nutrien = ''; } }
   }
   function pulihkanTampilan(st) {
     const lipat = Array.isArray(st.lipat) ? st.lipat : null;
@@ -416,9 +419,10 @@
   /** Terapkan entri riwayat (back/forward, atau muat ulang). Entri tanpa state (hash diketik manual) → baca hash. */
   function terapkanEntri(st) {
     if (!NAV.samaLokasi(lokasiKini(), NAV.sah(st) ? NAV.lokasiDari(st) : NAV.bacaHash(location.hash))) bersihkanToast();
-    if (NAV.sah(st) && (st.page !== 'product' || byIdSemua(st.productId))) {
+    if (NAV.sah(st) && (st.page !== 'product' || byIdSemua(st.productId)) && (st.page !== 'scan-bandingkan' || byId(st.dari))) {
       navIdx = st.idx;
       state.page = st.page;
+      if (st.page === 'scan-bandingkan') siapkanScanBandingkan(st.dari);
       if (st.page === 'product') {
         state.productId = st.productId;
         const m = st.portion && ['serving', 'half', 'package', 'custom'].includes(st.portion.mode) ? st.portion.mode : 'package';
@@ -462,7 +466,7 @@
       if (kini) t.setAttribute('aria-current', 'page');
       else t.removeAttribute('aria-current');
     });
-    const views = { scan: renderScan, product: renderProduct, catalog: renderCatalog, compare: renderCompare, basket: renderBasket, daily: renderDaily, settings: renderSettings, research: renderResearch, masuk: renderMasuk, profil: renderProfil, paket: renderPaket, gabung: renderGabung, privasi: renderPrivasi, 'tebak-gula': renderTebakGula, 'nutri-level': renderNutriLevel };
+    const views = { scan: renderScan, product: renderProduct, catalog: renderCatalog, compare: renderCompare, basket: renderBasket, daily: renderDaily, settings: renderSettings, research: renderResearch, masuk: renderMasuk, profil: renderProfil, paket: renderPaket, gabung: renderGabung, privasi: renderPrivasi, 'tebak-gula': renderTebakGula, 'nutri-level': renderNutriLevel, 'scan-bandingkan': renderScan, metodologi: renderMetodologi };
     // Kolom teks yang sedang diketik tetap fokus (dan kursornya tetap) setelah render ulang, mis. saat hasil model tiba.
     const a = document.activeElement;
     const fokus = a && a.id && typeof a.tagName === 'string' && /^(INPUT|TEXTAREA)$/.test(a.tagName) && page.contains(a) ? { id: a.id, s: a.selectionStart, e: a.selectionEnd } : null;
@@ -475,7 +479,7 @@
       const b = document.getElementById(fokus.id);
       if (b && b !== a && b.focus) { b.focus({ preventScroll: true }); try { if (fokus.s !== null && fokus.s !== undefined) b.setSelectionRange(fokus.s, fokus.e); } catch { /* jenis input tanpa seleksi */ } }
     }
-    document.title = `${{ scan: 'Scan', product: byIdSemua(state.productId)?.name || 'Produk', catalog: 'Katalog', compare: 'Bandingkan', basket: 'Keranjang', daily: 'Harian', settings: 'Pengaturan', research: 'Mode peneliti', masuk: 'Masuk', profil: 'Profil', paket: 'Paket', gabung: 'Gabung institusi', privasi: 'Privasi', 'tebak-gula': 'Tebak Gula', 'nutri-level': 'Kenali Nutri-Level' }[state.page]} — PilahGizi`;
+    document.title = `${{ scan: 'Scan', product: byIdSemua(state.productId)?.name || 'Produk', catalog: 'Katalog', compare: 'Bandingkan', basket: 'Keranjang', daily: 'Harian', settings: 'Pengaturan', research: 'Mode peneliti', masuk: 'Masuk', profil: 'Profil', paket: 'Paket', gabung: 'Gabung institusi', privasi: 'Privasi', 'tebak-gula': 'Tebak Gula', 'nutri-level': 'Kenali Nutri-Level', 'scan-bandingkan': 'Foto produk kedua', metodologi: 'Tentang & Metodologi' }[state.page]} — PilahGizi`;
   }
   function head(title, sub = '', action = '') {
     return `<div class="head"><div><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div>${action}</div>`;
@@ -657,7 +661,24 @@
   const R = window.PGRecognition;
   const GALLERY_KEY = 'pilahgizi_gallery_local_v1';
   state.gallery = { shipped: null, local: null, useLocal: true, shippedNote: '' };
-  state.vision = { status: 'idle', message: '', result: null, timing: null };
+  function visiKosong() { return { status: 'idle', message: '', result: null, timing: null }; }
+  function drafScan(dari = '') {
+    return { dari, fileUrl: null, fileName: '', quality: null, query: '', selectedId: '', manualPick: false, vision: visiKosong() };
+  }
+  function scanAktif() { return state.page === 'scan-bandingkan' ? state.scanBandingkan : state.scan; }
+  function sedangScan(s) { return ['scan', 'scan-bandingkan'].includes(state.page) && scanAktif() === s; }
+  function siapkanScanBandingkan(id, baru = false) {
+    if (!baru && state.scanBandingkan.dari === id) return;
+    if (state.scanBandingkan.fileUrl) URL.revokeObjectURL(state.scanBandingkan.fileUrl);
+    state.scanBandingkan.fileUrl = null;
+    state.scanBandingkan = drafScan(id);
+  }
+  function kandidatScan(p, s = scanAktif()) {
+    if (!p) return false;
+    if (!s.dari) return true;
+    const asal = byId(s.dari);
+    return !!asal && p.id !== asal.id && unit(p) === unit(asal);
+  }
   state.research = { productId: '', unitId: 'kemasan-1', sessionId: todayLocal(), busy: false, progress: '', cv: null, suggestion: null, lastTiming: null };
 
   function loadLocalGallery() {
@@ -696,30 +717,31 @@
   }
   async function runRecognition(file) {
     const ag = activeGallery(); if (!ag || !window.PGVision) return;
-    const token = state.scan.fileUrl;
+    const s = scanAktif(), token = s.fileUrl;
     // Status/progres hanya mengganti kotak ML (#ml-area), bukan seluruh halaman: kolom pencarian tidak terganggu.
-    const setMsg = (msg, progres = null) => { if (state.scan.fileUrl !== token) return; state.vision.message = msg; state.vision.progres = progres; if (state.page === 'scan') perbaruiMl(); };
-    state.vision = { status: 'loading', message: 'Menyiapkan…', progres: null, result: null, timing: null };
-    if (state.page === 'scan') render();
+    const setMsg = (msg, progres = null) => { if (s.fileUrl !== token) return; s.vision.message = msg; s.vision.progres = progres; if (sedangScan(s)) perbaruiMl(); };
+    s.vision = { status: 'loading', message: 'Menyiapkan…', progres: null, result: null, timing: null };
+    if (sedangScan(s)) render();
     try {
       await PGVision.load(setMsg);
-      state.vision.status = 'running'; setMsg('Mengenali kemasan…');
+      if (s.fileUrl !== token) return;
+      s.vision.status = 'running'; setMsg('Mengenali kemasan…');
       const { vector, timing } = await PGVision.embed(file, { thumbSize: 0 });
-      if (state.scan.fileUrl !== token) return;
+      if (s.fileUrl !== token) return;
       const refs = ag.g.references.filter(r => byId(r.productId));
       const ranked = R.scoreProducts(vector, refs);
       const decision = R.decide(ranked, ag.g.thresholds);
       let needSize = false;
       if (decision.accepted) needSize = groupSiblings(byId(decision.top[0].productId)).length > 1;
       // Pilihan manual pengguna selalu menang atas hasil model.
-      if (!state.scan.manualPick) state.scan.selectedId = decision.accepted && !needSize ? decision.top[0].productId : '';
-      state.vision = { status: 'done', message: '', result: { decision, refs, source: ag.source, needSize }, timing };
+      if (!s.manualPick) s.selectedId = decision.accepted && !needSize && kandidatScan(byId(decision.top[0].productId), s) ? decision.top[0].productId : '';
+      s.vision = { status: 'done', message: '', result: { decision, refs, source: ag.source, needSize }, timing };
       state.research.lastTiming = timing;
     } catch (err) {
-      if (state.scan.fileUrl !== token) return;
-      state.vision = { status: 'error', message: err?.message || 'Model gagal dijalankan.', result: null, timing: null };
+      if (s.fileUrl !== token) return;
+      s.vision = { status: 'error', message: err?.message || 'Model gagal dijalankan.', result: null, timing: null };
     }
-    if (state.page === 'scan') { render(); if (state.vision.status === 'done') gulirKeKandidat(); }
+    if (sedangScan(s)) { render(); if (s.vision.status === 'done') gulirKeKandidat(); }
   }
   function perbaruiMl() {
     const el = document.getElementById('ml-area');
@@ -738,7 +760,7 @@
   /* ---------- SCAN ---------- */
   function matches(p, q) { return `${p.brand} ${p.name} ${p.variant} ${p.packageSize} ${p.packageUnit}`.toLowerCase().includes(q.toLowerCase().trim()); }
   function pickRow(p, extra = '', thumb = '') {
-    const on = state.scan.selectedId === p.id;
+    const on = scanAktif().selectedId === p.id;
     return `<button type="button" class="pick ${on ? 'on' : ''}" data-pick="${esc(p.id)}" aria-pressed="${on}">
       ${thumb ? `<img class="pick-thumb" src="${thumb}" alt="">` : '<span class="pick-dot" aria-hidden="true"></span>'}<span class="pick-main"><strong>${esc(fullName(p))}</strong><small>${esc(p.brand)} · ${fmt(p.packageSize, 0)} ${esc(unit(p))}</small>${extra}${preferensiMarkup(p)}</span></button>`;
   }
@@ -755,14 +777,16 @@
       ${hasil.map(([judul, daftar]) => `<small>${judul}: ${esc(daftar.join(', '))}</small>`).join('')}<small>Periksa label kemasan.</small></span>`;
   }
   function candidatesMarkup() {
-    const list = state.products.filter(p => matches(p, state.scan.query));
+    const s = scanAktif();
+    const list = state.products.filter(p => kandidatScan(p, s) && matches(p, s.query));
+    if (!list.length && s.dari) return empty('search', 'Tidak ada kandidat', 'Pilih produk berbeda dengan satuan yang sama. Coba ganti kata kunci.');
     if (!list.length) return empty('search', 'Produk tidak ditemukan', 'Coba kata kunci lain, atau tambahkan produknya ke katalog.', `<button type="button" class="btn primary" data-act="tambah-produk">${IKON_TAMBAH} Tambah produk ke katalog</button>`);
     return list.map(p => pickRow(p)).join('');
   }
   function mlMarkup() {
-    const v = state.vision, ag = activeGallery();
+    const s = scanAktif(), v = s.vision, ag = activeGallery();
     if (!ag) return `<div class="ml-box idle">Pengenalan otomatis belum aktif karena galeri foto referensi masih kosong. Pilih produk secara manual.</div>`;
-    if (!state.scan.fileUrl) return `<div class="ml-box idle">Foto kemasan untuk mengisi kandidat otomatis, atau langsung pilih di bawah.</div>`;
+    if (!s.fileUrl) return `<div class="ml-box idle">Foto kemasan untuk mengisi kandidat otomatis, atau langsung pilih di bawah.</div>`;
     if (v.status === 'loading' || v.status === 'running') {
       const pr = v.progres, pc = pr ? UX.persen(pr.diterima, pr.total) : 0;
       const bar = pr ? `<div class="unduh" role="progressbar" aria-label="Unduhan model pengenal" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pc}"><div class="unduh-bar"><i style="width:${pc}%"></i></div><small>${esc(UX.teksProgres(pr.diterima, pr.total))}</small></div>` : '';
@@ -772,31 +796,32 @@
     if (v.status !== 'done' || !v.result) return '';
     const { decision, refs, needSize } = v.result;
     const top = decision.top.map(c => ({ c, p: byId(c.productId) })).filter(x => x.p);
+    if (decision.accepted && !kandidatScan(top[0]?.p, s)) return '<p class="ml-box warn">Hasil foto bukan pasangan untuk Produk A. Cocokkan kemasan kedua atau pilih manual.</p>';
     let banner;
     if (decision.accepted && needSize) banner = `<div class="ml-box ok"><b>Paling mirip: ${esc(top[0].p.name)}.</b> Produk ini punya beberapa ukuran yang tampak sama. Pilih ukuran sesuai kemasanmu.</div>`;
     else if (decision.accepted) banner = `<div class="ml-box ok"><b>Paling mirip: ${esc(fullName(top[0].p))}.</b> Pastikan merek, varian, dan ukuran sama dengan kemasanmu, lalu konfirmasi.</div>`;
     else if (decision.reason === 'ambiguous') banner = `<div class="ml-box warn">Foto ini mirip dengan lebih dari satu produk. Pilih yang sesuai dengan kemasanmu.</div>`;
     else banner = `<div class="ml-box warn">Foto ini kurang mirip dengan produk di galeri. Mungkin produknya belum terdaftar. Coba foto ulang (terang, kemasan memenuhi bingkai) atau pilih manual.</div>`;
     const rows = needSize
-      ? groupSiblings(top[0].p).map(p => pickRow(p, '<span class="tag">pilih ukuran</span>')).join('')
-      : top.map(({ c, p }) => pickRow(p, `<span class="sim"><span class="sim-bar"><i style="width:${Math.max(0, Math.min(100, c.score * 100))}%"></i></span>kemiripan ${fmt(c.score, 2)}</span>`, refs[c.refIndex]?.thumb || '')).join('');
+      ? groupSiblings(top[0].p).filter(p => kandidatScan(p, s)).map(p => pickRow(p, '<span class="tag">pilih ukuran</span>')).join('')
+      : top.filter(({ p }) => kandidatScan(p, s)).map(({ c, p }) => pickRow(p, `<span class="sim"><span class="sim-bar"><i style="width:${Math.max(0, Math.min(100, c.score * 100))}%"></i></span>kemiripan ${fmt(c.score, 2)}</span>`, refs[c.refIndex]?.thumb || '')).join('');
     return `${banner}<div class="pick-list ml-list">${rows}</div><p class="hint">Kemiripan bukan peluang kebenaran. Gambar kecil = foto referensi yang paling mirip.</p>`;
   }
   function qualityChips() {
-    const q = state.scan.quality; if (!q) return '';
+    const q = scanAktif().quality; if (!q) return '';
     const light = q.mean < 60 ? ['warn', 'Terlalu gelap'] : q.mean > 215 ? ['warn', 'Terlalu terang'] : ['ok', 'Cahaya cukup'];
     const sharp = q.sharp < 40 ? ['warn', 'Mungkin buram'] : ['ok', 'Cukup tajam'];
     const tip = light[0] === 'warn' || sharp[0] === 'warn' ? '<small class="muted">Pertimbangkan foto ulang. Pemeriksaan ini hanya perkiraan otomatis.</small>' : '';
     return `<div class="chips"><span class="chip ${light[0]}">${light[1]}</span><span class="chip ${sharp[0]}">${sharp[1]}</span></div>${tip}`;
   }
   function renderScan() {
-    const s = state.scan, ag = activeGallery();
+    const s = scanAktif(), ag = activeGallery(), asal = byId(s.dari);
     const photo = s.fileUrl
       ? `<div class="photo"><img src="${s.fileUrl}" alt="Foto kemasan yang diunggah"><div class="photo-meta"><span>${esc(s.fileName)}</span>${qualityChips()}<div class="row"><button class="btn sm ghost" data-act="choose-photo">Foto ulang</button><button class="btn sm ghost" data-act="clear-photo">Hapus</button></div></div></div>`
       : `<button type="button" class="drop" id="drop" data-act="choose-photo"><span class="drop-ico">${IKON_TAMBAH}</span><strong>Ambil atau unggah foto</strong><small>Bagian depan, satu produk, memenuhi bingkai, terang</small></button>`;
-    const sel = byId(s.selectedId);
-    const hasMl = state.vision.status === 'done' && state.vision.result;
-    return `${onboardingMarkup() || head('Kenali produkmu', 'Foto kemasan, periksa kandidatnya, lalu lihat berapa gizi yang benar-benar kamu konsumsi.')}
+    const dipilih = byId(s.selectedId), sel = kandidatScan(dipilih, s) ? dipilih : null;
+    const hasMl = s.vision.status === 'done' && s.vision.result;
+    return `${asal ? head('Foto produk kedua', `Produk A: ${esc(fullName(asal))} · pilih produk B dengan satuan ${esc(unit(asal))}.`) : onboardingMarkup() || head('Kenali produkmu', 'Foto kemasan, periksa kandidatnya, lalu lihat berapa gizi yang benar-benar kamu konsumsi.')}
       <div class="grid-2">
         <section class="card pg-scan-card"><div class="step"><span>1</span>Foto kemasan</div>
           <input id="photo-input" type="file" accept="image/png,image/jpeg,image/webp" capture="environment" hidden>${photo}
@@ -809,7 +834,7 @@
           <div class="pick-list" id="pick-list">${candidatesMarkup()}</div>
           <button class="btn primary block konfirmasi-scan" data-act="confirm-scan" ${sel ? '' : 'disabled'}>${sel ? `Ya, ini ${esc(sel.name)} ${fmt(sel.packageSize, 0)} ${esc(unit(sel))} ` : 'Pilih produk dulu'}${sel ? ikon('next') : ''}</button>
           <p class="hint">Cocokkan merek, varian, <b>dan ukuran</b> dengan kemasan di tanganmu.</p></section>
-      </div>${riwayatMarkup()}`;
+      </div>${asal ? '' : riwayatMarkup()}`;
   }
   function riwayatMarkup() {
     const daftar = RW.yangAda(state.riwayat, id => !!byId(id));
@@ -828,7 +853,7 @@
       <div class="row"><button class="btn primary" data-act="mulai-foto">${ikon('scan')} Mulai foto produk</button><button class="btn ghost" data-act="profil-baru">Buat profil</button></div>
       <small class="pg-privacy">${ikon('shield')} Foto tidak dikirim. Profil tidak wajib.</small></section>`;
   }
-  function analyzePhoto(url) {
+  function analyzePhoto(s, url) {
     const img = new Image();
     img.onload = () => {
       try {
@@ -846,7 +871,7 @@
           lsum += l; lsq += l * l; n++;
         }
         const mean = sum / (w * h), lm = lsum / n;
-        if (state.scan.fileUrl === url) { state.scan.quality = { mean, sharp: lsq / n - lm * lm }; if (state.page === 'scan') render(); }
+        if (s.fileUrl === url) { s.quality = { mean, sharp: lsq / n - lm * lm }; if (sedangScan(s)) render(); }
       } catch { /* abaikan; pemeriksaan bersifat opsional */ }
     };
     img.src = url;
@@ -857,16 +882,17 @@
     state.scan.fileUrl = null; state.scan.fileName = ''; state.scan.quality = null;
     state.scan.selectedId = ''; state.scan.manualPick = false;
     if (jugaKataKunci) state.scan.query = '';
-    state.vision = { status: 'idle', message: '', result: null, timing: null };
+    state.scan.vision = visiKosong();
   }
   function handlePhoto(file) {
     if (!file) return;
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) return toast('Format foto harus JPG, PNG, atau WEBP.', 'error');
     if (file.size > 10 * 1024 * 1024) return toast('Ukuran foto maksimal 10 MB.', 'error');
-    if (state.scan.fileUrl) URL.revokeObjectURL(state.scan.fileUrl);
-    state.scan.fileUrl = URL.createObjectURL(file); state.scan.fileName = file.name; state.scan.quality = null;
-    state.scan.selectedId = ''; state.scan.manualPick = false; state.vision = { status: 'idle', message: '', result: null, timing: null };
-    render(); analyzePhoto(state.scan.fileUrl); runRecognition(file);
+    const s = scanAktif();
+    if (s.fileUrl) URL.revokeObjectURL(s.fileUrl);
+    s.fileUrl = URL.createObjectURL(file); s.fileName = file.name; s.quality = null;
+    s.selectedId = ''; s.manualPick = false; s.vision = visiKosong();
+    render(); analyzePhoto(s, s.fileUrl); runRecognition(file);
   }
 
   /* ---------- PRODUK ---------- */
@@ -920,15 +946,18 @@
       ${N.servingsMismatch(p) ? `<p class="hint">Tercetak ${fmt(p.servingsPerPackage)} sajian per kemasan. Estimasi memakai isi bersih, bukan angka sajian tercetak.</p>` : ''}</section>`;
   }
   function pilihanLorong(p) {
-    const k = fokusLorong || (state.focus === 'sodium' ? 'sodium' : 'sugar');
-    const daftar = L.pilihan(p, state.products, k, c => M.keTampilanV04(v2Of(c.id) || {}).tabelDipakai?.kondisi);
+    const kondisi = c => M.keTampilanV04(v2Of(c.id) || {}).tabelDipakai?.kondisi;
+    const opsi = [['sugar', 'Gula total'], ['sodium', 'Natrium']].map(([key, label]) => [key, label, L.pilihan(p, state.products, key, kondisi)])
+      .filter(([, , daftar]) => daftar.length);
+    if (!opsi.length) return '';
+    const [k, , daftar] = opsi.find(([key]) => key === (fokusLorong || state.focus)) || opsi[0];
     const ukuran = `per 100 ${esc(unit(p))}`;
     const baris = daftar.slice(0, 3).map(({ p: c, beda }) => `<div class="alt"><div class="alt-main"><strong>${esc(fullName(c))}</strong>
       <span>${val(beda.a, k)} ${ikon('next')} <b>${val(beda.b, k)}</b> ${ukuran}</span></div>
       <div class="row"><button class="btn sm ghost" data-act="compare-pair" data-a="${esc(p.id)}" data-b="${esc(c.id)}" data-nutrien="${k}">Bandingkan</button><button class="btn sm ghost" data-act="open-product" data-id="${esc(c.id)}">Lihat</button></div></div>`).join('');
     return `<section class="card lorong-pilihan"><span class="pg-kicker">${produkDikonfirmasi ? 'SETELAH KONFIRMASI · ' : ''}ANGKA PADA BASIS SAMA</span><h2>Pilihan serupa</h2>
-      ${seg('lorong-nutrien', [['sugar', 'Gula total'], ['sodium', 'Natrium']], k)}
-      ${baris || '<p class="muted">Belum ada pilihan dengan angka lebih rendah pada kategori, kondisi, dan satuan yang cocok di katalog ini.</p>'}
+      ${seg('lorong-nutrien', opsi.map(([key, label]) => [key, label]), k)}
+      ${baris}
       <p class="hint">Lebih rendah hanya untuk nutrien yang dipilih, bukan penilaian produk secara keseluruhan.</p></section>`;
   }
   function altMarkup(p) {
@@ -1124,7 +1153,6 @@
         ${beda ? `<p class="hint warn-text">Label: ${jumlahLabel} · Ekuivalen hitungan: ${fmt(N.servingsInPackage(p), 2)}</p>` : ''}</div></section>
       ${preferensiMarkup(p)}
       ${peringatanTeratas(label)}
-      ${!p.contoh && produkDikonfirmasi ? pilihanLorong(p) : ''}
       ${p.contoh ? '' : pitaSajian(p)}
 
       <section class="card focus-card">
@@ -1143,11 +1171,12 @@
         <div class="focus-switch"><span>Sorot:</span>${seg('focus', N.FOCUS_KEYS.map(key => [key, key === 'carbs' ? 'Karbo' : META[key].label.replace(' total', '')]), k)}</div>
         <div class="tiles" data-porsi="tiles">${tiles}</div>
         <div data-porsi="insight">${state.portion.mode !== 'serving' && (p.contoh || !L.bedaSajian(p)) ? servingInsight(p) : ''}</div>
+        ${!p.contoh && produkDikonfirmasi ? pilihanLorong(p) : ''}
         ${p.contoh ? '' : `<div data-porsi="ggl">${pratinjauGGL(p, amount)}</div>`}
         ${p.contoh ? '<p class="hint warn-text">Produk contoh dari web (belum diverifikasi): tidak bisa dicatat, dimasukkan keranjang, atau dibandingkan.</p>' : `<div class="row actions">
           <button class="btn primary" data-act="log" data-id="${esc(p.id)}">Catat yang kumakan</button>
           <button class="btn ghost" data-act="add-basket" data-id="${esc(p.id)}">${IKON_TAMBAH} Keranjang</button>
-          <button class="btn ghost" data-act="compare-from" data-id="${esc(p.id)}">${ikon('compare')} Bandingkan</button>
+          <button class="btn ghost" data-act="compare-from" data-id="${esc(p.id)}">${ikon('compare')} Bandingkan dengan produk lain</button>
           <button class="btn ghost" data-act="scan-lain">${ikon('scan')} Scan produk lain</button>
           <button class="btn ghost" data-act="bagikan-produk">${ikon('upfile')} Bagikan produk</button>
         </div>`}
@@ -1210,6 +1239,26 @@
       <div id="catalog-list">${catalogList()}</div>`;
   }
 
+  function renderMetodologi() {
+    const tanggal = katalogBawaan[produkBawaan[0].id].versi_label.diamati;
+    const difoto = new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(tanggal));
+    return `<article class="metodologi">
+      <header class="card metode-buka"><div><h1>Tentang &amp; Metodologi</h1><p>PilahGizi membantu membaca label kemasan sesuai porsi yang dikonsumsi. Angka berasal dari label, bukan dari tebakan AI.</p></div>
+        <div class="metode-sumber"><strong>${produkBawaan.length} label fisik</strong><span>Foto diambil ${difoto}</span><span>Transkripsi katalog bawaan</span></div></header>
+      <section class="card"><h2>Dari mana angkanya?</h2><p>Label kemasan ditranskripsi ke katalog. Teks, takaran, dan satuan asli bisa diperiksa di <strong>Tabel gizi seperti tercetak di label</strong> dan <strong>Sumber data</strong> di halaman Produk. Contoh dari web dan data impor ditandai terpisah.</p></section>
+      <section class="card"><h2>Cara menghitung porsi</h2><p><code>nutrition.js</code> menghitung dari nilai dan takaran pada tabel yang dipakai. Untuk basis per sajian: <strong>nilai label × (jumlah dikonsumsi ÷ takaran label)</strong>. Contoh ABC Mangga: 18 g per 200 ml × (250 ÷ 200) ≈ <strong>22,5 g per kemasan</strong>.</p>
+        <p>Basis per 100 memakai satuan yang sama (g dengan g, ml dengan ml). Takaran setelah disajikan tidak disamakan dengan isi konsentrat. Saran hanya memakai angka per 100 dari jenis yang sebanding dan basis sebagaimana dijual. Nilai tidak tercantum tetap <code>null</code> (ditampilkan sebagai “—”), bukan 0. Nilai bertanda &lt; tidak dipakai sebagai angka pasti.</p></section>
+      <section class="card"><h2>AI mengenali kemasan, bukan kandungannya</h2><p>MobileNetV3-Small mengubah foto bagian depan kemasan menjadi vektor untuk dicocokkan dengan galeri referensi. Hasilnya hanya kandidat identitas yang harus dikonfirmasi. AI tidak membaca angka gizi, menghitung porsi, atau menentukan Nutri-Level. Tanpa galeri aktif, pilih produk secara manual.</p>
+        <p>Foto diproses di perangkat, tidak diunggah. Catatan, profil, dan galeri lokal disimpan di browser; ekspor atau pembagian data hanya dilakukan bila kamu memilihnya.</p></section>
+      <section class="card"><h2>Verifikasi dan batasan</h2><p>Hasil pengujian rilis ini, bukan pengukuran langsung di perangkatmu:</p>
+        <dl class="metode-uji"><div><dt>Uji unit</dt><dd>${UJI_RILIS.unit}</dd></div><div><dt>Cek browser</dt><dd>${UJI_RILIS.browser}</dd></div><div><dt>Kombinasi audit axe</dt><dd>${UJI_RILIS.audit}</dd></div></dl>
+        <p>Katalog belum mencakup semua produk atau perubahan formula. Cocokkan label dengan kemasan di tanganmu. Uji dengan data sintetis bukan bukti akurasi pengenalan pada foto kemasan fisik. Informasi ini untuk edukasi, bukan diagnosis atau saran gizi pribadi.</p></section>
+      <section class="card lorong-sumber"><h2>Rujukan regulasi</h2><ul>
+        <li><a href="${A.SUMBER}">Permenkes 28/2019</a> — angka kecukupan gizi menurut kelompok, bukan target pribadi.</li>
+        <li><a href="${rujukanGGL}">Permenkes 41/2014</a> — Pedoman Gizi Seimbang dan acuan edukasi gula, natrium, serta lemak.</li>
+        <li><a href="#nutri-level" data-go="nutri-level">BPOM: Kenali Nutri-Level</a> — PilahGizi hanya menampilkan tingkat yang tercetak, tidak menetapkan tingkat sendiri.</li></ul></section>
+    </article>`;
+  }
   function renderNutriLevel() {
     return `${head('Kenali Nutri-Level', 'Cara membaca label depan kemasan, bukan cara memberi nilai sendiri.')}
       <section class="card"><h2>A, B, C, atau D?</h2><ul class="lorong-level" aria-label="Tingkat pada label">${[['A','Hijau tua'],['B','Hijau muda'],['C','Kuning'],['D','Merah']].map(([huruf, warna]) => `<li><b>${huruf}</b><span>${warna}</span></li>`).join('')}</ul>
@@ -1513,7 +1562,7 @@
     hasilCariCepat(''); bukaLembar(); document.getElementById('cari-cepat-input')?.focus();
   }
   function hasilCariCepat(kata) {
-    const halaman = [['scan','Scan'],['catalog','Katalog'],['compare','Bandingkan'],['basket','Keranjang'],['daily','Harian'],['settings','Pengaturan'],['tebak-gula','Tebak Gula'],['nutri-level','Kenali Nutri-Level'],['masuk','Masuk'],['profil','Profil'],['paket','Paket']]
+    const halaman = [['scan','Scan'],['catalog','Katalog'],['compare','Bandingkan'],['basket','Keranjang'],['daily','Harian'],['settings','Pengaturan'],['tebak-gula','Tebak Gula'],['nutri-level','Kenali Nutri-Level'],['metodologi','Tentang & Metodologi'],['masuk','Masuk'],['profil','Profil'],['paket','Paket']]
       .map(([id, nama]) => ({ id, nama, jenis: 'Halaman' }));
     const produk = state.products.map(p => ({ id: p.id, nama: fullName(p), cari: `${p.brand} ${fullName(p)}`, jenis: 'Produk' }));
     const bahan = KAMUS.ENTRI.filter(x => !x.penghalang).map(e => ({ id: e.id, nama: e.nama_baku, cari: [e.nama_baku, ...e.frasa].join(' '), jenis: 'Kamus', penjelasan: e.penjelasan }));
@@ -1883,7 +1932,8 @@
         <p class="hint">Impor menerima array produk, objek dengan <code>products</code>, atau file backup PilahGizi. Impor mengganti katalog yang ada.</p></section>
       <section class="card"><div class="row"><button class="btn ghost" data-go="masuk">Kelola profil</button><button class="btn ghost" data-go="paket">Lihat paket</button><button class="btn ghost" data-go="privasi">Privasi dan data</button></div></section>
       <section class="card"><h3>Tentang angka acuan</h3><p class="muted">Rujukan edukasi dari Pedoman Gizi Seimbang (Permenkes 41/2014): gula total 50 g, natrium 2.000 mg, lemak total 67 g per hari. Bukan target pribadi. Gula total pada label mencakup gula alami.</p>
-        <p class="muted">Nutri-Level hanya ditampilkan bila tercetak di label (PerBPOM 10/2026). PilahGizi tidak menghitung Nutri-Level sendiri.</p></section>`;
+        <p class="muted">Nutri-Level hanya ditampilkan bila tercetak di label (PerBPOM 10/2026). PilahGizi tidak menghitung Nutri-Level sendiri.</p>
+        <a class="btn ghost metode-tautan" href="#metodologi" data-go="metodologi">Tentang &amp; Metodologi</a></section>`;
   }
   /* ---------- FORM KATALOG v2 (v0.5.0) ----------
      Teks label disimpan persis (lapis 1). Komposisi dipecah otomatis menjadi usulan lapis 2 dan ditandai
@@ -2157,7 +2207,10 @@
       return;
     }
     const pickEl = e.target.closest('[data-pick]');
-    if (pickEl) { state.scan.selectedId = pickEl.dataset.pick; state.scan.manualPick = true; return render(); }
+    if (pickEl && kandidatScan(byId(pickEl.dataset.pick))) {
+      const s = scanAktif(); s.selectedId = pickEl.dataset.pick; s.manualPick = true;
+      return render();
+    }
     const el = e.target.closest('[data-act]'); if (!el || !page.contains(el)) return;
     const act = el.dataset.act, id = el.dataset.id;
     if (act === 'wizard-referensi') { go('research'); return document.getElementById('wizard-judul')?.focus(); }
@@ -2247,8 +2300,19 @@
       renderSheet(); bukaLembar(); sheet.querySelector('input,button')?.focus();
     }
     else if (act === 'choose-photo') document.getElementById('photo-input')?.click();
-    else if (act === 'clear-photo') { if (state.scan.fileUrl) URL.revokeObjectURL(state.scan.fileUrl); state.scan.fileUrl = null; state.scan.fileName = ''; state.scan.quality = null; state.vision = { status: 'idle', message: '', result: null, timing: null }; render(); }
-    else if (act === 'confirm-scan' && byId(state.scan.selectedId)) { catatRiwayat(state.scan.selectedId, 'scan'); go('product', { productId: state.scan.selectedId, dikonfirmasi: true }); }
+    else if (act === 'clear-photo') {
+      const s = scanAktif();
+      if (s.fileUrl) URL.revokeObjectURL(s.fileUrl);
+      s.fileUrl = null; s.fileName = ''; s.quality = null; s.vision = visiKosong(); render();
+    }
+    else if (act === 'confirm-scan') {
+      const s = scanAktif(), p = byId(s.selectedId);
+      if (!kandidatScan(p, s)) return;
+      catatRiwayat(p.id, 'scan');
+      if (!s.dari) return go('product', { productId: p.id, dikonfirmasi: true });
+      Object.assign(state.compare, { a: s.dari, b: p.id, c: '', d: '', basis: '100' });
+      go('compare', { dari: s.dari });
+    }
     else if (act === 'open-product') { if (state.page === 'catalog') catatRiwayat(id, 'katalog'); go('product', { productId: id }); }
     else if (act === 'riwayat-buka') { catatRiwayat(id, 'scan'); go('product', { productId: id }); }
     else if (act === 'riwayat-hapus') konfirmasi({ judul: 'Hapus riwayat?', teks: 'Daftar "Terakhir dilihat" di perangkat ini akan dikosongkan. Katalog dan catatan tidak berubah.', ya: 'Hapus riwayat', bahaya: true })
@@ -2276,7 +2340,7 @@
       if (f) { f.open = true; f.scrollIntoView?.({ block: 'start' }); document.getElementById('f-brand')?.focus({ preventScroll: true }); }
     }
     else if (act === 'log') openLogSheet(id, el);
-    else if (act === 'compare-from') { state.compare.a = id; state.compare.b = ''; go('compare', { dari: id }); }
+    else if (act === 'compare-from' && byId(id)) { siapkanScanBandingkan(id, true); go('scan-bandingkan', { dari: id }); }
     else if (act === 'compare-swap') {
       const c = state.compare, a = byId(c.a), b = byId(c.b);
       if (a && b && unit(a) === unit(b)) { [c.a, c.b] = [c.b, c.a]; render(); }
@@ -2319,7 +2383,7 @@
   });
   page.addEventListener('input', e => {
     const t = e.target;
-    if (t.id === 'scan-search') { state.scan.query = t.value; document.getElementById('pick-list').innerHTML = candidatesMarkup(); }
+    if (t.id === 'scan-search') { scanAktif().query = t.value; document.getElementById('pick-list').innerHTML = candidatesMarkup(); }
     else if (t.id === 'r-unit') state.research.unitId = t.value;
     else if (t.id === 'r-session') state.research.sessionId = t.value;
     else if (t.id === 'catalog-search') { state.catalog.q = t.value; document.getElementById('catalog-list').innerHTML = catalogList(); }
@@ -2522,7 +2586,7 @@
   document.getElementById('import-input').addEventListener('change', e => importFile(e.target.files?.[0]));
 
   load(); muatRiwayat(); muatContohTersimpan(); loadLocalGallery();
-  loadShippedGallery().then(() => { if (['scan', 'research', 'settings'].includes(state.page)) render(); });
+  loadShippedGallery().then(() => { if (['scan', 'scan-bandingkan', 'research', 'settings'].includes(state.page)) render(); });
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname))) {
     navigator.serviceWorker.addEventListener('controllerchange', periksaOffline);
     navigator.serviceWorker.register('sw.js').catch(() => statusOffline('gagal'));

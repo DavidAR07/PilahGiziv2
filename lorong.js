@@ -24,9 +24,24 @@
     return { faktor, key, nilai: key ? N.perPackage(p, key) : null, perSajian: key ? N.perServing(p, key) : null };
   }
 
+  function subkategori(p) {
+    const nama = String(p.name || '').toLowerCase();
+    if (p.category === 'Minuman') {
+      if (/\b(?:minuman buah|sari buah|buavita)\b/.test(nama)) return 'minuman-buah';
+      if (/\b(?:susu|milk)\b/.test(nama)) return 'susu';
+      if (/\bteh\b/.test(nama)) return 'teh';
+    }
+    if (p.category === 'Makanan') {
+      if (/\bwafer\b/.test(nama)) return 'wafer';
+      if (/\b(?:tic tac|pilus)\b/.test(nama)) return 'pilus';
+    }
+    return null;
+  }
+
   function pilihan(base, daftar, key, kondisi) {
-    if (!['sugar', 'sodium'].includes(key) || kondisi(base) !== 'sebagaimana_dijual') return [];
-    return daftar.filter(p => p.id !== base.id && p.category === base.category && kondisi(p) === 'sebagaimana_dijual')
+    const jenis = subkategori(base);
+    if (!jenis || !['sugar', 'sodium'].includes(key) || kondisi(base) !== 'sebagaimana_dijual') return [];
+    return daftar.filter(p => p.id !== base.id && subkategori(p) === jenis && kondisi(p) === 'sebagaimana_dijual')
       .map(p => ({ p, beda: N.compare(base, p, key) }))
       .filter(({ beda }) => beda.status === 'lower')
       .sort((a, b) => a.beda.b - b.beda.b);

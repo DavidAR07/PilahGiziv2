@@ -36,6 +36,16 @@ p{margin:6px 0}code{font-size:0.8125rem}
 .lorong-angka b,.lorong-porsi a{color:var(--forest)}
 .lorong-porsi .hint a{display:inline-flex;align-items:center;min-height:44px}
 .lorong-pilihan .seg{margin-top:8px}
+.focus-card>.lorong-pilihan{margin:8px 18px 14px;background:var(--surface-2);box-shadow:none}
+.metodologi p,.metodologi li{max-width:72ch}
+.metode-buka{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:16px;align-items:center}
+.metode-buka h1{margin:0}
+.metode-sumber{display:grid;padding:14px 16px;border-inline-start:3px solid var(--forest-2);background:var(--surface-2);border-radius:0 12px 12px 0}
+.metode-sumber strong{font-size:1.4rem;color:var(--forest)}
+.metode-uji{display:flex;gap:8px;flex-wrap:wrap}
+.metode-uji>div{background:var(--surface-2);padding:8px 12px;border-radius:12px}
+.metode-uji dd{margin:0;font-size:1.4rem;font-weight:800;color:var(--forest)}
+.footer>a,.metode-tautan{display:inline-flex;align-items:center;min-height:44px;color:var(--forest)}
 .lorong-tautan{margin-bottom:14px}
 .scan-setup{border-top:1px solid var(--line);margin-top:12px;padding-top:8px}
 .wizard-produk{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:8px;margin-block:12px}
