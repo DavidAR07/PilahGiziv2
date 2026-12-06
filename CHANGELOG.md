@@ -5,6 +5,7 @@
 - Header Produk memisahkan basis label dari hasil hitung; pernyataan alergen pada kemasan dipisahkan dari kamus dan klaim lainnya.
 - Data gizi dan ID dalam cadangan v0.4/v2 diperiksa sebelum diganti. Hasil impor tidak diberi status terverifikasi.
 - Dialog Catat menahan fokus keyboard dan mengembalikannya setelah ditutup; label pencarian, tab aktif, ikon tambah, dan kontras teks diperjelas. Cache aplikasi diperbarui.
+- Cadangan migrasi mempertahankan ID lama dan angka tanpa takaran; header Produk mengikuti tabel yang dipakai untuk hitungan dan menandai basis setelah disajikan.
 
 ## Katalog kemasan fisik — 7 Desember 2026
 - Delapan produk dari label fisik menjadi katalog bawaan. Angka gizi, %AKG, komposisi, klaim/peringatan, dan sumber tersedia di detail produk sesuai label; nilai yang tidak tercetak tetap kosong.

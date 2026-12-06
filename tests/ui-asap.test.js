@@ -8,6 +8,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const M = require('../catalog-migrate.js');
 
 const ROOT = path.join(__dirname, '..');
 const BERKAS = ['nutrition.js', 'navigasi.js', 'ux-bantu.js', 'riwayat.js', 'belanja.js', 'bagikan.js', 'gula-sendok.js', 'catalog-schema.js', 'catalog-migrate.js', 'katalog-bawaan.js', 'ingredient-parser.js', 'ingredient-dictionary.js', 'consistency-check.js', 'recognition.js', 'vision.js', 'app.js'];
@@ -91,6 +92,17 @@ test('Buavita menampilkan jumlah per kemasan tercetak tanpa mengklaim jumlah saj
   const tersimpan = bootApp(s);
   assert.equal(tersimpan.simpanan().katalog_v2[id].gizi[0].sajian_per_kemasan, null);
   assert.doesNotMatch(teksSaja(tersimpan.pindah(`#product/${id}`)), /1 sajian per kemasan/);
+});
+
+test('Produk menampilkan kondisi dan selisih dari tabel yang dipakai untuk hitungan', () => {
+  const lama = { ...fixtureV04[0], id: 'fixture-sajian', servingSize: 200, packageSize: 250, servingsPerPackage: 1 };
+  const v2 = M.migrasiProdukV04(lama, '2026-11-07');
+  Object.assign(v2.gizi[0], { kondisi: 'setelah_disajikan', penyajian_tercetak: 'Sajikan dingin.' });
+  const { produk } = M.keTampilanV04(v2);
+  const app = bootApp({ products: [produk], katalog_v2: { [lama.id]: v2 } });
+  const html = teksSaja(app.pindah(`#product/${lama.id}`));
+  assert.match(html, /Isi bersih: 250 ml Takaran label: 200 ml · setelah disajikan Label: 1 sajian · Ekuivalen hitungan: 1,25/);
+  assert.equal(app.ctx.PGNutrition.perPackage(produk, 'sugar'), 20);
 });
 
 test('katalog demo lama diganti tanpa membuang produk pengguna, snapshot belanja, atau galeri lokal', async () => {

@@ -5,6 +5,7 @@
 - Bandingkan ABC Mangga dengan Buavita Mangga: centang hanya per 100 ml; per sajian 18 dan 20 g, per kemasan 22,5 dan 20 g, tanpa centang.
 - ABC menampilkan 1 sajian tercetak dan 1,25 ekuivalen hitungan; Buavita menampilkan basis 1 kemasan. Garuda memisahkan dua jenis pernyataan alergen; Buavita tidak menyatakan bebas alergen bila data kosong.
 - Cadangan yang diekspor dapat diimpor kembali, tetapi tampil “Data impor · belum diperiksa”. Bila ID atau angka gizi v0.4/v2 berbeda, berkas ditolak dan simpanan tidak berubah.
+- Uji regresi tambahan: ID v0.4 seperti `SKU_123` dan angka dengan basis tidak jelas dapat dipulihkan dari cadangan migrasi. Bila tabel hitung memakai basis setelah disajikan, header menunjukkan kondisi itu dan selisih jumlah sajian.
 - Dialog Catat: Tab dari Simpan kembali ke Tutup; Shift+Tab dari Tutup kembali ke Simpan; Esc dan Back mengembalikan fokus ke pemicu.
 
 ## Otomatis
