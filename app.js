@@ -2430,7 +2430,10 @@
     // Tetap di halaman yang sedang dibuka; Harian bisa dibuka dari tombol di notifikasi.
     closeSheet({ lalu: () => {
       if (state.page === 'daily') { render(); toast(`Tercatat: ${fmt(amount)} ${p.servingUnit} ${p.name}.`); }
-      else toast(`Tercatat: ${fmt(amount)} ${p.servingUnit} ${p.name}.`, '', { aksi: { label: 'Lihat Harian', fn: () => go('daily') }, durasi: 3500 });
+      else {
+        if (state.page === 'product' && date === todayLocal()) perbaruiBagianPorsi();
+        toast(`Tercatat: ${fmt(amount)} ${p.servingUnit} ${p.name}.`, '', { aksi: { label: 'Lihat Harian', fn: () => go('daily') }, durasi: 3500 });
+      }
     } });
   });
   sheetBackdrop.addEventListener('click', e => { if (e.target === sheetBackdrop) closeSheet(); });

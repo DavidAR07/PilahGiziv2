@@ -791,6 +791,10 @@ try {
         await p.fill('#custom-amount', '200');
         await cocok('.lorong-porsi', /\+18 g/);
         await p.click('[data-seg="portion"][data-value="package"]');
+        await p.locator('[data-act="log"]').click();
+        await p.locator('#sheet button[type="submit"], #sheet form .primary').first().click();
+        await p.locator('#sheet-backdrop').waitFor({ state: 'hidden' });
+        await cocok('.lorong-porsi', /Catatan: 22,5 g/);
         await foto(p, `${w}-v07-produk`);
         await p.click('#theme-toggle');
         await foto(p, `${w}-v07-produk-gelap`);
