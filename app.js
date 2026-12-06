@@ -208,6 +208,13 @@
     const catatanV2 = Object.fromEntries(state.products
       .map(p => [p.id, katalogLama?.[p.id] || katalogBawaan[p.id]])
       .filter(([, p]) => p));
+    const buavitaLama = katalogLama?.['buavita-mangga-245ml'];
+    const tabelBuavita = buavitaLama?.gizi?.[0];
+    if (buavitaLama?.versi_label?.kode === 'fisik-2026-12-07' &&
+        tabelBuavita?.takaran_saji?.tercetak === 'Jumlah per kemasan: 245 ml' &&
+        tabelBuavita.sajian_per_kemasan?.nilai === 1 && tabelBuavita.sajian_per_kemasan.kira_kira === false) {
+      tabelBuavita.sajian_per_kemasan = null;
+    }
     try { lengkapiKatalogV2(catatanV2); } catch { state.katalogV2 = catatanV2; }
     applyTheme(state.theme); persist(false);
     if (migrated) toast('Data versi lama dipindahkan. Profil kondisi kesehatan tidak lagi disimpan; fokus nutrien dipertahankan.');

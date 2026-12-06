@@ -87,6 +87,10 @@ test('Buavita menampilkan jumlah per kemasan tercetak tanpa mengklaim jumlah saj
   const s = app.simpanan();
   assert.equal(s.katalog_v2[id].gizi[0].sajian_per_kemasan, null);
   assert.equal(app.ctx.PGNutrition.perPackage(s.products.find(p => p.id === id), 'sugar'), 20);
+  s.katalog_v2[id].gizi[0].sajian_per_kemasan = { nilai: 1, kira_kira: false };
+  const tersimpan = bootApp(s);
+  assert.equal(tersimpan.simpanan().katalog_v2[id].gizi[0].sajian_per_kemasan, null);
+  assert.doesNotMatch(teksSaja(tersimpan.pindah(`#product/${id}`)), /1 sajian per kemasan/);
 });
 
 test('katalog demo lama diganti tanpa membuang produk pengguna, snapshot belanja, atau galeri lokal', async () => {
