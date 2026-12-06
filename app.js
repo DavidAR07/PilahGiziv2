@@ -1254,8 +1254,9 @@
     const pts = data.map(e => Number.isFinite(e.nilai) ?
       [rentangWaktu ? 12 + (Date.parse(e.tanggal) - awal) * 336 / rentangWaktu : 180, rentang ? 96 - (e.nilai - lo) * 76 / rentang : 58] : null);
     return `<figure class="pg-chart"><figcaption>${esc(judul)} (${esc(satuan)})</figcaption>
-      ${values.length >= 2 ? `<svg viewBox="0 0 360 110" aria-hidden="true"><path class="pg-gridline" d="M12 20h336M12 58h336M12 96h336"/>
-      ${pts.map((p, i) => p ? `${i && pts[i-1] ? `<path d="M${pts[i-1].join(' ')}L${p.join(' ')}"/>` : ''}<circle cx="${p[0]}" cy="${p[1]}" r="3"/>` : '').join('')}</svg>
+      ${values.length >= 2 ? `<svg viewBox="0 0 360 110" preserveAspectRatio="none" aria-hidden="true"><path class="pg-gridline" d="M12 20h336M12 58h336M12 96h336"/>
+      ${pts.map((p, i) => p && i && pts[i-1] ? `<path d="M${pts[i-1].join(' ')}L${p.join(' ')}"/>` : '').join('')}
+      ${pts.map(p => p ? `<path class="pg-point" d="M${p.join(' ')}h0"/>` : '').join('')}</svg>
       <p class="pg-axis"><span>${esc(data[0].tanggal)}</span><span>${esc(data.at(-1).tanggal)}</span></p>` : `<p class="pg-trend-empty">${ikon('daily')} ${values.length ? 'Baru ada satu tanggal dengan angka. Tambahkan catatan di tanggal lain untuk melihat tren.' : 'Belum ada angka pada rentang ini. Tren muncul setelah ada angka pada dua tanggal.'}</p>`}
       ${data.length ? `<details><summary>Lihat data grafik</summary><table class="table"><thead><tr><th scope="col">Tanggal</th><th scope="col">Nilai</th></tr></thead><tbody>
       ${data.map(e => `<tr><th scope="row">${esc(e.tanggal)}</th><td>${e.nilai === null ? (e.ada ? 'Data tidak lengkap' : 'Belum dicatat') : `${fmt(e.nilai)} ${esc(satuan)}${e.lengkap ? '' : ' (subtotal)'}`}</td></tr>`).join('')}</tbody></table></details>` : ''}</figure>`;

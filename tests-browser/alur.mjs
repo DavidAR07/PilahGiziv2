@@ -45,6 +45,20 @@ async function foto(p, nama) {
   if (nama.includes('-v06-')) await p.evaluate(() => scrollTo(0, 0));
   await p.screenshot({ path: path.join(HASIL, `${nama}.png`), fullPage: true });
 }
+async function grafikSelebarKartu(p) {
+  const { ruang, plot, selisihKiri, selisihKanan } = await p.locator('.pg-chart').evaluate(fig => {
+    const kartu = fig.closest('.card'), gaya = getComputedStyle(kartu);
+    const ruang = kartu.clientWidth - parseFloat(gaya.paddingLeft) - parseFloat(gaya.paddingRight);
+    const garis = fig.querySelector('.pg-gridline'), kotak = garis.getBBox(), matriks = garis.getScreenCTM();
+    const kiri = new DOMPoint(kotak.x, kotak.y).matrixTransform(matriks).x;
+    const kanan = new DOMPoint(kotak.x + kotak.width, kotak.y).matrixTransform(matriks).x;
+    const label = fig.querySelectorAll('.pg-axis span');
+    return { ruang, plot: kanan - kiri, selisihKiri: kiri - label[0].getBoundingClientRect().left,
+      selisihKanan: kanan - label[1].getBoundingClientRect().right };
+  });
+  assert.ok(plot >= ruang * .92, `plot hanya ${plot} dari ${ruang} px`);
+  assert.ok(Math.abs(selisihKiri) <= 1 && Math.abs(selisihKanan) <= 1, 'label tanggal sejajar dengan plot');
+}
 function ukuranPng(buf) { return { w: buf.readUInt32BE(16), h: buf.readUInt32BE(20) }; }
 
 await tungguServer();
@@ -605,6 +619,7 @@ try {
         await p.locator('.pg-chart > svg').waitFor();
         await p.getByRole('button', { name: '7 hari', exact: true }).click();
         assert.equal(await p.locator('.pg-chart tbody tr').count(), 2);
+        await grafikSelebarKartu(p);
         await p.locator('#toast-region .toast').waitFor({ state: 'hidden' });
         await tanpaGulirSamping(p, 'profil');
         await foto(p, `${w}-v06-profil`);
@@ -625,6 +640,7 @@ try {
         await p.locator('#sheet-backdrop').waitFor({ state: 'hidden' });
         await p.getByRole('button', { name: 'Hari ini', exact: true }).click();
         await p.locator('.pg-chart > svg').waitFor();
+        await grafikSelebarKartu(p);
         assert.match(await p.locator('.pg-rings').innerText(), /2\.250 kkal/);
         assert.equal(await p.locator('#toast-region .toast').count(), 1);
         await p.locator('#toast-region .toast').waitFor({ state: 'hidden', timeout: 4900 });
@@ -648,6 +664,18 @@ try {
         assert.match(await p.locator('.pg-plus').innerText(), /Rp150\.000[\s\S]*Hemat setara 2 bulan/);
         assert.equal(await p.locator('.pg-plus').evaluate(el => getComputedStyle(el).borderTopWidth), '2px');
         assert.equal(await p.locator('.pg-plan-features .table-wrap').evaluate(el => el.scrollWidth <= el.clientWidth), true);
+        const kartu = await p.locator('.pg-paket .pg-price').evaluateAll(daftar => daftar.map(el => {
+          const kotak = el.getBoundingClientRect(), gaya = getComputedStyle(el);
+          const tombol = el.querySelector('.btn').getBoundingClientRect();
+          const baris = [...el.querySelectorAll('.pg-price-check li')].map(li => li.getBoundingClientRect());
+          return { tinggi: kotak.height, sisa: kotak.bottom - tombol.bottom - parseFloat(gaya.paddingBottom) - parseFloat(gaya.borderBottomWidth),
+            jeda: baris.slice(1).map((b, i) => b.top - baris[i].bottom) };
+        }));
+        if (w >= 760) assert.ok(Math.abs(kartu[0].tinggi - kartu[1].tinggi) <= 1);
+        for (const { sisa, jeda } of kartu) {
+          assert.ok(Math.abs(sisa) <= 1, 'tombol menempel di bawah kartu');
+          assert.deepEqual(jeda, [10, 10], 'jarak daftar ringkas dan seragam');
+        }
         await p.getByText('Apakah peringatan alergen berbayar?').click();
         await foto(p, `${w}-v06-paket`);
         await act('coba-plus').click();

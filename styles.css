@@ -85,15 +85,16 @@ p{margin:6px 0}code{font-size:13px}
 .pg-ring .pg-ring-fill{stroke:var(--forest-2)}
 .pg-trend-empty{display:flex;align-items:center;gap:10px;padding:14px;border-radius:12px;background:var(--surface-2);color:var(--muted)}
 .pg-trend-empty .ikon{flex:none;font-size:22px;color:var(--forest-2)}
-.pg-chart{margin:0;max-width:650px}
+.pg-chart{margin:0;min-width:0}
 .pg-chart>svg{display:block;width:100%;max-height:185px;fill:var(--forest);stroke:var(--forest-2);stroke-width:2}
-.pg-chart>svg path{fill:none}
+.pg-chart>svg path{fill:none;vector-effect:non-scaling-stroke}
 .pg-chart .pg-gridline{stroke:var(--line);stroke-width:1}
+.pg-chart .pg-point{stroke:var(--forest);stroke-width:6;stroke-linecap:round}
 .pg-chart summary{min-height:44px;cursor:pointer;padding:10px 0}
 .pg-chart .table{min-width:0}
 .pg-dashboard a{display:inline-flex;align-items:center;min-height:44px;color:var(--forest)}
 .pg-form .input,.pg-extra .input{min-height:44px}
-.pg-axis{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--muted)}
+.pg-axis{display:flex;justify-content:space-between;gap:8px;padding-inline:3.333%;font-size:13px;color:var(--muted)}
 .pg-price ul{padding-left:20px;margin:0;display:grid;gap:7px}
 .card.pg-plus{border:2px solid var(--forest-2);background:linear-gradient(150deg,var(--surface),var(--leaf-soft))}
 .pg-ribbon{justify-self:start;padding:5px 12px;border-radius:50px;background:var(--forest);color:var(--surface);font-size:13px;font-weight:800}
@@ -102,9 +103,9 @@ p{margin:6px 0}code{font-size:13px}
 .pg-price-check li{display:flex;align-items:baseline;gap:8px}
 .pg-price-check .ikon{color:var(--forest-2);flex:none}
 .pg-paket{align-items:stretch}
-.pg-paket .pg-price{grid-template-rows:auto auto 1fr auto}
-.pg-paket .pg-plus{grid-template-rows:auto auto auto 1fr auto}
-.pg-paket .pg-plus:has(.pg-saving){grid-template-rows:auto auto auto auto 1fr auto}
+.pg-paket .pg-price{display:flex;flex-direction:column}
+.pg-paket .pg-price>.btn{margin-top:auto}
+.pg-paket .pg-ribbon{align-self:flex-start}
 .card.pg-institusi{background:var(--surface-2)}
 .pg-institusi-steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));list-style:none;counter-reset:langkah;gap:8px;margin:0;padding:0}
 .pg-institusi-steps li{counter-increment:langkah;display:flex;align-items:center;gap:8px;padding:10px;border-radius:12px;background:var(--surface)}
