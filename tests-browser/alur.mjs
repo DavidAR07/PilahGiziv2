@@ -751,18 +751,43 @@ try {
   }
   for (const w of LEBAR) {
     await langkah(`[${w}px] v0.7 label, porsi, kuis, pencarian, demo, dan cetak`, async () => {
-      const ctx = await browser.newContext({ viewport: { width: w, height: 900 }, acceptDownloads: true, serviceWorkers: 'block' });
+      const ctx = await browser.newContext({ viewport: { width: w, height: 900 }, acceptDownloads: true });
       try {
         const p = await ctx.newPage(), errors = [];
         p.on('pageerror', e => errors.push(e.message));
         const act = a => p.locator(`[data-act="${a}"]`).first();
         const buka = hash => p.goto(URL0 + hash);
         const cocok = async (sel, re) => assert.match(await p.locator(sel).innerText(), re);
+        const duaTema = async (layar, siap = async () => {}) => {
+          await siap();
+          await tanpaGulirSamping(p, layar);
+          await foto(p, `${w}-v07-${layar}`);
+          await p.click('#theme-toggle');
+          await siap();
+          await tanpaGulirSamping(p, layar + ' gelap');
+          await foto(p, `${w}-v07-${layar}-gelap`);
+          await p.click('#theme-toggle');
+        };
+        await buka('#catalog');
+        await p.waitForFunction(() => document.querySelector('#status-offline')?.textContent.trim() === 'Siap offline');
+        await p.check('#catalog-multi');
+        assert.ok(await p.locator('#catalog-list .list-row').count() < 8);
+        assert.equal(await p.locator('#catalog-list [data-id="abc-minuman-buah-mangga-250ml"]').count(), 1);
+        assert.equal(await p.locator('#catalog-list [data-id="buavita-mangga-245ml"]').count(), 0);
+        await p.fill('#catalog-search', 'Buavita');
+        await act('katalog-reset').click();
+        assert.equal(await p.isChecked('#catalog-multi'), false);
+        assert.equal(await p.locator('#catalog-list .list-row').count(), 8);
+        await duaTema('katalog');
         await buka('#product/abc-minuman-buah-mangga-250ml');
         await cocok('.lorong-sajian', /22,5 g/);
         await cocok('.lorong-sajian', /1,25 sajian/);
         await cocok('.lorong-porsi', /\+22,5 g/);
         await p.click('[data-seg="portion"][data-value="custom"]');
+        assert.ok(await p.locator('[data-seg="portion"][data-value="custom"]').evaluate(el => {
+          const a = el.getBoundingClientRect(), b = el.parentElement.getBoundingClientRect();
+          return a.right <= b.right && a.width >= 44 && a.height >= 44;
+        }));
         await p.fill('#custom-amount', '200');
         await cocok('.lorong-porsi', /\+18 g/);
         await p.click('[data-seg="portion"][data-value="package"]');
@@ -782,14 +807,17 @@ try {
         await p.locator('#sheet-backdrop').waitFor({ state: 'hidden' });
         await buka('#nutri-level');
         await cocok('main', /tidak menghitung Nutri-Level/);
-        await foto(p, `${w}-v07-nutri-level`);
+        await duaTema('nutri-level');
         await buka('#tebak-gula');
         await act('kuis-mulai').click();
         for (let i = 0; i < 5; i++) {
           await p.fill('#tebak-form input', '0');
           await p.locator('#tebak-form button').click();
           await cocok('.lorong-hasil', /per kemasan.*\n.*Basis:/s);
-          if (!i) await foto(p, `${w}-v07-tebak-gula`);
+          await cocok('.lorong-sendok', /Tebakanmu.*Dari label/s);
+          const sumber = await p.locator('.lorong-hasil .hint').innerText();
+          assert.equal(sumber, 'Sumber: Foto label pada kemasan fisik');
+          if (!i) await duaTema('tebak-gula');
           await act('kuis-lanjut').click();
         }
         const unduh = async nama => {
@@ -797,7 +825,16 @@ try {
           assert.match(d.suggestedFilename(), /\.png$/);
           assert.ok(ukuranPng(fs.readFileSync(await d.path())).w >= 1000);
         };
+        await p.locator('.lorong-ulasan summary').click();
+        assert.equal(await p.locator('.lorong-ulasan li').count(), 5);
+        await duaTema('skor-kuis');
         await unduh('kuis-bagikan');
+        const toast = p.locator('#toast-region .toast');
+        await toast.waitFor();
+        assert.equal(await toast.count(), 1);
+        const kotakToast = await toast.boundingBox();
+        assert.ok(kotakToast.y + kotakToast.height >= 900 - 85);
+        await p.screenshot({ path: path.join(HASIL, `${w}-v07-toast.png`) });
         await buka('#masuk');
         await act('profil-baru').click();
         await p.fill('[name=nama]', 'Profil asli');
@@ -809,12 +846,19 @@ try {
         await buka('#settings');
         await act('demo-mulai').click();
         await cocok('.lorong-demo', /data contoh/);
+        assert.equal(await p.locator('.demo-stepper li').count(), 3);
+        await cocok('.demo-stepper [aria-current="step"]', /Baca label/);
+        const catatanDemo = await p.evaluate(() => Object.values(JSON.parse(localStorage.getItem('pilahgizi_v4')).profil).find(x => x.demoReviewer).consumption);
+        assert.equal(catatanDemo.filter(e => e.date === hariIni).length, 4);
+        const energi = await p.locator('.pg-ring-main .pg-ring-dial span').textContent();
+        assert.ok(parseInt(energi, 10) >= 10);
         await cocok('.lorong-kilas', /6 dari 7 hari/);
+        assert.doesNotMatch(await p.locator('.lorong-kilas').innerText(), /0 catatan/);
+        await p.selectOption('#tren-nutrien', 'sodium');
+        await cocok('.pg-chart figcaption', /Natrium \(mg\)/);
+        assert.equal(await p.locator('#tren-nutrien').evaluate(el => el === document.activeElement), true);
+        await duaTema('demo');
         await unduh('kilas-bagikan');
-        await foto(p, `${w}-v07-demo`);
-        await p.click('#theme-toggle');
-        await foto(p, `${w}-v07-demo-gelap`);
-        await p.click('#theme-toggle');
         assert.equal(await act('harian-cetak').count(), 0);
         await act('demo-lanjut').click();
         await cocok('.lorong-sajian', /22,5 g/);
@@ -843,12 +887,16 @@ try {
       try {
         const p = await ctx.newPage();
         await p.goto(URL0 + '#settings');
-        await p.waitForFunction(() => document.querySelector('#status-offline')?.textContent === 'Siap offline');
+        await p.waitForFunction(() => navigator.serviceWorker.controller &&
+          document.querySelector('#status-offline')?.textContent.trim() === 'Siap offline');
         const ukuran = () => p.locator('#page h1').evaluate(x => parseFloat(getComputedStyle(x).fontSize));
         const awal = await ukuran();
         await p.check('input[data-teks-besar]');
         assert.ok(await ukuran() >= awal * 1.24);
         await foto(p, `${w}-v07-pengaturan`);
+        await p.click('#theme-toggle');
+        await foto(p, `${w}-v07-pengaturan-gelap`);
+        await p.click('#theme-toggle');
         await ctx.setOffline(true);
         await p.reload();
         assert.equal(await p.isChecked('input[data-teks-besar]'), true);

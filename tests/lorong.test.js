@@ -38,8 +38,15 @@ test('kuis memiliki lima produk fisik berbeda, mempertahankan 0 dan melewati nul
   assert.equal(ronde.length, 5);
   assert.equal(new Set(ronde.map(r => r.p.id)).size, 5);
   assert.ok(ronde.some(r => r.gram === 0));
+  assert.equal(ronde.filter(r => r.gram === 0).length, 1);
   assert.ok(ronde.every(r => r.gram !== null && r.p.status === 'verified'));
   assert.deepEqual(L.kuis(daftar.slice(0, 2)), []);
+});
+
+test('banyak produk nol tidak bisa mengisi lima ronde; sumber foto dibaca satu kali', () => {
+  const nol = Array.from({ length: 6 }, (_, i) => ({ ...abc, id: `fiktif-${i}`, nutrients: { sugar: 0 } }));
+  assert.deepEqual(L.kuis([...nol, abc]), []);
+  assert.equal(L.sumberKuis(produk.find(p => p.id === abc.id)), 'Foto label pada kemasan fisik');
 });
 
 test('kilas mingguan membatasi tanggal dan memisahkan data tak diketahui dari nol', () => {
@@ -57,10 +64,16 @@ test('sorotan memakai teks peringatan tercetak, bukan klaim pemanis atau tebakan
   assert.deepEqual(L.peringatan({ komposisi_tercetak: 'mengandung fenilalanin' }), []);
 });
 
-test('catatan demo memakai takaran dan angka katalog, bukan angka gizi sintetis', () => {
+test('catatan demo memakai takaran dan angka katalog; hari ini empat produk berbeda', () => {
   const [sajian] = L.mingguDemo([abc], ['2026-12-07']);
-  assert.equal(sajian.nutrients.sugar, 22.5);
+  assert.equal(sajian.nutrients.sugar, 18);
   assert.equal(sajian.date, '2026-12-07');
+  const catatan = L.mingguDemo(daftar, ['2026-12-06', '2026-12-07']);
+  assert.equal(catatan.filter(e => e.date === '2026-12-06').length, 1);
+  const hariIni = catatan.filter(e => e.date === '2026-12-07');
+  assert.equal(new Set(hariIni.map(e => e.productId)).size, 4);
+  assert.equal(hariIni.find(e => e.productId === abc.id).nutrients.sugar, 18);
+  assert.equal(hariIni.find(e => e.productId === abc.id).nutrients.fat, null);
   assert.deepEqual(L.mingguDemo([], ['2026-12-07']), []);
 });
 

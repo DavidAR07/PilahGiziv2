@@ -18,9 +18,11 @@
   const storageApp = { getItem: key => localStorage.getItem(key), setItem: (key, raw) => localStorage.setItem(key, raw) };
   let penyimpanan, profilAktif = '', jejak = {};
   let institusiTamu = '', hariTren = 7, hariBerat = 30, lanjutPaket = false;
+  let nutrienTren = '';
+  const opsiTren = ['sugar', 'sodium', 'energy', 'fat'];
   let fokusLorong = null;
   let rondeGula = [], nomorGula = 0, tebakanGula = [], skorTerbaik = 0;
-  let siapOffline = false, tawaranInstal;
+  let offline = 'menyiapkan', tawaranInstal;
   let asalDemo = '', langkahDemo = 0;
   const ruangAktif = () => profilAktif ? penyimpanan.data.profil[profilAktif] : penyimpanan.data.tamu;
   /* Katalog contoh label asli (Mode Peneliti): disimpan TERPISAH dari katalog utama, tidak pernah ikut
@@ -56,7 +58,7 @@
     page: 'scan', products: [], katalogV2: {}, contoh: null, belanja: [], keranjangLama: null, consumption: [], focus: 'sugar', theme: 'light',
     scan: { fileUrl: null, fileName: '', quality: null, query: '', selectedId: '' },
     productId: '', portion: { mode: 'package', custom: '' },
-    catalog: { q: '', cat: 'Semua' },
+    catalog: { q: '', cat: 'Semua', multiSajian: false },
     compare: { a: '', b: '', basis: '100', dari: '' },
     dailyDate: todayLocal(), belanjaDate: todayLocal(), sheet: null, riwayat: [],
     /* Varian tampilan (v0.5.1): disiapkan untuk uji A/B Mode Uji Pengguna (v0.8). gula: 'gram' (bawaan) | 'gram+sendok'. */
@@ -305,21 +307,26 @@
   function terapkanTeksBesar() {
     document.documentElement.dataset.teksBesar = state.varian.teksBesar ? 'ya' : 'tidak';
   }
-  function statusOffline() {
-    const label = siapOffline ? 'Siap offline' : 'Belum siap offline';
-    document.getElementById('status-offline').textContent = label;
-    const pengaturan = document.getElementById('status-offline-pengaturan');
-    if (pengaturan) pengaturan.textContent = label;
+  function tandaOffline() {
+    const label = { siap: 'Siap offline', menyiapkan: 'Menyiapkan akses offline', gagal: 'Belum siap offline' }[offline];
+    return `${ikon(offline === 'siap' ? 'check' : offline === 'gagal' ? 'flag' : 'downfile')}${label}`;
+  }
+  function statusOffline(status) {
+    offline = status;
+    for (const id of ['status-offline', 'status-offline-pengaturan']) {
+      const el = document.getElementById(id);
+      if (el) el.innerHTML = tandaOffline();
+    }
   }
   function periksaOffline() {
     const worker = navigator.serviceWorker.controller;
-    siapOffline = false; statusOffline();
     if (!worker) return;
+    statusOffline('menyiapkan');
     const saluran = new MessageChannel();
-    const timeout = setTimeout(() => saluran.port1.close(), 1500);
+    const timeout = setTimeout(() => { saluran.port1.close(); if (worker === navigator.serviceWorker.controller) statusOffline('gagal'); }, 5000);
     saluran.port1.onmessage = e => {
       clearTimeout(timeout); saluran.port1.close();
-      if (worker === navigator.serviceWorker.controller) { siapOffline = e.data === true; statusOffline(); }
+      if (worker === navigator.serviceWorker.controller) statusOffline(e.data === true ? 'siap' : 'gagal');
     };
     worker.postMessage('periksa-offline', [saluran.port2]);
   }
@@ -482,6 +489,7 @@
     bersihkanToast();
     kosongkanScan(true);
     hariTren = 7;
+    nutrienTren = '';
     hariBerat = 30;
     muatRiwayat();
     simpanSesi();
@@ -504,8 +512,9 @@
   ];
   function demoMarkup() {
     const tahap = demoTahap[langkahDemo];
-    return `<aside class="card lorong-demo"><h2>Demo Reviewer · data contoh</h2>
-      ${tahap ? `<p>Langkah ${langkahDemo + 1} dari 3: ${tahap[1]}</p><button class="btn ghost" data-act="demo-lanjut">${tahap[0]}</button>` : '<p>Tur selesai. Kamu masih memakai profil data contoh.</p>'}
+    return `<aside class="card lorong-demo"><span class="pg-kicker">TUR 3 LANGKAH</span><h2>Demo Reviewer · data contoh</h2>
+      <ol class="demo-stepper" aria-label="Kemajuan tur">${['Baca label', 'Lihat catatan', 'Main kuis'].map((nama, i) => `<li ${i === langkahDemo ? 'aria-current="step"' : ''}><span>${i < langkahDemo ? ikon('check') : i + 1}</span>${nama}${i < langkahDemo ? '<small>Selesai</small>' : ''}</li>`).join('')}</ol>
+      ${tahap ? `<p>${tahap[1]}</p><button class="btn primary" data-act="demo-lanjut">${tahap[0]}</button>` : '<p>Tur selesai. Kamu masih memakai profil data contoh.</p>'}
       <button class="btn ghost" data-act="demo-reset">Reset dan keluar dari demo</button></aside>`;
   }
   function mulaiDemo() {
@@ -514,7 +523,8 @@
     if (bentuk?.[0] === profilAktif) { langkahDemo = 0; return render(); }
     const id = bentuk?.[0] || idProfil();
     const contoh = { ...P.ruang(), nama: 'Demo Reviewer', demoReviewer: true, kelompokAkg: '0-1',
-      consumption: L.mingguDemo(produkBawaan, [-6, -5, -4, -3, -2, 0].map(n => shiftDate(todayLocal(), n))) };
+      consumption: L.mingguDemo(produkBawaan.map(p => ({ ...p, nutrients: { ...p.nutrients, ...nutrienTambahan(p, katalogBawaan[p.id]) } })),
+        [-6, -5, -4, -3, -2, 0].map(n => shiftDate(todayLocal(), n))) };
     if (!bentuk) {
       const berikut = { ...data, profil: { ...data.profil, [id]: contoh } };
       if (!tulisData(berikut)) return;
@@ -1158,9 +1168,10 @@
   function catalogList() {
     let items = state.products.filter(p => matches(p, state.catalog.q));
     if (state.catalog.cat !== 'Semua') items = items.filter(p => p.category === state.catalog.cat);
+    if (state.catalog.multiSajian) items = items.filter(p => L.bedaSajian(p));
     const k = state.focus;
     if (!state.products.length) return empty('catalog', 'Katalog kosong', 'Tambahkan produk dari label kemasan.', `<button type="button" class="btn primary" data-act="tambah-produk">${IKON_TAMBAH} Tambah produk</button>`);
-    if (!items.length) return empty('search', 'Tidak ada hasil', 'Tidak ada produk yang cocok dengan kata kunci atau kategori ini.', '<button type="button" class="btn primary" data-act="katalog-reset">Tampilkan semua produk</button>');
+    if (!items.length) return empty('search', 'Tidak ada hasil', 'Tidak ada produk yang cocok dengan pencarian dan filter ini.', '<button type="button" class="btn primary" data-act="katalog-reset">Tampilkan semua produk</button>');
     return `<div class="list">${items.map(p => `<button type="button" class="list-row" data-act="open-product" data-id="${esc(p.id)}">
       <span class="list-main"><strong>${esc(fullName(p))}</strong><small>${esc(p.brand)} · ${fmt(p.packageSize, 0)} ${esc(unit(p))}${p.status === 'verified' ? '' : p.status === 'imported' ? ' · Data impor · belum diperiksa' : p.status === 'demo' ? ' · simulasi' : ' · belum diverifikasi'}</small>${L.bedaSajian(p) ? '<small class="pita-rak">Lebih dari 1 sajian per kemasan</small>' : ''}</span>
       <span class="list-val"><b>${val(N.perPackage(p, k), k)}</b><small>${META[k].label.toLowerCase()}/kemasan</small></span></button>`).join('')}</div>`;
@@ -1168,8 +1179,9 @@
   function renderCatalog() {
     return `${head('Katalog', `${state.products.length} produk. Angka di kanan = ${META[state.focus].label.toLowerCase()} untuk satu kemasan penuh.`)}
       <div class="row lorong-tautan"><button class="btn ghost" data-go="tebak-gula">Main Tebak Gula</button><button class="btn ghost" data-go="nutri-level">Kenali Nutri-Level</button></div>
-      <div class="toolbar"><input class="input" id="catalog-search" type="search" placeholder="Cari produk…" value="${esc(state.catalog.q)}">
+      <label class="catalog-label" for="catalog-search">Cari produk</label><div class="toolbar"><input class="input" id="catalog-search" type="search" placeholder="Nama, merek, atau varian" value="${esc(state.catalog.q)}">
       ${seg('cat', [['Semua', 'Semua'], ['Minuman', 'Minuman'], ['Makanan', 'Makanan']], state.catalog.cat)}</div>
+      <label class="check catalog-sajian"><input type="checkbox" id="catalog-multi" ${state.catalog.multiSajian ? 'checked' : ''}> Hanya kemasan dengan lebih dari 1 sajian</label>
       <div id="catalog-list">${catalogList()}</div>`;
   }
 
@@ -1184,7 +1196,15 @@
       </ul></section>`;
   }
   function skorGula() {
-    return tebakanGula.filter((v, i) => Math.abs(v - rondeGula[i].gram / SDT.GRAM_PER_SDT) <= 0.5).length;
+    return tebakanGula.filter((v, i) => tebakanDekat(v, rondeGula[i].gram)).length;
+  }
+  function tebakanDekat(tebakan, gram) {
+    return Math.abs(tebakan - gram / SDT.GRAM_PER_SDT) <= 0.5;
+  }
+  function barisSendok(judul, gram, teks) {
+    const r = SDT.hitung(gram);
+    const gambar = IKON_SDT.repeat(r.penuh) + (r.setengah ? IKON_SDT_SETENGAH : '') + (r.lebih ? '…' : '');
+    return `<div><strong>${judul}</strong><p>${esc(teks ?? r.teks)}</p><span class="sdt-ikon" aria-hidden="true">${gambar}</span></div>`;
   }
   function renderTebakGula() {
     const awal = head('Tebak Gula', 'Lima kemasan, lima tebakan. Satu poin jika selisihnya paling banyak ½ sendok teh.');
@@ -1192,18 +1212,20 @@
     const terbaik = Math.max(skorTerbaik, Number(penyimpanan.data.perangkat.skorGula) || 0);
     if (!r) {
       const rampung = rondeGula.length > 0;
-      return `${awal}<section class="card lorong-kuis"><h2>${rampung ? `${skorGula()} dari 5 tebakan mendekati` : 'Berapa sendok teh dalam satu kemasan?'}</h2>
+      return `${awal}<section class="card lorong-kuis">${rampung ? `<div class="lorong-stage"><div><span class="pg-kicker">HASIL KUIS</span><h2>${skorGula()} dari 5 tebakan mendekati</h2></div>${ikon('cup')}</div>` : '<h2>Berapa sendok teh dalam satu kemasan?</h2>'}
         <p>Skor terbaik di perangkat ini: ${terbaik}/5 · ${esc(SDT.ASUMSI)}</p>
-        <div class="row"><button class="btn primary" data-act="kuis-mulai">${rampung ? 'Main lagi' : 'Mulai kuis'}</button>${rampung ? '<button class="btn ghost" data-act="kuis-bagikan">Bagikan PNG</button>' : ''}</div></section>`;
+        <div class="row"><button class="btn primary" data-act="kuis-mulai">${rampung ? 'Main lagi' : 'Mulai kuis'}</button>${rampung ? `<button class="btn ghost" data-act="kuis-bagikan">${ikon('downfile')} Bagikan PNG</button>` : ''}</div>
+        ${rampung ? `<details class="lorong-ulasan"><summary>Tinjau lima tebakan</summary><ol>${rondeGula.map(({ p, gram }, i) => `<li><a href="${NAV.hashDari({ page: 'product', productId: p.id })}">${esc(fullName(p))}</a><span>${fmt(tebakanGula[i])} sdt (tebakan) · ${val(gram, 'sugar')} per kemasan · ${tebakanDekat(tebakanGula[i], gram) ? 'Mendekati' : 'Di luar toleransi'}</span></li>`).join('')}</ol></details>` : ''}</section>`;
     }
     const { p, gram } = r, jawaban = tebakanGula[nomorGula], sudah = jawaban !== undefined;
-    return `${awal}<section class="card lorong-kuis"><div class="lorong-stage"><div><p class="muted">Ronde ${nomorGula + 1} dari 5</p><progress value="${nomorGula + (sudah ? 1 : 0)}" max="5" aria-label="Ronde dijawab"></progress><h2>${esc(fullName(p))}</h2></div><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="14" y="3" width="36" height="57" rx="6"/><path d="M21 19h22M21 27h22M21 35h22M21 46h12"/></svg></div>
+    return `${awal}<section class="card lorong-kuis"><div class="lorong-stage"><div><p class="muted">Ronde ${nomorGula + 1} dari 5</p><progress value="${nomorGula + (sudah ? 1 : 0)}" max="5" aria-label="Ronde dijawab"></progress><h2>${esc(fullName(p))}</h2></div>${ikon('spoon')}</div>
       <p>Isi bersih ${fmt(p.packageSize)} ${esc(unit(p))} · ${esc(SDT.ASUMSI)}</p>
       ${sudah ? `<div class="lorong-hasil"><strong>${val(gram, 'sugar')} gula per kemasan · ${esc(SDT.hitung(gram).teks)}</strong>
-      <p>Tebakanmu: ${fmt(jawaban)} sdt. Basis: ${val(N.perServing(p, 'sugar'), 'sugar')} per ${fmt(p.servingSize)} ${esc(p.servingUnit)}; dihitung untuk ${fmt(p.packageSize)} ${esc(unit(p))}.</p>
-      <p class="hint">Sumber: ${esc(p.sourceNote)}</p><a href="${NAV.hashDari({ page: 'product', productId: p.id })}">Lihat produk</a></div>
+      <div class="lorong-sendok">${barisSendok('Tebakanmu', Math.min(jawaban, 21) * SDT.GRAM_PER_SDT, `${fmt(jawaban)} sdt`)}${barisSendok('Dari label', gram)}</div>
+      <p>${tebakanDekat(jawaban, gram) ? 'Mendekati · 1 poin.' : 'Di luar toleransi ½ sdt.'} Basis: ${val(N.perServing(p, 'sugar'), 'sugar')} per ${fmt(p.servingSize)} ${esc(p.servingUnit)}; dihitung untuk ${fmt(p.packageSize)} ${esc(unit(p))}.</p>
+      <p class="hint">Sumber: ${esc(L.sumberKuis(v2Of(p.id)))}</p><a href="${NAV.hashDari({ page: 'product', productId: p.id })}">Lihat produk</a></div>
       <button class="btn primary" data-act="kuis-lanjut">${nomorGula === 4 ? 'Lihat skor' : 'Ronde berikutnya'}</button>` :
-      `<form id="tebak-form" class="pg-form"><label>Perkiraan gula (sdt)<input class="input" type="number" min="0" step="0.5" inputmode="decimal" name="tebak" required></label><button class="btn primary">Lihat jawaban</button></form>`}</section>`;
+      `<form id="tebak-form" class="pg-form"><label>Perkiraan gula (sdt)<input class="input" type="number" min="0" step="0.5" inputmode="decimal" name="tebak" aria-describedby="tebak-petunjuk" required></label><small id="tebak-petunjuk">Isi 0 atau kelipatan ½ sdt, misalnya 2,5.</small><button class="btn primary">Lihat jawaban</button></form>`}</section>`;
   }
 
   /* ---------- BANDINGKAN ---------- */
@@ -1464,13 +1486,14 @@
     const akhir = todayLocal(), awal = shiftDate(akhir, -6), r = L.rekap(state.consumption, awal, akhir);
     return { tanggal: `${longDate(awal)} – ${longDate(akhir)}`, r,
       gula: r.gula === null ? 'Belum ada angka gula' : `${fmt(r.gula)} g gula tercatat · ${SDT.hitung(r.gula).teks}`,
-      populer: r.teratas.length ? r.teratas.map(x => x.nama).join(', ') : 'Belum ada produk' };
+      populer: r.teratas.length ? `${r.teratas.length > 1 ? 'Seri: ' : ''}${r.teratas.slice(0, 2).map(x => x.nama).join(', ')}${r.teratas.length > 2 ? ` + ${r.teratas.length - 2} produk lain` : ''}` : 'Belum ada produk',
+      tidakLengkap: r.tidakDiketahui ? `${r.tidakDiketahui} catatan belum punya angka gula` : '' };
   }
   function kilasMarkup() {
     const k = kilasMingguan();
     return `<section class="card lorong-kilas"><div class="row between"><div><h2>Kilas Mingguan</h2><p class="muted">${esc(k.tanggal)}</p></div>
       <button class="btn ghost" data-act="kilas-bagikan" ${k.r.hari ? '' : 'disabled'}>Bagikan PNG</button></div>
-      <div class="lorong-grid"><div class="lorong-angka"><strong>${esc(k.gula)}</strong><span>${k.r.tidakDiketahui} catatan tanpa angka gula</span></div><div class="lorong-angka"><strong>${k.r.hari} dari 7 hari</strong><span>memiliki catatan</span></div><div class="lorong-angka"><strong>${esc(k.populer)}</strong><span>paling sering dicatat</span></div></div>
+      <div class="lorong-grid"><div class="lorong-angka"><strong>${esc(k.gula)}</strong>${k.tidakLengkap ? `<span>${esc(k.tidakLengkap)}</span>` : ''}</div><div class="lorong-angka"><strong>${k.r.hari} dari 7 hari</strong><span>memiliki catatan</span></div><div class="lorong-angka"><strong>${esc(k.populer)}</strong><span>paling sering dicatat</span></div></div>
       <p class="hint">Hanya catatan yang tersedia. Hari tanpa catatan tidak dianggap nol konsumsi.</p></section>`;
   }
   function grafik(data, judul, satuan) {
@@ -1483,7 +1506,7 @@
       ${values.length >= 2 ? `<svg viewBox="0 0 360 110" preserveAspectRatio="none" aria-hidden="true"><path class="pg-gridline" d="M12 20h336M12 58h336M12 96h336"/>
       ${pts.map((p, i) => p && i && pts[i-1] ? `<path d="M${pts[i-1].join(' ')}L${p.join(' ')}"/>` : '').join('')}
       ${pts.map(p => p ? `<path class="pg-point" d="M${p.join(' ')}h0"/>` : '').join('')}</svg>
-      <p class="pg-axis"><span>${esc(data[0].tanggal)}</span><span>${esc(data.at(-1).tanggal)}</span></p>` : `<p class="pg-trend-empty">${ikon('daily')} ${values.length ? 'Baru ada satu tanggal dengan angka. Tambahkan catatan di tanggal lain untuk melihat tren.' : 'Belum ada angka pada rentang ini. Tren muncul setelah ada angka pada dua tanggal.'}</p>`}
+      <p class="pg-axis"><span>${esc(data[0].tanggal)}</span><span>${esc(data.at(-1).tanggal)}</span></p>${pts.includes(null) ? `<p class="hint">${data.at(-1).nilai === null ? `${esc(longDate(data.at(-1).tanggal))}: ${data.at(-1).ada ? 'ada catatan, tetapi tanpa angka' : 'belum ada catatan'}. ` : ''}Garis tidak menyambung melewati tanggal tanpa angka. Rinciannya ada di data grafik.</p>` : ''}` : `<p class="pg-trend-empty">${ikon('daily')} ${values.length ? 'Baru ada satu tanggal dengan angka. Tambahkan catatan di tanggal lain untuk melihat tren.' : 'Belum ada angka pada rentang ini. Tren muncul setelah ada angka pada dua tanggal.'}</p>`}
       ${data.length ? `<details><summary>Lihat data grafik</summary><table class="table"><thead><tr><th scope="col">Tanggal</th><th scope="col">Nilai</th></tr></thead><tbody>
       ${data.map(e => `<tr><th scope="row">${esc(e.tanggal)}</th><td>${e.nilai === null ? (e.ada ? 'Data tidak lengkap' : 'Belum dicatat') : `${fmt(e.nilai)} ${esc(satuan)}${e.lengkap ? '' : ' (subtotal)'}`}</td></tr>`).join('')}</tbody></table></details>` : ''}</figure>`;
   }
@@ -1491,6 +1514,9 @@
     const r = ruangAktif(), grup = A.cari(r.kelompokAkg), akses = hakAkses();
     const hari = Math.min(hariTren, akses.hari), hariDicatat = new Set(state.consumption.map(e => e.date)).size;
     const unitAcuan = key => key === 'energy' ? 'kkal' : 'g';
+    const k = nutrienTren || state.focus;
+    const pilihanTren = [...new Set([...opsiTren, k])];
+    const meta = key => META[key] || { label: A.NUTRIEN[key], unit: unitAcuan(key) };
     return `<section class="pg-dashboard"><div class="row between"><div><h2>Yang kamu catat</h2><p>${profilAktif ? esc(r.nama) : 'Mode tamu'}</p></div>
       ${grup ? '' : `<button class="btn ghost" data-go="${profilAktif ? 'profil' : 'masuk'}">Atur acuan</button>`}</div>
       ${grup ? `<p>Acuan kelompok: ${esc(grup.label)} · <a href="${A.SUMBER}">Permenkes 28/2019</a></p><div class="pg-rings">
@@ -1502,7 +1528,8 @@
       ${hariDicatat >= 7 && !r.sembunyikanTonggak ? '<p class="lorong-tonggak">Tonggak: sudah mencatat pada 7 hari berbeda. Hari-harinya tidak perlu berurutan.</p>' : ''}</section>
       <section class="card profil-panel"><div class="row between"><h2>Tren catatan</h2><div class="row"><button class="btn ghost" data-act="tren" data-id="7" aria-pressed="${hari === 7}">7 hari</button>
       ${akses.plus ? `<button class="btn ghost" data-act="tren" data-id="30" aria-pressed="${hari === 30}">30 hari</button>` : '<button class="btn ghost" data-go="paket">30 hari dengan Plus</button>'}</div></div>
-      ${grafik(H.tren(state.consumption, state.dailyDate, hari, state.focus), META[state.focus].label, META[state.focus].unit)}
+      <label class="tren-nutrien">Nutrien pada grafik<select class="input" id="tren-nutrien">${pilihanTren.map(key => `<option value="${key}" ${key === k ? 'selected' : ''}>${meta(key).label}</option>`).join('')}</select></label>
+      ${grafik(H.tren(state.consumption, state.dailyDate, hari, k), meta(k).label, meta(k).unit)}
       ${akses.laporan ? '<button class="btn ghost" data-act="laporan">Ekspor laporan CSV</button>' : ''}</section>`;
   }
 
@@ -1786,7 +1813,7 @@
       <section class="card"><h2>Akses dan offline</h2>
         <label class="check"><input type="checkbox" data-teks-besar ${state.varian.teksBesar ? 'checked' : ''}> Mode teks besar</label>
         <label class="check"><input type="checkbox" data-tonggak ${ruangAktif().sembunyikanTonggak ? '' : 'checked'}> Tampilkan tonggak pencatatan</label>
-        <p><strong id="status-offline-pengaturan">${siapOffline ? 'Siap offline' : 'Belum siap offline'}</strong></p>
+        <p><strong id="status-offline-pengaturan" class="status-offline">${tandaOffline()}</strong></p>
         <p class="hint">Katalog dan halaman utama tersedia setelah disiapkan. Pengunduhan pertama model foto dan tautan sumber eksternal tetap perlu internet.</p>
         <button class="btn ghost" data-act="instal-app" ${tawaranInstal ? '' : 'hidden'}>Pasang PilahGizi</button>
         <p class="hint">Jika tombol tidak muncul, coba opsi pasang atau tambahkan ke layar utama dari menu browser.</p>
@@ -2035,8 +2062,8 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000); toast('Backup JSON dibuat.');
   }
   function idProfil() { return crypto.randomUUID?.() || Array.from(crypto.getRandomValues(new Uint32Array(4)), n => n.toString(16)).join('-'); }
-  function nutrienTambahan(p) {
-    const tabel = v2Of(p.id) ? M.keTampilanV04(v2Of(p.id)).tabelDipakai : null;
+  function nutrienTambahan(p, rekaman = v2Of(p.id)) {
+    const tabel = rekaman ? M.keTampilanV04(rekaman).tabelDipakai : null;
     return Object.fromEntries(['fat', 'fiber'].map(key => {
       const n = tabel?.nilai?.[key];
       return [key, n?.kualifier === '=' && n.satuan === 'g' && Number.isFinite(n.nilai) &&
@@ -2108,7 +2135,7 @@
     if (act === 'kuis-bagikan') return bagikanKartu('Tebak Gula', [`${skorGula()} dari 5 tebakan mendekati.`, 'Toleransi ½ sendok teh.', SDT.ASUMSI], 'pilahgizi-tebak-gula.png');
     if (act === 'kilas-bagikan') {
       const k = kilasMingguan();
-      return bagikanKartu('Kilas Mingguan', [k.tanggal, k.gula, `${k.r.hari} hari dengan catatan · ${k.r.tidakDiketahui} catatan tanpa angka gula`, `Paling sering dicatat: ${k.populer}`, 'Ringkasan catatan, bukan total asupan sebenarnya.'], 'pilahgizi-kilas-mingguan.png');
+      return bagikanKartu('Kilas Mingguan', [k.tanggal, k.gula, `${k.r.hari} hari dengan catatan`, k.tidakLengkap, `Paling sering dicatat: ${k.populer}`, 'Ringkasan catatan, bukan total asupan sebenarnya.'].filter(Boolean), 'pilahgizi-kilas-mingguan.png');
     }
     if (act === 'tutup-intro' || act === 'mulai-foto') {
       penyimpanan.data.perangkat.onboardingSelesai = true; persist(); render(); document.getElementById('drop')?.focus();
@@ -2175,7 +2202,7 @@
     else if (act === 'beli-day') { state.belanjaDate = shiftDate(state.belanjaDate, Number(el.dataset.d)); render(); }
     else if (act === 'beli-today') { state.belanjaDate = todayLocal(); render(); }
     else if (act === 'day-today') { state.dailyDate = todayLocal(); render(); }
-    else if (act === 'katalog-reset') { state.catalog = { q: '', cat: 'Semua' }; render(); }
+    else if (act === 'katalog-reset') { state.catalog = { q: '', cat: 'Semua', multiSajian: false }; render(); document.getElementById('catalog-search')?.focus(); }
     else if (act === 'tambah-produk') {
       go('settings');
       const f = document.getElementById('form-katalog');
@@ -2242,6 +2269,11 @@
     else if (t.id === 'unknown-input') { enrollFiles(t.files, 'unknown'); t.value = ''; }
     else if (t.id === 'gallery-import') importGallery(t.files?.[0]);
     else if (t.id === 'r-product') state.research.productId = t.value;
+    else if (t.id === 'catalog-multi') {
+      state.catalog.multiSajian = t.checked;
+      document.getElementById('catalog-list').innerHTML = catalogList();
+    }
+    else if (t.id === 'tren-nutrien') { nutrienTren = t.value; render(); document.getElementById(t.id)?.focus(); }
     else if (t.dataset && 'sendok' in t.dataset) { state.varian.gula = t.checked ? 'gram+sendok' : 'gram'; persist(); render(); }
     else if (t.dataset && 'teksBesar' in t.dataset) {
       state.varian.teksBesar = t.checked;
@@ -2423,9 +2455,9 @@
   loadShippedGallery().then(() => { if (['scan', 'research', 'settings'].includes(state.page)) render(); });
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname))) {
     navigator.serviceWorker.addEventListener('controllerchange', periksaOffline);
-    navigator.serviceWorker.register('sw.js').catch(() => { /* opsional */ });
+    navigator.serviceWorker.register('sw.js').catch(() => statusOffline('gagal'));
     periksaOffline();
-  }
+  } else statusOffline('gagal');
   window.addEventListener('beforeinstallprompt', e => {
     e.preventDefault(); tawaranInstal = e;
     const b = page.querySelector('[data-act="instal-app"]'); if (b) b.hidden = false;

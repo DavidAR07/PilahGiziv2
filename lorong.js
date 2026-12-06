@@ -35,12 +35,18 @@
   function kuis(daftar, acak = Math.random) {
     const calon = daftar.map(p => ({ p, gram: N.perPackage(p, 'sugar') }))
       .filter(({ p, gram }) => p.status === 'verified' && diketahui(gram));
-    if (calon.length < 5) return [];
     for (let i = calon.length - 1; i > 0; i--) {
       const j = Math.floor(acak() * (i + 1));
       [calon[i], calon[j]] = [calon[j], calon[i]];
     }
-    return calon.slice(0, 5);
+    const nol = calon.find(r => r.gram === 0);
+    const ronde = calon.filter(r => r.gram > 0 || r === nol).slice(0, 5);
+    return ronde.length === 5 ? ronde : [];
+  }
+
+  function sumberKuis(rekaman) {
+    return rekaman?.sumber?.some(s => s.jenis === 'foto_kemasan')
+      ? 'Foto label pada kemasan fisik' : 'Label terverifikasi di katalog';
   }
 
   function rekap(catatan, awal, akhir) {
@@ -67,12 +73,19 @@
       .filter(teks => typeof teks === 'string' && /fenilalanin|anak\s+di\s*bawah|ibu\s+(?:hamil|menyusui)|air susu ibu|tidak cocok untuk bayi/i.test(teks));
   }
 
-  function mingguDemo(daftar, tanggal) {
+  function mingguDemo(daftar, tanggal, hariIni = tanggal.at(-1)) {
     const layak = daftar.filter(p => N.validSizes(p));
     if (!layak.length) return [];
-    return tanggal.map((d, i) => {
-      const p = layak[i % layak.length];
-      return N.makeConsumptionEntry(p, i % 2 ? p.servingSize : p.packageSize, d, new Date(d + 'T12:00:00'));
+    return tanggal.flatMap((d, i) => {
+      const banyak = d === hariIni ? Math.min(4, layak.length) : 1;
+      return Array.from({ length: banyak }, (_, j) => {
+        const p = layak[(i + j) % layak.length];
+        const jumlah = (i + j) % 2 ? p.packageSize : p.servingSize;
+        const e = N.makeConsumptionEntry(p, jumlah, d, new Date(d + 'T12:00:00'));
+        if (!e) return null;
+        for (const key of ['fat', 'fiber']) e.nutrients[key] = N.forAmount(p, key, jumlah);
+        return e;
+      }).filter(Boolean);
     });
   }
 
@@ -85,5 +98,5 @@
     });
   }
 
-  return { pratinjau, bedaSajian, pilihan, kuis, rekap, peringatan, mingguDemo, cari };
+  return { pratinjau, bedaSajian, pilihan, kuis, sumberKuis, rekap, peringatan, mingguDemo, cari };
 });

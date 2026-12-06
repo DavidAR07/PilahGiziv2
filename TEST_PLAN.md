@@ -1,6 +1,7 @@
 # Rencana Uji PilahGizi
 
 ## v0.7: Lorong Toko
+- Putaran 2: cek filter bersama pencarian dan reset, batas satu produk 0 g, sumber kuis sekali, ulasan lima tebakan, posisi toast, empat catatan demo dan langkah aktif, serta fokus pemilih tren. Tanggal tanpa angka dibedakan dari nilai nol; seri Kilas dibatasi.
 - ABC 18 g per 200 ml menjadi 22,5 g per 250 ml. Nabati: 2,5 sajian tercetak, 35/15 untuk hitungan. Ubah porsi dan lihat panel GGL berubah; cek nilai nol, kosong, dan kondisi label yang tidak sebanding.
 - Jalankan lima ronde kuis, periksa sumber dan PNG. Cek halaman Nutri-Level menjelaskan tanda yang sudah tercetak dan tidak menghitung tingkat.
 - Demo Reviewer: pisahkan catatan, ikuti tiga langkah, unduh Kilas Mingguan, lalu reset tanpa mengubah profil asli. Uji kartu bahan, pencarian dengan keyboard, dan cetak tanggal terpilih dengan Plus.
