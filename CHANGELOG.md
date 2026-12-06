@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.7.0 — Lorong Toko
+- Produk menjelaskan beda sajian dan isi kemasan, mempratinjau porsi terhadap catatan dan acuan GGL, membandingkan angka serupa, serta menonjolkan peringatan tercetak.
+- Katalog membuka Tebak Gula dan edukasi Nutri-Level tanpa menghitung nilai produk. Harian menambah Kilas Mingguan dan tonggak yang bisa disembunyikan.
+- Katalog dan halaman inti tersedia offline setelah cache disiapkan. Pengaturan menambah mode teks besar; pencarian cepat mencakup produk, halaman, dan kamus.
+- Demo Reviewer memakai profil data contoh terpisah. Kartu bahan dan Kilas Mingguan dapat dibagikan sebagai PNG; Plus demo menambah cetak Harian.
+
 ## v0.6.0 — profil perangkat dan Harian
 - Sambutan di atas Scan saat pertama berkunjung, ikon SVG, dan satu notifikasi per halaman. Ringkasan profil, pilihan bahan, kartu Paket dan cincin Harian diperjelas; IMT hanya angka, bukan interpretasi. Harga tahunan adalah ilustrasi simulasi.
 - Cara mulai dalam tiga langkah tanpa menggeser foto dari posisi pertama di Scan. Profil opsional dengan nama panggilan, tinggi, dan riwayat berat; mode tamu tetap bisa membaca label dan mencatat.

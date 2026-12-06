@@ -4,6 +4,9 @@ Format: tanggal · keputusan · alasan · status. Yang terbaru di atas.
 
 | Tanggal | Keputusan | Alasan | Status |
 |---|---|---|---|
+| 2026-12-07 | v0.7: edukasi Nutri-Level membaca tanda resmi; perbandingan hanya per 100 dengan basis yang cocok. Kuis menilai tebakan, bukan produk | Pisahkan literasi label dari penilaian kesehatan | OTOMATIS — perlu ditinjau David |
+| 2026-12-07 | v0.7: peringatan tercetak penting tersedia untuk semua, tanpa kelompok anak/hamil pada profil. Demo terpisah dan dapat dihapus. Cetak Harian hanya Plus, tanpa data tubuh | Tidak menyimpulkan kondisi pengguna dan menjaga data asli saat demo | OTOMATIS — perlu ditinjau David |
+| 2026-12-07 | v0.7: “Siap offline” hanya setelah aset inti terverifikasi. Model tidak otomatis diunduh | Jujur tentang cakupan offline dan ukuran unduhan | OTOMATIS — perlu ditinjau David |
 | 2026-12-07 | v0.6: ruang Tamu dan profil perangkat dipisah dalam v4. v3 tidak ditimpa atau dihapus; v0.5.x hanya membaca salinan sebelum migrasi. Pemilihan profil berlaku selama sesi tab. Tanpa sandi, PIN, atau sinkronisasi | Menjaga rollback tanpa mengesankan profil sebagai akun aman | OTOMATIS — perlu ditinjau David |
 | 2026-12-07 | v0.6: AKG Lampiran I Tabel 1 Permenkes 28/2019 ditampilkan bila kelompok 18+ dipilih. Rujukan edukasi gula/natrium/lemak merujuk Pedoman Gizi Seimbang 41/2014, bukan lagi aturan 30/2013 yang dicabut. Tidak ada IMT atau penghitungan kebutuhan pribadi | Tidak mengubah angka label atau memberi penilaian kesehatan | OTOMATIS — perlu ditinjau David |
 | 2026-12-07 | v0.6: tren ringkas Gratis 7 hari, Plus demo 30 hari, CSV dan perbandingan 4 produk; cadangan JSON dan semua catatan per tanggal tetap bebas biaya. Institusi demo bebas iklan tanpa Plus. Sponsor contoh dapat disembunyikan hingga hari lokal berikutnya | Memisahkan produktivitas dari akses ke informasi label dan data sendiri | OTOMATIS — perlu ditinjau David |

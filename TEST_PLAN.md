@@ -1,5 +1,11 @@
 # Rencana Uji PilahGizi
 
+## v0.7: Lorong Toko
+- ABC 18 g per 200 ml menjadi 22,5 g per 250 ml. Nabati: 2,5 sajian tercetak, 35/15 untuk hitungan. Ubah porsi dan lihat panel GGL berubah; cek nilai nol, kosong, dan kondisi label yang tidak sebanding.
+- Jalankan lima ronde kuis, periksa sumber dan PNG. Cek halaman Nutri-Level menjelaskan tanda yang sudah tercetak dan tidak menghitung tingkat.
+- Demo Reviewer: pisahkan catatan, ikuti tiga langkah, unduh Kilas Mingguan, lalu reset tanpa mengubah profil asli. Uji kartu bahan, pencarian dengan keyboard, dan cetak tanggal terpilih dengan Plus.
+- 390/1280 px: tema terang dan gelap, mode teks besar tanpa gulir horizontal. Tunggu “Siap offline”, putus jaringan pada konteks Playwright, lalu muat ulang dan buka Produk. Pemasangan OS, perangkat fisik, dan pembaca layar diverifikasi terpisah sebelum pilot.
+
 ## v0.6: profil perangkat, Harian, dan paket demo
 - Cek polesan: sambutan di awal Scan dan tersimpan setelah ditutup, SVG navigasi/lipatan, satu toast (termasuk error dan Back), preferensi bahan di Scan dan Produk, harga contoh bulanan/tahunan, serta tren dengan kurang dari dua tanggal berangka.
 - Unit: migrasi v3 termasuk data tamu, JSON rusak, kuota, dan penulisan ulang dari tab berbeda; seluruh 12 kelompok AKG; validasi tanggal/berat; tren dengan nol, subtotal dan celah; CSV; aturan sponsor dan hak akses.
