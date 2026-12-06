@@ -6,7 +6,7 @@ Katalog bawaan berisi **8 produk dari label kemasan fisik**, difoto pada 7 Desem
 
 **Pemula? Mulai dari [`PANDUAN.md`](PANDUAN.md)**: coba di laptop, online di Vercel, dan daftarkan foto referensi.
 
-**Baru di v0.6:** profil perangkat opsional, riwayat berat, Harian dengan acuan kelompok dan grafik, serta contoh paket Plus dan distribusi institusi. Scan, hitungan per porsi, dan semua peringatan label tetap gratis. Tidak ada akun cloud, pembayaran sungguhan, iklan jaringan, atau sinkronisasi.
+**Baru di v0.7 “Lorong Toko”:** Demo Reviewer, penjelasan takaran saji, Tebak Gula, Kilas Mingguan, dan katalog offline. Scan, hitungan per porsi, dan semua peringatan label tetap gratis. Profil dan catatan tersimpan di perangkat; tidak ada akun cloud, pembayaran sungguhan, iklan jaringan, atau sinkronisasi.
 
 ## Menjalankan
 
@@ -19,10 +19,13 @@ Buka `http://localhost:8000`. Pakai `serve.py`, bukan `python -m http.server`, k
 
 ## Uji 3 menit
 
-1. Buka **Scan** dan pilih **Ambil atau unggah foto**. Tanpa galeri referensi, pilih produk secara manual: cari **ABC** di bawah panel foto, pilih Minuman Buah Mangga 250 ml, lalu konfirmasi.
-2. Di Produk, ubah **1 sajian** ke **1 kemasan**: gula berubah dari **18 g per 200 ml** menjadi **estimasi 22,5 g per 250 ml**. Buka tabel gizi label dan **Sumber data** untuk melihat basis angkanya.
-3. Catat konsumsi dan buka **Harian**. Jika ingin mencoba acuan kelompok, pilih **Masuk → Buat profil**, lalu buat satu catatan konsumsi di profil itu; catatan tamu tetap terpisah. Bandingkan dengan **Buavita Mangga**; centang hanya berlaku pada basis **Per 100 ml**.
-4. Opsional: dari menu profil buka **Lihat paket → Coba Plus demo → Aktifkan Plus demo** untuk mencoba empat produk, tren 30 hari, dan ekspor CSV. Tutup simulasi untuk kembali ke Gratis. Kode institusi contoh: `KAMPUS-DEMO`.
+1. Buka **Pengaturan → Mode Demo Reviewer**. Demo menyiapkan satu minggu catatan contoh di profil terpisah. Pilih **Buka label ABC Mangga** dari tur, atau buka ABC Mangga 250 ml lewat Katalog.
+2. Di **Satu kemasan ≠ satu sajian**, ubah **1 sajian** ke **1 kemasan**: gula berubah dari **18 g per 200 ml** menjadi **estimasi 22,5 g per 250 ml**. Lihat **Masih muat hari ini?** untuk membedakan catatan demo, porsi pilihan, dan acuan.
+3. Buka **Katalog → Main Tebak Gula**. Coba satu tebakan dalam sendok teh dan lihat angka label; lanjutkan semua lima ronde bila ingin melihat skor dan meninjau jawaban.
+4. Buka **Harian → Kilas Mingguan** untuk melihat ringkasan tujuh hari dan cakupan catatan. Reset demo dari panel tur jika sudah selesai; data asli tidak ikut terhapus.
+5. Tunggu footer menampilkan **Siap offline**, lalu putuskan koneksi dan muat ulang **Katalog**. Buka Produk lagi tanpa internet. Unduhan awal model foto dan rujukan eksternal tetap memerlukan internet.
+
+Pilih **Tentang & Metodologi** di footer atau Pengaturan untuk melihat sumber, metode hitung, dan batasan pengenalan kemasan.
 
 **Data versi lama:** v0.6 membaca `pilahgizi_v3` sekali untuk ruang Tamu dan menyimpan perubahan berikutnya hanya di `pilahgizi_v4`. Beralih kembali ke versi lama membuka salinan v3 asli, bukan perubahan yang dibuat di v0.6. Ekspor cadangan v0.6 terlebih dahulu jika akan berganti versi/browser; berkas JSON tidak terenkripsi.
 
@@ -76,7 +79,7 @@ Menu: Scan · Katalog · Bandingkan · Keranjang · Harian. Pengaturan (⚙) ber
 - Semua nilai dihitung langsung dari basis label per sajian: `nilai(q) = nilai_per_sajian × q / ukuran_sajian`. Per 100 g/ml dan per kemasan adalah kasus khusus dari rumus yang sama. Pembulatan hanya saat ditampilkan.
 - g dan ml tidak disamakan. Bila satuan kemasan ≠ satuan sajian, perhitungan berhenti (`—`).
 - Nilai kosong tetap `null` dan tampil `—`. Total keranjang/harian yang memuat `null` ditandai *tidak lengkap*, beserta nama produknya.
-- **Alternatif**: kategori, satuan, dan isi kemasan sama; harus lebih rendah per 100 g/ml pada nutrien yang disorot. Selisih di bawah ambang (energi 5 kkal, natrium 5 mg, lainnya 0,5 g per 100) dianggap *setara*, karena angka label sudah dibulatkan.
+- **Pilihan serupa**: subkategori yang sama berdasarkan nama dan kategori katalog, basis sebagaimana dijual, serta satuan yang sama. Kartu hanya tampil jika gula atau natrium jelas lebih rendah per 100 g/ml. Selisih di bawah ambang dianggap *setara*, karena angka label sudah dibulatkan.
 - Persentase penurunan hanya dihitung bila nilai acuan > 0.
 - **Bilah batas harian**: gula 50 g dan natrium 2.000 mg per orang per hari (Permenkes No. 30/2013 Pasal 4 ayat 2). Ini acuan umum dewasa, bukan target pribadi. Gula pada label adalah gula total.
 - **Nutri-Level** hanya ditampilkan bila tercetak di label dan diisi di katalog (PerBPOM 10/2026). Aplikasi tidak menghitungnya sendiri.

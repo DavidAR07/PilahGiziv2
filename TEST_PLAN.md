@@ -1,8 +1,10 @@
 # Rencana Uji PilahGizi
 
 ## v0.7: Lorong Toko
+- Putaran 4: konfirmasi Buavita; angka porsi dan basis label mendahului Pilihan serupa, yang hanya berisi ABC (natrium). Konfirmasi Ultra Milk; kartu tidak muncul jika tidak ada kandidat lebih rendah. Dari Produk, buka Bandingkan dengan produk lain, unggah foto atau pilih manual, lalu konfirmasi. Produk asal tetap A dan produk kedua menjadi B. Uji Kembali melalui Scan kedua dan Produk, serta cek tautan Tentang & Metodologi dari footer dan Pengaturan.
+- Snapshot rilis putaran 4: 238 uji unit, 61 cek browser; audit axe WCAG A/AA untuk 17 rute × 2 lebar × 2 tema (68 kombinasi). Angka statis yang sama ditampilkan oleh `UJI_RILIS` di `app.js`.
 - Putaran 3: tutup sambutan, cek foto mendahului “Aktifkan saran otomatis”; buka Mode Peneliti, cek delapan progres, pilih produk dan cocokkan varian/ukuran sebelum merekam foto. Setelah konfirmasi Buavita di Scan, cek satu kartu Pilihan serupa dengan basis per 100 ml. Bagikan setelah mengisi 125,5 ml; buka tautan di tab baru dan muat ulang. Di perangkat fisik, uji kamera belakang dan dialog Bagikan native.
-- Audit axe otomatis di Chromium: WCAG 2.0/2.1/2.2 A/AA pada 12 rute, terang/gelap, 390/1280 px. Tidak menggantikan audit keyboard dan pembaca layar di perangkat.
+- Audit axe otomatis di Chromium: WCAG 2.0/2.1/2.2 A/AA pada 17 rute, terang/gelap, 390/1280 px. Tidak menggantikan audit keyboard dan pembaca layar di perangkat.
 - Putaran 2: cek filter bersama pencarian dan reset, batas satu produk 0 g, sumber kuis sekali, ulasan lima tebakan, posisi toast, empat catatan demo dan langkah aktif, serta fokus pemilih tren. Tanggal tanpa angka dibedakan dari nilai nol; seri Kilas dibatasi.
 - ABC 18 g per 200 ml menjadi 22,5 g per 250 ml. Nabati: 2,5 sajian tercetak, 35/15 untuk hitungan. Ubah porsi dan lihat panel GGL berubah; cek nilai nol, kosong, dan kondisi label yang tidak sebanding.
 - Jalankan lima ronde kuis, periksa sumber dan PNG. Cek halaman Nutri-Level menjelaskan tanda yang sudah tercetak dan tidak menghitung tingkat.
