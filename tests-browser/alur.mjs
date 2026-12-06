@@ -154,6 +154,14 @@ try {
       await p.click('[data-seg="basis"][data-value="100"]');
     });
 
+    await langkah(`[${w}px] Header produk membedakan takaran tercetak dari ekuivalen`, async () => {
+      await buka('#product/abc-minuman-buah-mangga-250ml');
+      assert.match(await p.textContent('.product-head'), /Isi bersih: 250 ml\s+Takaran label: 200 ml\s+Label: 1 sajian · Ekuivalen hitungan: 1,25/);
+      await buka('#product/buavita-mangga-245ml');
+      assert.match(await p.textContent('.product-head'), /Basis label: 1 kemasan \(245 ml\)/);
+      assert.doesNotMatch(await p.textContent('.product-head'), /Label: 1 sajian/);
+    });
+
     await langkah(`[${w}px] L5 Bagikan gambar: navigator.share dengan file bila didukung`, async () => {
       await p.evaluate(() => {
         window.__dibagikan = null;

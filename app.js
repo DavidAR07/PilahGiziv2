@@ -779,9 +779,19 @@
       return `<div class="tile"><small>${META[key].label}</small><strong>${n.teks}</strong>${key === 'sugar' ? sendokMarkup(n.v ?? n.kd ?? null, n.v === null && n.kd !== undefined, true) : ''}${key === 'sodium' || key === 'sugar' ? refBar(key, n.v, 'short') : ''}</div>`;
     }).join('');
     const table = N.KEYS.map(key => `<tr><th>${META[key].label}</th><td>${val(N.perServing(p, key), key)}</td><td>${val(N.perPackage(p, key), key)}</td><td>${val(N.per100(p, key), key)}</td></tr>`).join('');
-    const mismatch = N.servingsMismatch(p) ? `<p class="hint warn-text">Jumlah sajian tercatat (${fmt(p.servingsPerPackage)}) berbeda dengan isi ÷ ukuran sajian (${fmt(N.servingsInPackage(p))}). Total dihitung dari isi bersih.</p>` : '';
+    const tabelLabel = rekaman?.gizi?.find(t => t.basis === 'per_sajian' && t.kondisi !== 'setelah_disajikan');
+    const takaranLabel = tabelLabel?.takaran_saji;
+    const sajianLabel = tabelLabel?.sajian_per_kemasan;
+    const beda = sajianLabel && N.servingsMismatch(p);
+    const basisLabel = tabelLabel?.kolom_tercetak === 'Jumlah per kemasan' && takaranLabel
+      ? `Basis label: 1 kemasan (${fmt(takaranLabel.nilai, 3)} ${takaranLabel.satuan})`
+      : takaranLabel ? `Takaran label: ${takaranLabel.tercetak || `${fmt(takaranLabel.nilai, 3)} ${takaranLabel.satuan}`}` : '';
+    const jumlahLabel = sajianLabel ? `${sajianLabel.kira_kira ? 'sekitar ' : ''}${fmt(sajianLabel.nilai, 3)} sajian` : '';
+    const mismatch = beda ? '<p class="hint warn-text">Estimasi per kemasan dihitung dari isi bersih, bukan jumlah sajian tercetak.</p>' : '';
     return `<section class="product-head"><div><div class="row">${badge(p)}${p.nutriLevel ? `<span class="badge nl nl-${esc(p.nutriLevel)}">Nutri-Level di label: ${esc(p.nutriLevel)}</span>` : ''}</div>
-        <h1>${esc(fullName(p))}</h1><p class="muted">${esc(p.brand)} · ${esc(p.category)} · isi ${fmt(p.packageSize, 0)} ${esc(u)} · ${fmt(N.servingsInPackage(p))} sajian</p></div></section>
+        <h1>${esc(fullName(p))}</h1><p class="muted">${esc(p.brand)} · ${esc(p.category)} · Isi bersih: ${fmt(p.packageSize, 3)} ${esc(u)}</p>
+        ${basisLabel ? `<p class="muted">${esc(basisLabel)}${jumlahLabel && !beda ? ` · ${jumlahLabel} per kemasan` : ''}</p>` : ''}
+        ${beda ? `<p class="hint warn-text">Label: ${jumlahLabel} · Ekuivalen hitungan: ${fmt(N.servingsInPackage(p), 2)}</p>` : ''}</div></section>
 
       <section class="card focus-card">
         <div class="focus-top"><label>Berapa yang kamu konsumsi?</label>
