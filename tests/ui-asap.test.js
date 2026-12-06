@@ -166,6 +166,32 @@ test('jenis pembanding opsional dari form disimpan di luar transkripsi dan ikut 
   assert.doesNotMatch(tanpaJenis.pindah(`#product/${produk.id}`), /class="card lorong-pilihan"/);
 });
 
+test('ekspor dan impor katalog bawaan mempertahankan Pilihan serupa Buavita dan ABC', async () => {
+  const asal = bootApp(null);
+  const buavita = 'buavita-mangga-245ml', abc = 'abc-minuman-buah-mangga-250ml';
+  const pasangan = new RegExp(`data-a="${buavita}" data-b="${abc}" data-nutrien="sodium"`);
+  assert.match(asal.pindah(`#product/${buavita}`), pasangan);
+  let cadangan;
+  asal.ctx.Blob = class {
+    constructor([json]) { cadangan = JSON.parse(json); }
+  };
+  asal.ctx.URL = class extends URL {
+    static createObjectURL() { return 'blob:cadangan-uji'; }
+    static revokeObjectURL() {}
+  };
+  asal.aksi('export');
+  const idJenisAsing = 'diamond-milk-cokelat-125ml';
+  cadangan.products.find(p => p.id === idJenisAsing).subkategori = 'jenis-tidak-dikenal';
+  const tujuan = bootApp(null);
+  tujuan.els['import-input'].listeners.change[0]({ target: { files: [{ text: async () => JSON.stringify(cadangan) }] } });
+  await tunggu(0);
+  await jawabKonfirmasi(tujuan);
+  assert.equal(tujuan.simpanan().products.find(p => p.id === buavita).status, 'imported');
+  assert.equal(tujuan.simpanan().products.find(p => p.id === idJenisAsing).subkategori, null);
+  assert.ok(pasangan.test(tujuan.pindah(`#product/${buavita}`)), 'setelah impor, Buavita masih menawarkan ABC untuk natrium');
+  for (const id of [buavita, abc]) assert.equal(cadangan.products.find(p => p.id === id).subkategori, 'minuman-buah');
+});
+
 test('impor Tamu dari profil menyimpan katalog dan catatan dalam satu penulisan', async () => {
   const app = bootApp(null);
   const awal = JSON.parse(app.store.get('pilahgizi_v4'));

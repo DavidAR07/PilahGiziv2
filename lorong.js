@@ -118,5 +118,5 @@
     });
   }
 
-  return { pratinjau, bedaSajian, pilihan, JENIS, subkategoriSah, kuis, sumberKuis, rekap, peringatan, mingguDemo, cari };
+  return { pratinjau, bedaSajian, pilihan, JENIS, subkategori, subkategoriSah, kuis, sumberKuis, rekap, peringatan, mingguDemo, cari };
 });
