@@ -42,7 +42,7 @@ async function hurufMin(p, selektor, label) {
   assert.deepEqual(kecil, [], `${label}: teks < 13 px`);
 }
 async function foto(p, nama) {
-  if (nama.includes('-v06-')) await p.evaluate(() => scrollTo(0, 0));
+  if (/-v0[67]-/.test(nama)) await p.evaluate(() => scrollTo(0, 0));
   await p.screenshot({ path: path.join(HASIL, `${nama}.png`), fullPage: true });
 }
 async function grafikSelebarKartu(p) {
@@ -278,9 +278,10 @@ try {
       await p.waitForSelector('.alt');
       await p.click('[data-seg="portion"][data-value="custom"]');
       await p.fill('#custom-amount', '100');
-      await p.locator('.alt [data-act="open-product"]').first().scrollIntoViewIfNeeded();
+      const alternatif = p.locator('.alt [data-act="open-product"][data-id="ultra-milk-uht-cokelat-125ml"]');
+      await alternatif.scrollIntoViewIfNeeded();
       const y0 = await p.evaluate(() => window.scrollY);
-      await p.locator('.alt [data-act="open-product"]').first().click();
+      await alternatif.click();
       await p.waitForFunction(() => /Susu UHT/.test(document.querySelector('.product-head h1')?.textContent || ''));
       assert.equal(await p.evaluate(() => window.scrollY), 0, 'produk baru mulai dari atas');
       await p.click('.backbar .back');
@@ -745,6 +746,120 @@ try {
         await buka('#settings');
         await foto(p, `${w}-v06-pengaturan`);
         assert.deepEqual(errors, []);
+      } finally { await ctx.close(); }
+    });
+  }
+  for (const w of LEBAR) {
+    await langkah(`[${w}px] v0.7 label, porsi, kuis, pencarian, demo, dan cetak`, async () => {
+      const ctx = await browser.newContext({ viewport: { width: w, height: 900 }, acceptDownloads: true, serviceWorkers: 'block' });
+      try {
+        const p = await ctx.newPage(), errors = [];
+        p.on('pageerror', e => errors.push(e.message));
+        const act = a => p.locator(`[data-act="${a}"]`).first();
+        const buka = hash => p.goto(URL0 + hash);
+        const cocok = async (sel, re) => assert.match(await p.locator(sel).innerText(), re);
+        await buka('#product/abc-minuman-buah-mangga-250ml');
+        await cocok('.lorong-sajian', /22,5 g/);
+        await cocok('.lorong-sajian', /1,25 sajian/);
+        await cocok('.lorong-porsi', /\+22,5 g/);
+        await p.click('[data-seg="portion"][data-value="custom"]');
+        await p.fill('#custom-amount', '200');
+        await cocok('.lorong-porsi', /\+18 g/);
+        await p.click('[data-seg="portion"][data-value="package"]');
+        await foto(p, `${w}-v07-produk`);
+        await p.click('#theme-toggle');
+        await foto(p, `${w}-v07-produk-gelap`);
+        await p.click('#theme-toggle');
+        await buka('#product/nabati-wafer-richeese-keju-35g');
+        await cocok('.lorong-sajian', /2,5 sajian/);
+        await buka('#product/tictac-sapi-panggang-80g');
+        await cocok('section.lorong-peringatan', /Fenilalanin/);
+        await p.keyboard.press('/');
+        await p.fill('#cari-cepat-input', 'aspartam');
+        await cocok('#hasil-cari-cepat', /Aspartam/i);
+        await foto(p, `${w}-v07-cari`);
+        await p.keyboard.press('Escape');
+        await p.locator('#sheet-backdrop').waitFor({ state: 'hidden' });
+        await buka('#nutri-level');
+        await cocok('main', /tidak menghitung Nutri-Level/);
+        await foto(p, `${w}-v07-nutri-level`);
+        await buka('#tebak-gula');
+        await act('kuis-mulai').click();
+        for (let i = 0; i < 5; i++) {
+          await p.fill('#tebak-form input', '0');
+          await p.locator('#tebak-form button').click();
+          await cocok('.lorong-hasil', /per kemasan.*\n.*Basis:/s);
+          if (!i) await foto(p, `${w}-v07-tebak-gula`);
+          await act('kuis-lanjut').click();
+        }
+        const unduh = async nama => {
+          const [d] = await Promise.all([p.waitForEvent('download'), act(nama).click()]);
+          assert.match(d.suggestedFilename(), /\.png$/);
+          assert.ok(ukuranPng(fs.readFileSync(await d.path())).w >= 1000);
+        };
+        await unduh('kuis-bagikan');
+        await buka('#masuk');
+        await act('profil-baru').click();
+        await p.fill('[name=nama]', 'Profil asli');
+        await p.fill('[name=preferensi]', 'madu');
+        await p.locator('#profil-form button[type=submit], #profil-form .primary').first().click();
+        await unduh('hindari-bagikan');
+        const ambilProfilAsli = () => p.evaluate(() => Object.values(JSON.parse(localStorage.getItem('pilahgizi_v4')).profil).find(x => x.nama === 'Profil asli'));
+        const asli = await ambilProfilAsli();
+        await buka('#settings');
+        await act('demo-mulai').click();
+        await cocok('.lorong-demo', /data contoh/);
+        await cocok('.lorong-kilas', /6 dari 7 hari/);
+        await unduh('kilas-bagikan');
+        await foto(p, `${w}-v07-demo`);
+        await p.click('#theme-toggle');
+        await foto(p, `${w}-v07-demo-gelap`);
+        await p.click('#theme-toggle');
+        assert.equal(await act('harian-cetak').count(), 0);
+        await act('demo-lanjut').click();
+        await cocok('.lorong-sajian', /22,5 g/);
+        await act('demo-reset').click();
+        assert.deepEqual(await ambilProfilAsli(), asli);
+        await p.evaluate(() => {
+          const data = JSON.parse(localStorage.getItem('pilahgizi_v4'));
+          Object.values(data.profil)[0].simulasi = { plus: true };
+          localStorage.setItem('pilahgizi_v4', JSON.stringify(data));
+          window.print = () => {
+            const laporan = document.querySelector('#laporan-cetak');
+            window.buktiCetak = laporan?.innerText || laporan?.textContent;
+          };
+        });
+        await p.reload();
+        await p.evaluate(() => { window.print = () => { window.buktiCetak = document.querySelector('#laporan-cetak')?.textContent; }; });
+        await buka('#daily');
+        await act('harian-cetak').click();
+        assert.match(await p.evaluate(() => window.buktiCetak), /PilahGizi/);
+        await tanpaGulirSamping(p, 'Harian');
+        assert.deepEqual(errors, []);
+      } finally { await ctx.close(); }
+    });
+    await langkah(`[${w}px] v0.7 cache benar-benar siap, teks besar dan katalog setelah reload offline`, async () => {
+      const ctx = await browser.newContext({ viewport: { width: w, height: 900 } });
+      try {
+        const p = await ctx.newPage();
+        await p.goto(URL0 + '#settings');
+        await p.waitForFunction(() => document.querySelector('#status-offline')?.textContent === 'Siap offline');
+        const ukuran = () => p.locator('#page h1').evaluate(x => parseFloat(getComputedStyle(x).fontSize));
+        const awal = await ukuran();
+        await p.check('input[data-teks-besar]');
+        assert.ok(await ukuran() >= awal * 1.24);
+        await foto(p, `${w}-v07-pengaturan`);
+        await ctx.setOffline(true);
+        await p.reload();
+        assert.equal(await p.isChecked('input[data-teks-besar]'), true);
+        await tanpaGulirSamping(p, 'Teks besar Pengaturan');
+        await p.click('nav [data-go="catalog"]');
+        assert.equal(await p.locator('.list-row').count(), 8);
+        await tanpaGulirSamping(p, 'Teks besar Katalog');
+        await p.locator('.list-row[data-id="abc-minuman-buah-mangga-250ml"]').click();
+        assert.match(await p.locator('.lorong-sajian').innerText(), /22,5 g/);
+        await tanpaGulirSamping(p, 'Teks besar Produk');
+        await foto(p, `${w}-v07-teks-besar-offline`);
       } finally { await ctx.close(); }
     });
   }

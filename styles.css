@@ -34,11 +34,21 @@ p{margin:6px 0}code{font-size:0.8125rem}
 .lorong-angka{display:grid;align-content:start;gap:3px;padding:10px;border-radius:10px;background:var(--surface)}
 .lorong-angka span,.lorong-angka small{color:var(--muted)}
 .lorong-angka b,.lorong-porsi a{color:var(--forest)}
+.lorong-porsi .hint a{display:inline-flex;align-items:center;min-height:44px}
 .lorong-pilihan .seg{margin-top:8px}
 .lorong-tautan{margin-bottom:14px}
 .lorong-kuis{display:grid;justify-items:start;gap:12px;border-top:4px solid var(--forest-2)}
 .lorong-kuis form{width:min(100%,24rem)}
+.lorong-stage{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;width:100%;padding:14px;background:var(--leaf-soft);border-radius:12px}
+.lorong-stage svg{width:clamp(44px,12vw,85px);fill:var(--surface);stroke:var(--forest);stroke-width:2}
+.lorong-stage progress{accent-color:var(--forest-2);max-width:100%}
+.lorong-level{list-style:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:0;gap:6px}
+.lorong-level li{display:grid;gap:3px;padding:6px;background:var(--surface-2);border-radius:8px;text-align:center;overflow-wrap:anywhere}
+.lorong-level b{font-size:1.4rem;color:var(--forest)}
+#cari-cepat{min-width:44px;min-height:44px}
+html{scroll-padding-block:70px 88px}
 .lorong-hasil{padding:12px;border-radius:10px;background:var(--surface-2)}
+.lorong-hasil a,.lorong-sumber a{display:inline-flex;align-items:center;min-height:44px;color:var(--forest)}
 .lorong-kilas{background:var(--surface-2)}
 .lorong-kilas .lorong-grid{margin-block:12px}
 .lorong-demo{border-inline-start:5px solid var(--forest-2);background:var(--surface-2)}
@@ -362,7 +372,7 @@ html[data-theme="dark"] .btn-chip.on{background:var(--leaf);color:#14261b}
 @media (max-width:760px){
   body{padding-bottom:calc(70px + env(safe-area-inset-bottom))}
   /* backdrop-filter membuat elemen fixed di dalamnya ikut header; matikan di ponsel */
-  .topbar{padding:10px 16px;backdrop-filter:none}
+  .topbar{padding:10px 12px;gap:4px;flex-wrap:wrap;backdrop-filter:none}
   .topbar-right{margin-left:auto}
   .tabs{position:fixed;left:0;right:0;bottom:0;margin:0;justify-content:space-around;gap:0;background:var(--surface);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom));z-index:30}
   .tab{flex-direction:column;gap:1px;padding:6px 4px;font-size:0.6875rem;flex:1;border-radius:10px}
@@ -503,7 +513,6 @@ html[data-theme="dark"] .btn.danger-solid{color:#2a1210}
 .unduh-bar i{display:block;height:100%;background:var(--forest-2);transition:width .2s}
 .unduh small{display:block;margin-top:4px;font-size:0.8125rem;color:var(--muted)}
 .ml-box.busy{align-items:flex-start}
-#kandidat{scroll-margin-top:76px}
 .vs-pick .tukar{align-self:end;white-space:nowrap}
 .hari-ini{margin-left:4px}
 @media (max-width:760px){

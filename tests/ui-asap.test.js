@@ -179,7 +179,7 @@ test('impor Tamu dari profil menyimpan katalog dan catatan dalam satu penulisan'
 test('instalasi baru memuat delapan label fisik v2 dan proyeksi v0.4 untuk perhitungan', () => {
   const app = bootApp(null);
   const s = app.simpanan();
-  assert.equal(s.version, '0.6.0');
+  assert.equal(s.version, '0.7.0');
   assert.equal(s.skema_katalog, 2);
   assert.equal(s.products.length, 8);
   assert.equal(Object.keys(s.katalog_v2).length, s.products.length);

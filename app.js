@@ -12,7 +12,7 @@
   const UX = window.PGUx;
   const SKEMA = window.PGCatalogSchema, PEMECAH = window.PGIngredientParser, KAMUS = window.PGKamus, KONSIST = window.PGConsistency;
   const META = N.NUTRIENTS;
-  const VERSION = '0.6.0';
+  const VERSION = '0.7.0';
   const P = window.PGProfil, A = window.PGAcuan, H = window.PGHarian, PK = window.PGPaket;
   const L = window.PGLorong;
   const storageApp = { getItem: key => localStorage.getItem(key), setItem: (key, raw) => localStorage.setItem(key, raw) };
@@ -883,7 +883,7 @@
     if (!data) return '';
     const angka = data.key ? `<strong>${META[data.key].label} per kemasan ≈ ${val(data.nilai, data.key)}</strong><p class="muted">${val(data.perSajian, data.key)} × (${fmt(p.packageSize)} ${esc(unit(p))} ÷ ${fmt(p.servingSize)} ${esc(unit(p))})</p>` : '';
     return `<section class="card lorong-sajian"><span class="pg-kicker">BACA BASIS LABEL</span><h2>Satu kemasan ≠ satu sajian</h2>
-      <p>Takaran label ${fmt(p.servingSize)} ${esc(unit(p))} · Isi bersih ${fmt(p.packageSize)} ${esc(unit(p))} (≈ ${fmt(data.faktor)} sajian).</p>${angka}
+      <p>Takaran label ${fmt(p.servingSize)} ${esc(unit(p))} · Isi bersih ${fmt(p.packageSize)} ${esc(unit(p))} (≈ ${fmt(data.faktor, 2)} sajian).</p>${angka}
       ${N.servingsMismatch(p) ? `<p class="hint">Tercetak ${fmt(p.servingsPerPackage)} sajian per kemasan. Estimasi memakai isi bersih, bukan angka sajian tercetak.</p>` : ''}</section>`;
   }
   function pilihanLorong(p) {
@@ -1141,7 +1141,7 @@
   }
   function peringatanTeratas(label) {
     const teks = L.peringatan(label);
-    return teks.length ? `<section class="card lorong-sajian"><h2>Peringatan tercetak pada kemasan</h2><ul>${teks.map(t => `<li>${esc(t)}</li>`).join('')}</ul></section>` : '';
+    return teks.length ? `<section class="card lorong-sajian lorong-peringatan"><h2>Peringatan tercetak pada kemasan</h2><ul>${teks.map(t => `<li>${esc(t)}</li>`).join('')}</ul></section>` : '';
   }
 
   /** Ganti isi elemen ber-[data-porsi] dengan versi terbaru tanpa merender ulang seluruh halaman. */
@@ -1175,10 +1175,11 @@
 
   function renderNutriLevel() {
     return `${head('Kenali Nutri-Level', 'Cara membaca label depan kemasan, bukan cara memberi nilai sendiri.')}
-      <section class="card"><h2>A, B, C, atau D?</h2><p>Nutri-Level membagi produk yang tercakup aturan menjadi empat tingkat berdasarkan kandungan gula, garam, dan lemak. A berada di ujung yang lebih rendah menurut kriteria, dan D di ujung yang lebih tinggi. Huruf itu bukan diagnosis atau penilaian seluruh komposisi produk.</p>
+      <section class="card"><h2>A, B, C, atau D?</h2><ul class="lorong-level" aria-label="Tingkat pada label">${[['A','Hijau tua'],['B','Hijau muda'],['C','Kuning'],['D','Merah']].map(([huruf, warna]) => `<li><b>${huruf}</b><span>${warna}</span></li>`).join('')}</ul>
+      <p>PerBPOM 10/2026 menerapkan Nutri-Level pada minuman siap konsumsi, minuman bubuk, dan konsentrat cair atau padat. Kriterianya mencakup gula, natrium, dan lemak total per 100 ml siap konsumsi serta penggunaan pemanis. Huruf bukan penilaian seluruh komposisi produk.</p>
       <p><strong>PilahGizi tidak menghitung Nutri-Level.</strong> Jika tidak tercetak atau belum ditranskripsi, periksa kemasan; ketiadaan huruf tidak berarti produk berada di level tertentu.</p></section>
-      <section class="card"><h2>Sumber BPOM</h2><ul>
-      <li><a href="https://www.pom.go.id/siaran-pers/nutri-level-hadir-di-indonesia-permudah-konsumen-pilih-pangan-olahan">Penjelasan PerBPOM 10/2026</a> — informasi aturan yang terbit.</li>
+      <section class="card lorong-sumber"><h2>Sumber BPOM</h2><ul>
+      <li><a href="https://www.pom.go.id/siaran-pers/nutri-level-hadir-di-indonesia-permudah-konsumen-pilih-pangan-lebih-sehat">Penjelasan PerBPOM 10/2026</a> — informasi aturan yang terbit.</li>
       <li><a href="https://www.pom.go.id/siaran-pers/dukung-upaya-pemerintah-batasi-konsumsi-gula-garam-dan-lemak-kepala-bpom-setujui-kebijakan-pencantuman-nutri-level">Siaran pers persiapan kebijakan</a> — konteks sebelumnya, bukan teks aturan.</li>
       </ul></section>`;
   }
@@ -1196,13 +1197,13 @@
         <div class="row"><button class="btn primary" data-act="kuis-mulai">${rampung ? 'Main lagi' : 'Mulai kuis'}</button>${rampung ? '<button class="btn ghost" data-act="kuis-bagikan">Bagikan PNG</button>' : ''}</div></section>`;
     }
     const { p, gram } = r, jawaban = tebakanGula[nomorGula], sudah = jawaban !== undefined;
-    return `${awal}<section class="card lorong-kuis"><p class="muted">Ronde ${nomorGula + 1} dari 5</p><h2>${esc(fullName(p))}</h2>
+    return `${awal}<section class="card lorong-kuis"><div class="lorong-stage"><div><p class="muted">Ronde ${nomorGula + 1} dari 5</p><progress value="${nomorGula + (sudah ? 1 : 0)}" max="5" aria-label="Ronde dijawab"></progress><h2>${esc(fullName(p))}</h2></div><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="14" y="3" width="36" height="57" rx="6"/><path d="M21 19h22M21 27h22M21 35h22M21 46h12"/></svg></div>
       <p>Isi bersih ${fmt(p.packageSize)} ${esc(unit(p))} · ${esc(SDT.ASUMSI)}</p>
       ${sudah ? `<div class="lorong-hasil"><strong>${val(gram, 'sugar')} gula per kemasan · ${esc(SDT.hitung(gram).teks)}</strong>
       <p>Tebakanmu: ${fmt(jawaban)} sdt. Basis: ${val(N.perServing(p, 'sugar'), 'sugar')} per ${fmt(p.servingSize)} ${esc(p.servingUnit)}; dihitung untuk ${fmt(p.packageSize)} ${esc(unit(p))}.</p>
       <p class="hint">Sumber: ${esc(p.sourceNote)}</p><a href="${NAV.hashDari({ page: 'product', productId: p.id })}">Lihat produk</a></div>
       <button class="btn primary" data-act="kuis-lanjut">${nomorGula === 4 ? 'Lihat skor' : 'Ronde berikutnya'}</button>` :
-      `<form id="tebak-form" class="pg-form"><label>Perkiraan gula (sdt)<input class="input" type="number" min="0" step="0.25" inputmode="decimal" name="tebak" required></label><button class="btn primary">Lihat jawaban</button></form>`}</section>`;
+      `<form id="tebak-form" class="pg-form"><label>Perkiraan gula (sdt)<input class="input" type="number" min="0" step="0.5" inputmode="decimal" name="tebak" required></label><button class="btn primary">Lihat jawaban</button></form>`}</section>`;
   }
 
   /* ---------- BANDINGKAN ---------- */
