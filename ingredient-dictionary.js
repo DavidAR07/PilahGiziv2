@@ -80,7 +80,9 @@
     ['ikan', 'ikan', null, 'ikan', ['ikan', 'fish', 'kecap ikan', 'fish sauce', 'teri', 'anchovy'], 'Turunan ikan.'],
     ['krustase', 'krustase', null, 'krustase', ['udang', 'shrimp', 'prawn', 'kepiting', 'crab', 'lobster', 'crustacean', 'rebon', 'terasi'], 'Turunan krustase.'],
     ['moluska', 'moluska', null, 'moluska', ['kerang', 'tiram', 'oyster', 'cumi', 'squid', 'sotong', 'mussel', 'clam'], 'Turunan moluska.'],
-    ['kacang-pohon', 'kacang pohon', null, 'kacang_pohon', ['kacang pohon', 'tree nut', 'tree nuts', 'almond', 'kenari', 'walnut', 'hazelnut', 'kacang mete', 'mete', 'cashew', 'pistachio', 'makadamia', 'macadamia', 'pecan', 'kacang brazil'], 'Kacang pohon.'],
+    // Jenis: FDA, Questions and Answers Regarding Food Allergen Labeling (edisi 5), Tabel 1. Ejaan "Kacang Hazel": label fisik Nabati Richeese.
+    ['kacang-pohon', 'kacang pohon', null, 'kacang_pohon', ['kacang pohon', 'tree nut', 'tree nuts', 'almon', 'almond', 'kenari', 'walnut',
+      'kacang hazel', 'hazelnut', 'kacang mete', 'kacang mede', 'mete', 'mede', 'cashew', 'pistasio', 'pistachio', 'makadamia', 'macadamia', 'pekan', 'pecan', 'kacang brazil'], 'Kacang pohon.'],
     ['sulfit', 'sulfit', null, 'sulfit', ['sulfit', 'sulphite', 'sulfite', 'metabisulfit', 'metabisulphite', 'bisulfit', 'belerang dioksida', 'sulfur dioxide'], 'Sulfit (wajib dicantumkan bila ≥ 10 mg/kg).', { ragu: 'kewajiban label bergantung kadar ≥ 10 mg/kg' }],
     ['wijen', 'wijen', null, 'wijen', ['wijen', 'sesame'], 'Wijen (di luar daftar BPOM; muncul di label ekspor).'],
     // ---- penghalang umum ----

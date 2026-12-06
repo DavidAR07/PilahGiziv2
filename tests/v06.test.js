@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const P = require('../profil.js'), A = require('../acuan-gizi.js'), H = require('../ringkasan-harian.js'), PK = require('../paket.js');
 const K = require('../ingredient-dictionary.js');
+const { produk } = require('../katalog-bawaan.js');
 
 function storage(entries = {}, quota = false) {
   const map = new Map(Object.entries(entries));
@@ -22,6 +23,17 @@ test('preferensi membedakan pernyataan label dan istilah terkait, tanpa duplikat
   assert.deepEqual(P.kecocokan({ peringatan_tercetak: ['Tanpa Pemanis Buatan.'] }, profil, K.cocokkanTeks).terkait, []);
   assert.ok(Math.abs(P.imt(160, 64) - 25) < 1e-10);
   assert.equal(P.imt(null, 64), null);
+});
+
+test('preferensi kacang pohon membaca Kacang Hazel dari peringatan Nabati Richeese', () => {
+  const label = produk.find(p => p.id === 'nabati-wafer-richeese-keju-35g').lapis1;
+  const profil = { kategoriHindari: ['kacang_pohon'] };
+  assert.deepEqual(P.kecocokan(label, profil, K.cocokkanTeks), {
+    mengandung: [], mungkin: ['Kacang Hazel'], terkait: []
+  });
+  const nama = ['Kacang mede', 'Almon', 'Pistasio', 'Pekan', 'Makadamia'];
+  const tambahan = { pernyataan_alergen: [...nama, 'Kacang Tanah', 'Kemiri'].join(', ') };
+  assert.deepEqual(P.kecocokan(tambahan, profil, K.cocokkanTeks).mengandung, nama);
 });
 
 test('v3 tetap persis sama; v4 dibaca tanpa migrasi ulang atau membuat profil otomatis', () => {
