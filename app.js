@@ -377,8 +377,9 @@
     state.page = pageName;
     if (!opts.replace && sama) { render(); window.scrollTo({ top: 0 }); return; }
     try {
-      if (opts.replace) history.replaceState(NAV.entri(tujuan, navIdx), '', NAV.hashDari(tujuan));
-      else { navIdx += 1; history.pushState(NAV.entri(tujuan, navIdx), '', NAV.hashDari(tujuan)); }
+      const tambahan = pageName === 'compare' ? { compare: { ...state.compare } } : {};
+      if (opts.replace) history.replaceState(NAV.entri(tujuan, navIdx, tambahan), '', NAV.hashDari(tujuan));
+      else { navIdx += 1; history.pushState(NAV.entri(tujuan, navIdx, tambahan), '', NAV.hashDari(tujuan)); }
     } catch { /* riwayat tidak tersedia; tetap tampilkan halaman */ }
     render(); window.scrollTo({ top: 0 });
   }
@@ -882,6 +883,9 @@
   function basisKemasanJelas(p) {
     return N.validSizes(p) && M.keTampilanV04(v2Of(p.id) || {}).tabelDipakai?.kondisi !== 'setelah_disajikan';
   }
+  function bedaSajianKemasan(p) {
+    return basisKemasanJelas(p) ? L.bedaSajian(p) : null;
+  }
   function pratinjauGGL(p, jumlah) {
     const bisaDihitung = jumlah > 0 && basisKemasanJelas(p);
     const nilai = L.pratinjau({ ...p, nutrients: { ...p.nutrients, ...nutrienTambahan(p) } }, bisaDihitung ? jumlah : null,
@@ -898,7 +902,7 @@
   }
   function pitaSajian(p) {
     if (N.validSizes(p) && !basisKemasanJelas(p)) return '<section class="card lorong-sajian"><span class="pg-kicker">BACA BASIS LABEL</span><h2>Takaran setelah disajikan</h2><p>Ekuivalen sajian per kemasan tidak dapat dihitung dari isi bersih. Tabel gizi memakai takaran setelah disajikan, bukan isi kemasan sebelum disajikan.</p></section>';
-    const data = L.bedaSajian(p);
+    const data = bedaSajianKemasan(p);
     if (!data) return '';
     const angka = data.key ? `<strong>${META[data.key].label} per kemasan ≈ ${val(data.nilai, data.key)}</strong><p class="muted">${val(data.perSajian, data.key)} × (${fmt(p.packageSize)} ${esc(unit(p))} ÷ ${fmt(p.servingSize)} ${esc(unit(p))})</p>` : '';
     return `<section class="card lorong-sajian"><span class="pg-kicker">BACA BASIS LABEL</span><h2>Satu kemasan ≠ satu sajian</h2>
@@ -1177,12 +1181,12 @@
   function catalogList() {
     let items = state.products.filter(p => matches(p, state.catalog.q));
     if (state.catalog.cat !== 'Semua') items = items.filter(p => p.category === state.catalog.cat);
-    if (state.catalog.multiSajian) items = items.filter(p => basisKemasanJelas(p) && L.bedaSajian(p));
+    if (state.catalog.multiSajian) items = items.filter(bedaSajianKemasan);
     const k = state.focus;
     if (!state.products.length) return empty('catalog', 'Katalog kosong', 'Tambahkan produk dari label kemasan.', `<button type="button" class="btn primary" data-act="tambah-produk">${IKON_TAMBAH} Tambah produk</button>`);
     if (!items.length) return empty('search', 'Tidak ada hasil', 'Tidak ada produk yang cocok dengan pencarian dan filter ini.', '<button type="button" class="btn primary" data-act="katalog-reset">Tampilkan semua produk</button>');
     return `<div class="list">${items.map(p => `<button type="button" class="list-row" data-act="open-product" data-id="${esc(p.id)}">
-      <span class="list-main"><strong>${esc(fullName(p))}</strong><small>${esc(p.brand)} · ${fmt(p.packageSize, 0)} ${esc(unit(p))}${p.status === 'verified' ? '' : p.status === 'imported' ? ' · Data impor · belum diperiksa' : p.status === 'demo' ? ' · simulasi' : ' · belum diverifikasi'}</small>${L.bedaSajian(p) ? '<small class="pita-rak">Lebih dari 1 sajian per kemasan</small>' : ''}</span>
+      <span class="list-main"><strong>${esc(fullName(p))}</strong><small>${esc(p.brand)} · ${fmt(p.packageSize, 0)} ${esc(unit(p))}${p.status === 'verified' ? '' : p.status === 'imported' ? ' · Data impor · belum diperiksa' : p.status === 'demo' ? ' · simulasi' : ' · belum diverifikasi'}</small>${bedaSajianKemasan(p) ? '<small class="pita-rak">Lebih dari 1 sajian per kemasan</small>' : ''}</span>
       <span class="list-val"><b>${val(N.perPackage(p, k), k)}</b><small>${META[k].label.toLowerCase()}/kemasan</small></span></button>`).join('')}</div>`;
   }
   function renderCatalog() {

@@ -232,6 +232,7 @@ test('konsentrat 250 ml dengan basis 100 ml setelah dilarutkan: GGL dan pita saj
   assert.doesNotMatch(pita, /2,5 sajian|per kemasan ≈/);
   assert.equal([...ggl.matchAll(/Porsi: tidak dapat dihitung/g)].length, 3);
   assert.doesNotMatch(ggl, /[+]\d/);
+  assert.doesNotMatch(app.pindah('#catalog'), /class="pita-rak"/);
 });
 
 test('katalog demo lama diganti tanpa membuang produk pengguna, snapshot belanja, atau galeri lokal', async () => {

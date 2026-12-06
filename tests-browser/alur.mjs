@@ -817,6 +817,13 @@ try {
         await foto(p, `${w}-v07-cari`);
         await p.keyboard.press('Escape');
         await p.locator('#sheet-backdrop').waitFor({ state: 'hidden' });
+        await p.click('#theme-toggle');
+        await p.keyboard.press('/');
+        await p.fill('#cari-cepat-input', 'aspartam');
+        await foto(p, `${w}-v07-cari-gelap`);
+        await p.keyboard.press('Escape');
+        await p.locator('#sheet-backdrop').waitFor({ state: 'hidden' });
+        await p.click('#theme-toggle');
         await buka('#nutri-level');
         await cocok('main', /tidak menghitung Nutri-Level/);
         await duaTema('nutri-level');
@@ -846,7 +853,7 @@ try {
         assert.equal(await toast.count(), 1);
         const kotakToast = await toast.boundingBox();
         assert.ok(kotakToast.y + kotakToast.height >= 900 - 85);
-        await p.screenshot({ path: path.join(HASIL, `${w}-v07-toast.png`) });
+        await p.screenshot({ path: path.join(HASIL, `${w}-v07-toast.png`), animations: 'disabled' });
         await buka('#masuk');
         await act('profil-baru').click();
         await p.fill('[name=nama]', 'Profil asli');
@@ -921,6 +928,9 @@ try {
         assert.match(await p.locator('.lorong-sajian').innerText(), /22,5 g/);
         await tanpaGulirSamping(p, 'Teks besar Produk');
         await foto(p, `${w}-v07-teks-besar-offline`);
+        await p.click('#theme-toggle');
+        await tanpaGulirSamping(p, 'Teks besar Produk gelap');
+        await foto(p, `${w}-v07-teks-besar-offline-gelap`);
       } finally { await ctx.close(); }
     });
   }
