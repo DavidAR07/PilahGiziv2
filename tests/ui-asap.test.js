@@ -11,7 +11,7 @@ const vm = require('vm');
 const M = require('../catalog-migrate.js');
 
 const ROOT = path.join(__dirname, '..');
-const BERKAS = ['nutrition.js', 'navigasi.js', 'ux-bantu.js', 'riwayat.js', 'belanja.js', 'bagikan.js', 'gula-sendok.js', 'catalog-schema.js', 'catalog-migrate.js', 'katalog-bawaan.js', 'ingredient-parser.js', 'ingredient-dictionary.js', 'consistency-check.js', 'recognition.js', 'vision.js', 'app.js'];
+const BERKAS = ['nutrition.js', 'navigasi.js', 'ux-bantu.js', 'riwayat.js', 'belanja.js', 'bagikan.js', 'gula-sendok.js', 'catalog-schema.js', 'catalog-migrate.js', 'katalog-bawaan.js', 'ingredient-parser.js', 'ingredient-dictionary.js', 'consistency-check.js', 'recognition.js', 'vision.js', 'profil.js', 'acuan-gizi.js', 'ringkasan-harian.js', 'paket.js', 'app.js'];
 const fixtureV04 = require('./fixtures/katalog-v04-fiktif.json').products;
 const galeriBawaan = require('../models/gallery.json');
 
@@ -51,10 +51,27 @@ function bootApp(simpananAwal = { products: fixtureV04.map(p => ({ ...p, id: p.i
   const pindah = hash => { ctx.location.hash = hash; for (const f of ctx._win.popstate || []) f(); return els.page.innerHTML; };
   els.page.contains = () => true;
   const aksi = (act, id) => { for (const f of document._doc.click || []) f({ target: { closest: sel => (sel === '[data-act]' ? { dataset: { act, id } } : null) }, preventDefault() {} }); };
-  return { ctx, els, store, document, pindah, aksi, simpanan: () => JSON.parse(store.get('pilahgizi_v3')) };
+  const simpanan = () => { const s = JSON.parse(store.get('pilahgizi_v4')); return { ...s.katalog, ...s.perangkat, ...s.tamu }; };
+  return { ctx, els, store, document, pindah, aksi, simpanan };
 }
 const teksSaja = html => html.replace(/<[^>]+>/g, ' ').replace(/&lt;/g, '<').replace(/\s+/g, ' ').trim();
 const tunggu = ms => new Promise(r => setTimeout(r, ms));
+
+test('migrasi v3 mempertahankan konsumsi, pengaturan perangkat, dan salinan rollback', () => {
+  const fixture = { products: fixtureV04.slice(0, 1).map(p => ({ ...p, id: 'produk-fiktif' })), theme: 'dark', focus: 'sodium',
+    consumption: [{ id: 'catatan-fiktif', date: '2026-11-01', nutrients: { sugar: 0, sodium: null } }] };
+  const app = bootApp(fixture);
+  const s = app.simpanan();
+  assert.equal(s.products[0].id, 'produk-fiktif');
+  assert.equal(s.theme, 'dark');
+  assert.equal(s.focus, 'sodium');
+  assert.deepEqual(s.consumption, fixture.consumption);
+  assert.equal(app.store.get('pilahgizi_v3'), JSON.stringify(fixture));
+  const raw = app.store.get('pilahgizi_v4');
+  const ulang = bootApp(fixture, { store: { pilahgizi_v4: raw } });
+  assert.equal(ulang.store.get('pilahgizi_v4'), raw);
+  assert.equal(ulang.store.get('pilahgizi_v3'), JSON.stringify(fixture));
+});
 /** v0.5.2: confirm() diganti lembar konfirmasi; tekan tombolnya (ya/tidak). */
 async function jawabKonfirmasi(app, jawab = 'ya') {
   assert.match(app.els.sheet.innerHTML, /data-konfirmasi="ya"/, 'lembar konfirmasi terbuka');
@@ -65,7 +82,7 @@ async function jawabKonfirmasi(app, jawab = 'ya') {
 test('instalasi baru memuat delapan label fisik v2 dan proyeksi v0.4 untuk perhitungan', () => {
   const app = bootApp(null);
   const s = app.simpanan();
-  assert.equal(s.version, '0.5.2');
+  assert.equal(s.version, '0.6.0');
   assert.equal(s.skema_katalog, 2);
   assert.equal(s.products.length, 8);
   assert.equal(Object.keys(s.katalog_v2).length, s.products.length);
@@ -231,7 +248,7 @@ test('Mode Peneliti: muat contoh label asli sebagai katalog TERPISAH; badge, "â€
     if (url !== 'data/contoh/contoh_label_asli.v2.json') return Promise.resolve({ ok: false, status: 404, json: async () => null });
     return Promise.resolve({ ok: true, status: 200, json: async () => JSON.parse(isiContoh) });
   } });
-  const utamaSebelum = app.store.get('pilahgizi_v3');
+  const utamaSebelum = app.store.get('pilahgizi_v4');
   const html = app.pindah('#research');
   assert.match(html, /Muat contoh label asli \(belum diverifikasi\)/);
 
@@ -240,7 +257,7 @@ test('Mode Peneliti: muat contoh label asli sebagai katalog TERPISAH; badge, "â€
   assert.ok(diminta.includes('data/contoh/contoh_label_asli.v2.json'));
   const contoh = JSON.parse(app.store.get('pilahgizi_contoh_v1'));
   assert.equal(Object.keys(contoh.katalog).length, 16);
-  assert.equal(app.store.get('pilahgizi_v3'), utamaSebelum, 'katalog utama tidak berubah');
+  assert.equal(app.store.get('pilahgizi_v4'), utamaSebelum, 'katalog utama tidak berubah');
   assert.match(app.els.page.innerHTML, /Hapus katalog contoh/);
   assert.equal((app.els.page.innerHTML.match(/Contoh dari web Â· belum diverifikasi/g) || []).length, 16);
 
@@ -262,9 +279,9 @@ test('Mode Peneliti: muat contoh label asli sebagai katalog TERPISAH; badge, "â€
   assert.match(energen, /Catatan kualitas data/);
 
   // Muat ulang aplikasi: contoh tetap ada (kunci terpisah), katalog utama tetap 8 produk.
-  const app2 = bootApp(JSON.parse(utamaSebelum), { store: { pilahgizi_contoh_v1: app.store.get('pilahgizi_contoh_v1') } });
+  const app2 = bootApp(null, { store: { pilahgizi_v4: utamaSebelum, pilahgizi_contoh_v1: app.store.get('pilahgizi_contoh_v1') } });
   assert.match(app2.pindah('#product/real-aqua-600ml'), /Contoh dari web Â· belum diverifikasi/);
-  assert.equal(app2.simpanan().products.length, JSON.parse(utamaSebelum).products.length);
+  assert.equal(app2.simpanan().products.length, JSON.parse(utamaSebelum).katalog.products.length);
 
   // Hapus katalog contoh.
   app.pindah('#research');
@@ -274,7 +291,7 @@ test('Mode Peneliti: muat contoh label asli sebagai katalog TERPISAH; badge, "â€
   app.aksi('contoh-hapus');
   await jawabKonfirmasi(app, 'ya');
   assert.equal(app.store.get('pilahgizi_contoh_v1'), undefined);
-  assert.equal(app.store.get('pilahgizi_v3'), utamaSebelum);
+  assert.equal(app.store.get('pilahgizi_v4'), utamaSebelum);
   const setelahHapus = app.pindah('#product/real-koala-march-strawberry-37g');
   assert.ok(!/Contoh dari web/.test(setelahHapus), 'produk contoh tidak bisa dibuka lagi');
   assert.match(setelahHapus, /Kenali produkmu/, 'kembali ke halaman Scan');
@@ -291,12 +308,12 @@ test('v0.5.1 riwayat: buka dari Scan & Katalog â†’ "Terakhir dilihat" di halaman
   assert.match(html, /Terakhir dilihat/);
   const riwayat = html.slice(html.indexOf('class="recent"'));
   assert.ok(riwayat.indexOf('Mi Instan') < riwayat.indexOf('Teh Lemon'), 'terbaru di depan');
-  const simpan = JSON.parse(app.store.get('pilahgizi_riwayat_v1'));
+  const simpan = JSON.parse(app.store.get('pilahgizi_riwayat_v2')).tamu;
   assert.deepEqual(simpan.map(e => e.productId), ['fixture-mi-instan', 'fixture-teh-lemon']);
   assert.ok(!('riwayat' in app.simpanan()), 'riwayat tidak masuk data app/ekspor');
   app.aksi('riwayat-hapus');
   await jawabKonfirmasi(app);
-  assert.equal(app.store.get('pilahgizi_riwayat_v1'), undefined);
+  assert.deepEqual(JSON.parse(app.store.get('pilahgizi_riwayat_v2')).tamu, []);
   assert.ok(!/Terakhir dilihat/.test(app.els.page.innerHTML));
 });
 

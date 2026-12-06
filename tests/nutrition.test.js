@@ -95,7 +95,7 @@ test('total harian: kosong → 0, ada null → null', () => {
   assert.equal(t.protein, null);
 });
 
-test('acuan harian Permenkes 30/2013: 32 g gula = 64% dari 50 g', () => {
+test('acuan edukasi Permenkes 41/2014: 32 g gula = 64% dari 50 g', () => {
   assert.equal(N.referenceShare('sugar', 32), 64);
   assert.equal(N.referenceShare('protein', 10), null);
   assert.equal(N.referenceShare('sugar', null), null);

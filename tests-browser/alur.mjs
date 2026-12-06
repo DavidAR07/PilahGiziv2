@@ -10,7 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const HASIL = path.join(ROOT, 'tests-browser/hasil');
+const HASIL = process.env.PILAHGIZI_SCREEN_DIR || path.join(ROOT, 'tests-browser/hasil');
 fs.mkdirSync(HASIL, { recursive: true });
 const PORT = 19000 + Math.floor(Math.random() * 900);
 const URL0 = `http://127.0.0.1:${PORT}/`;
@@ -41,7 +41,8 @@ async function hurufMin(p, selektor, label) {
     .map(e => [e.textContent.trim().slice(0, 30), parseFloat(getComputedStyle(e).fontSize)]).filter(([, f]) => f < 13));
   assert.deepEqual(kecil, [], `${label}: teks < 13 px`);
 }
-async function foto(p, nama) { await p.screenshot({ path: path.join(HASIL, `${nama}.png`), fullPage: true }); }
+async function foto(p, nama) { await p.screenshot({ path: path.join(HASIL, `${nama}.png`), fullPage: true,
+  style: nama.includes('-v06-') ? '.toast-region{visibility:hidden!important}' : undefined }); }
 function ukuranPng(buf) { return { w: buf.readUInt32BE(16), h: buf.readUInt32BE(20) }; }
 
 await tungguServer();
@@ -121,7 +122,7 @@ try {
       await p.click('[data-habis-beli]');
       assert.equal(await p.locator('.kk-row').count(), 0);
       await p.click('#sheet [data-close]');
-      const simpan = await p.evaluate(() => JSON.parse(localStorage.getItem('pilahgizi_v3')));
+      const simpan = await p.evaluate(() => JSON.parse(localStorage.getItem('pilahgizi_v4')).tamu);
       assert.equal(simpan.consumption.length, 1);
       assert.equal(simpan.consumption[0].belanjaId, simpan.belanja[0].id);
       assert.equal(simpan.belanja[0].habis, true);
@@ -500,14 +501,19 @@ try {
     const p = await ctx.newPage();
     await p.goto(URL0 + '#scan');
     await p.evaluate(() => { localStorage.clear(); localStorage.setItem('pilahgizi_v3', JSON.stringify({ version: '0.5.0', products: [], basket: { 'tictac-sapi-panggang-80g': 3, 'hilang': 1 }, consumption: [] })); });
+    const asli = await p.evaluate(() => localStorage.getItem('pilahgizi_v3'));
     await p.goto(URL0 + '#basket'); await p.reload();
     await p.waitForSelector('.beli-row');
     const t = await p.textContent('#page');
     assert.match(t, /dipindahkan dari keranjang lama, tanggal beli tidak diketahui/);
     assert.match(t, /tidak dipindahkan karena produknya tidak ada di katalog: hilang/);
-    const s = await p.evaluate(() => JSON.parse(localStorage.getItem('pilahgizi_v3')));
+    const s = await p.evaluate(() => JSON.parse(localStorage.getItem('pilahgizi_v4')).tamu);
     assert.deepEqual(s.keranjang_lama.isi, { 'tictac-sapi-panggang-80g': 3, hilang: 1 });
     assert.equal(s.belanja[0].date, hariIni);
+    assert.equal(await p.evaluate(() => localStorage.getItem('pilahgizi_v3')), asli);
+    await p.reload();
+    assert.equal(await p.locator('.beli-row').count(), 1);
+    assert.deepEqual(await p.evaluate(() => JSON.parse(localStorage.getItem('pilahgizi_v4')).tamu), s);
     await ctx.close();
   });
 
@@ -519,7 +525,7 @@ try {
       const [dl] = await Promise.all([p.waitForEvent('download'), p.click('[data-act="export"]')]);
       const data = JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));
       const impor = () => p.setInputFiles('#import-input', { name: 'cadangan.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(data)) });
-      const simpanan = () => p.evaluate(() => localStorage.getItem('pilahgizi_v3'));
+      const simpanan = () => p.evaluate(() => localStorage.getItem('pilahgizi_v4'));
       const sebelum = await simpanan();
       const abc = 'abc-minuman-buah-mangga-250ml';
       data.katalog_v2[abc].gizi[0].nilai.sugar.nilai = 9;
@@ -545,8 +551,124 @@ try {
       return r.status;
     };
     for (const x of ['CLAUDE.md', 'docs/ROADMAP.md', 'tests/ui-asap.test.js', 'package.json']) assert.equal(await status(x), 404, x);
-    for (const x of ['app.js', 'belanja.js', 'gula-sendok.js', 'data/contoh/contoh_label_asli.v2.json']) assert.equal(await status(x), 200, x);
+    for (const x of ['app.js', 'belanja.js', 'gula-sendok.js', 'profil.js', 'paket.js', 'acuan-gizi.js', 'ringkasan-harian.js', 'data/contoh/contoh_label_asli.v2.json']) assert.equal(await status(x), 200, x);
   });
+
+  for (const w of LEBAR) {
+    await langkah(`[${w}px] v0.6 tamu → profil dan berat → Harian, Plus, dan institusi`, async () => {
+      const ctx = await browser.newContext({ viewport: { width: w, height: w < 760 ? 844 : 900 }, acceptDownloads: true, serviceWorkers: 'block' });
+      try {
+        const p = await ctx.newPage();
+        const errors = [];
+        p.on('pageerror', e => errors.push(e.message));
+        const buka = hash => p.goto(URL0 + hash);
+        const act = value => p.locator(`[data-act="${value}"]`).first();
+        await buka('#scan');
+        await p.locator('.pg-intro').waitFor();
+        assert.equal(await p.locator('.pg-sponsor').count(), 0);
+        assert.ok((await p.locator('#drop').boundingBox()).y < (await p.locator('.pg-intro').boundingBox()).y);
+        await foto(p, `${w}-v06-scan-onboarding`);
+        await p.locator('.pg-intro [data-go=masuk]').click();
+        await foto(p, `${w}-v06-masuk-kosong`);
+        await act('mode-tamu').click();
+        await buka('#daily');
+        assert.match(await p.locator('.pg-dashboard').innerText(), /Mode tamu/);
+        assert.doesNotMatch(await p.locator('.tiles').innerText(), /0 (g|kkal|mg)/);
+        await foto(p, `${w}-v06-harian-tamu`);
+        await buka('#masuk');
+        await act('profil-baru').click();
+        await p.fill('[name=nama]', 'Ayu Contoh');
+        await p.selectOption('[name=kelompok]', '1-1');
+        await p.fill('[name=tinggi]', '160,5');
+        await p.fill('[name=awal]', '55');
+        await p.fill('[name=preferensi]', 'susu');
+        await p.getByRole('button', { name: 'Simpan profil' }).click();
+        assert.match(await p.locator('.pg-jumbo').innerText(), /55/);
+        await p.fill('#berat-form [name=tanggal]', new Date(Date.now() - 86400000).toLocaleDateString('sv-SE'));
+        await p.fill('#berat-form [name=kg]', '54');
+        await p.getByRole('button', { name: 'Catat berat' }).click();
+        await p.locator('.pg-chart svg').waitFor();
+        await p.getByRole('button', { name: '7 hari', exact: true }).click();
+        assert.equal(await p.locator('.pg-chart tbody tr').count(), 2);
+        await tanpaGulirSamping(p, 'profil');
+        await foto(p, `${w}-v06-profil`);
+        await buka('#masuk');
+        await foto(p, `${w}-v06-pilihan-profil`);
+        await buka('#daily');
+        assert.match(await p.locator('.pg-dashboard').innerText(), /Perempuan, 19–29 tahun/);
+        await act('log').click();
+        assert.equal(await p.locator('#sheet .pg-sponsor').count(), 0);
+        await p.fill('#log-amount', '20');
+        await p.click('#log-form button[type=submit]');
+        await p.locator('.pg-chart svg').waitFor();
+        assert.match(await p.locator('.pg-rings').innerText(), /2\.250 kkal/);
+        await foto(p, `${w}-v06-harian`);
+        await buka('#catalog');
+        await p.locator('.pg-sponsor').waitFor();
+        await foto(p, `${w}-v06-katalog-sponsor`);
+        await buka('#product/ultra-milk-uht-cokelat-125ml');
+        await p.locator('.pg-sponsor').waitFor();
+        assert.equal(await p.locator('table .pg-sponsor').count(), 0);
+        await foto(p, `${w}-v06-produk-sponsor`);
+        await buka('#paket');
+        await foto(p, `${w}-v06-paket`);
+        await act('coba-plus').click();
+        await p.getByText('SIMULASI — tidak ada pembayaran sungguhan').waitFor();
+        await foto(p, `${w}-v06-qris-demo`);
+        await p.keyboard.press('Shift+Tab');
+        assert.equal(await p.evaluate(() => document.activeElement.hasAttribute('data-plus-aktif')), true);
+        await p.click('[data-plus-aktif]');
+        await act('akhir-plus').waitFor();
+        await foto(p, `${w}-v06-paket-aktif`);
+        await buka('#catalog');
+        assert.equal(await p.locator('.pg-sponsor').count(), 0);
+        await buka('#compare');
+        await p.selectOption('#compare-a', 'abc-minuman-buah-mangga-250ml');
+        await p.selectOption('#compare-b', 'buavita-mangga-245ml');
+        await p.selectOption('#compare-c', { index: 1 });
+        await p.selectOption('#compare-d', { index: 1 });
+        assert.equal(await p.locator('table.compare thead th').count(), 5);
+        assert.equal(await p.locator('table.compare .tick').count(), 0);
+        await tanpaGulirSamping(p, 'banding 4');
+        await foto(p, `${w}-v06-banding-empat`);
+        await buka('#daily');
+        await p.getByRole('button', { name: '30 hari', exact: true }).click();
+        assert.equal(await p.locator('.pg-chart tbody tr').count(), 30);
+        await act('laporan').click();
+        await foto(p, `${w}-v06-laporan`);
+        const [dl] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Unduh CSV' }).click()]);
+        const laporan = fs.readFileSync(await dl.path(), 'utf8');
+        assert.match(laporan, /Acuan kelompok/);
+        assert.doesNotMatch(laporan, /Ayu Contoh/);
+        await buka('#paket');
+        await act('akhir-plus').click();
+        await buka('#compare');
+        assert.equal(await p.locator('table.compare thead th').count(), 3);
+        await buka('#catalog');
+        await p.locator('.pg-sponsor').waitFor();
+        await buka('#gabung');
+        await foto(p, `${w}-v06-gabung`);
+        await p.fill('[name=kode]', 'FIKTIF');
+        await p.getByRole('button', { name: 'Gabung institusi demo' }).click();
+        await p.getByText(/Kode tidak dikenali/).waitFor();
+        await p.fill('[name=kode]', 'KAMPUS-DEMO');
+        await p.getByRole('button', { name: 'Gabung institusi demo' }).click();
+        await p.getByRole('heading', { name: 'Kampus Contoh' }).waitFor();
+        await foto(p, `${w}-v06-institusi-aktif`);
+        await buka('#daily');
+        assert.equal(await p.locator('.pg-sponsor').count(), 0);
+        assert.equal(await act('laporan').count(), 0);
+        await p.click('#theme-toggle');
+        await foto(p, `${w}-v06-harian-gelap`);
+        await buka('#privasi');
+        await p.click('#theme-toggle');
+        await foto(p, `${w}-v06-privasi`);
+        await buka('#settings');
+        await foto(p, `${w}-v06-pengaturan`);
+        assert.deepEqual(errors, []);
+      } finally { await ctx.close(); }
+    });
+  }
 } finally {
   await browser.close();
   server.kill();
