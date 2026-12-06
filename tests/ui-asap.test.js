@@ -8,6 +8,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const { webcrypto } = require('node:crypto');
 const M = require('../catalog-migrate.js');
 
 const ROOT = path.join(__dirname, '..');
@@ -38,7 +39,7 @@ function bootApp(simpananAwal = { products: fixtureV04.map(p => ({ ...p, id: p.i
     createElement: () => new El(), _doc: {}, addEventListener(t, f) { (this._doc[t] = this._doc[t] || []).push(f); }
   };
   const ctx = {
-    console, document, setTimeout, clearTimeout, URL, Blob: class {}, Intl, structuredClone, atob, btoa,
+    console, document, setTimeout, clearTimeout, URL, Blob: class {}, Intl, structuredClone, atob, btoa, crypto: webcrypto,
     localStorage: { getItem: k => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) },
     location: { hash: '', pathname: '/', origin: 'http://localhost:8000' }, history: { pushState() {}, replaceState() {} },
     navigator: {}, fetch: opsi.fetch || (() => Promise.reject(new Error('offline'))), confirm: () => true,
@@ -78,6 +79,31 @@ async function jawabKonfirmasi(app, jawab = 'ya') {
   for (const f of app.els.sheet.listeners.click) f({ target: { closest: sel => (sel === '[data-konfirmasi]' ? { dataset: { konfirmasi: jawab } } : null) } });
   await tunggu(0);
 }
+
+test('cadangan profil memulihkan produk dari form tanpa isi bersih', async () => {
+  const asal = bootApp(null);
+  asal.pindah('#settings');
+  for (const [key, value] of Object.entries({ 'f-brand': 'FIKTIF', 'f-name': 'Tanpa Isi Bersih', 'f-category': 'Makanan', 'f-unit': 'g' })) {
+    asal.document.getElementById(key).value = value;
+  }
+  asal.document.getElementById('f-confirm').checked = true;
+  for (const f of asal.els.page.listeners.submit) f({ target: { id: 'product-form' }, preventDefault() {} });
+  const { products, katalog_v2 } = asal.simpanan();
+  const produk = products[0];
+  assert.equal(produk.name, 'Tanpa Isi Bersih');
+  assert.equal(produk.packageSize, null);
+  assert.equal(produk.packageUnit, null);
+  const tujuan = bootApp(null);
+  const consumption = [{ id: 'catatan-impor', date: '2026-11-01', nutrients: { sugar: 0 } }];
+  const cadangan = { products, katalog_v2, belanja: [], consumption, profilLokal: { nama: 'Profil Impor', berat: [] } };
+  tujuan.els['import-input'].listeners.change[0]({ target: { files: [{ text: async () => JSON.stringify(cadangan) }] } });
+  await tunggu(0);
+  await jawabKonfirmasi(tujuan);
+  assert.equal(tujuan.simpanan().products[0].packageSize, null);
+  const [profil] = Object.values(JSON.parse(tujuan.store.get('pilahgizi_v4')).profil);
+  assert.equal(profil.nama, 'Profil Impor');
+  assert.deepEqual(profil.consumption, consumption);
+});
 
 test('instalasi baru memuat delapan label fisik v2 dan proyeksi v0.4 untuk perhitungan', () => {
   const app = bootApp(null);

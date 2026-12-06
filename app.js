@@ -1709,17 +1709,19 @@
     toast(N.servingsMismatch(tampilan) ? 'Tersimpan (belum diverifikasi). Jumlah sajian tidak cocok dengan isi ÷ takaran.' : 'Produk tersimpan (belum diverifikasi).');
     go('product', { productId: rekaman.id });
   }
-  function validateProduct(p, i) {
+  function validateProduct(p, i, adaV2) {
     const fail = m => { throw new Error(`Produk ke-${i + 1}: ${m}`); };
     if (!p || typeof p !== 'object' || Array.isArray(p)) fail('bukan objek.');
     for (const key of ['id', 'brand', 'name', 'variant']) if (typeof p[key] !== 'string' || !p[key].trim()) fail(`${key} wajib berupa teks.`);
     if (!['Makanan', 'Minuman'].includes(p.category)) fail('kategori harus Makanan atau Minuman.');
-    if (!['g', 'ml'].includes(p.packageUnit) || (p.servingSize != null ? p.servingUnit !== p.packageUnit : p.servingUnit != null)) fail('satuan harus g atau ml dan sama untuk kemasan dan sajian.');
+    const satuanSah = u => ['g', 'ml'].includes(u);
+    if ((!satuanSah(p.packageUnit) && (!adaV2 || p.packageSize != null || p.packageUnit != null)) ||
+        (p.servingSize != null ? !satuanSah(p.servingUnit) || (!adaV2 && p.servingUnit !== p.packageUnit) : p.servingUnit != null)) fail('satuan kemasan atau sajian tidak valid.');
     for (const key of ['packageSize', 'servingSize', 'servingsPerPackage']) {
-      if (key !== 'packageSize' && p[key] == null) continue;
+      if ((adaV2 || key !== 'packageSize') && p[key] == null) continue;
       if (!Number.isFinite(Number(p[key])) || !(Number(p[key]) > 0)) fail(`${key} harus lebih dari nol.`);
     }
-    if (Number(p.servingSize) > Number(p.packageSize)) fail('ukuran sajian melebihi isi kemasan.');
+    if (!adaV2 && Number(p.servingSize) > Number(p.packageSize)) fail('ukuran sajian melebihi isi kemasan.');
     if (!p.nutrients || typeof p.nutrients !== 'object') fail('objek nutrients tidak ada.');
     const nutrients = {};
     for (const k of N.KEYS) {
@@ -1728,7 +1730,7 @@
       const v = Number(raw); if (!Number.isFinite(v) || v < 0) fail(`nilai ${k} harus ≥ 0 atau null.`); nutrients[k] = v;
     }
     const nl = ['A', 'B', 'C', 'D'].includes(p.nutriLevel) ? p.nutriLevel : null;
-    return { id: p.id.trim(), brand: p.brand.trim(), name: p.name.trim(), variant: p.variant.trim(), category: p.category, packageSize: Number(p.packageSize), packageUnit: p.packageUnit, servingSize: p.servingSize == null ? null : Number(p.servingSize), servingUnit: p.servingUnit ?? null, servingsPerPackage: p.servingsPerPackage == null ? null : Number(p.servingsPerPackage), nutrients, ingredients: typeof p.ingredients === 'string' ? p.ingredients : '', nutriLevel: nl, sourceNote: typeof p.sourceNote === 'string' ? p.sourceNote : 'Sumber belum dicatat.', status: 'imported', ...(typeof p.visualGroup === 'string' && p.visualGroup ? { visualGroup: p.visualGroup } : {}) };
+    return { id: p.id.trim(), brand: p.brand.trim(), name: p.name.trim(), variant: p.variant.trim(), category: p.category, packageSize: p.packageSize == null ? null : Number(p.packageSize), packageUnit: p.packageUnit ?? null, servingSize: p.servingSize == null ? null : Number(p.servingSize), servingUnit: p.servingUnit ?? null, servingsPerPackage: p.servingsPerPackage == null ? null : Number(p.servingsPerPackage), nutrients, ingredients: typeof p.ingredients === 'string' ? p.ingredients : '', nutriLevel: nl, sourceNote: typeof p.sourceNote === 'string' ? p.sourceNote : 'Sumber belum dicatat.', status: 'imported', ...(typeof p.visualGroup === 'string' && p.visualGroup ? { visualGroup: p.visualGroup } : {}) };
   }
   function catatanSah(daftar) {
     return Array.isArray(daftar) ? daftar.filter(e => e && P.tanggalSah(e.date) && e.nutrients &&
@@ -1740,7 +1742,7 @@
       const parsed = JSON.parse(await file.text());
       const data = Array.isArray(parsed) ? { products: parsed } : parsed;
       if (!data || !Array.isArray(data.products) || !data.products.length) throw new Error('JSON harus berisi daftar produk yang tidak kosong.');
-      const products = data.products.map(validateProduct), ids = new Set();
+      const products = data.products.map((p, i) => validateProduct(p, i, data.katalog_v2 !== undefined)), ids = new Set();
       for (const p of products) { if (ids.has(p.id)) throw new Error(`ID duplikat: ${p.id}`); ids.add(p.id); }
       const katalog = M.periksaCadangan(products, data.katalog_v2, SKEMA.validateProduct);
       const katalogV2 = katalog ?? Object.fromEntries(products.map(p => [p.id, M.migrasiProdukV04(p, todayLocal())]));
