@@ -194,7 +194,13 @@
         } else state.products = copy(produkBawaan);
       }
     } catch { state.products = copy(produkBawaan); }
-    const tanpaDemo = state.products.filter(p => p && typeof p.id === 'string' && !idDemoLama.has(p.id));
+    const tanpaDemo = state.products.filter(p => {
+      if (!p || typeof p.id !== 'string') return false;
+      const verifikasi = katalogLama?.[p.id]?.verifikasi?.status;
+      return !(idDemoLama.has(p.id) && p.status === 'demo' &&
+        typeof p.sourceNote === 'string' && p.sourceNote.startsWith('DATA SIMULASI/FIKTIF untuk pengujian fungsi PilahGizi.') &&
+        (!verifikasi || verifikasi === 'fiktif'));
+    });
     if (migrated || tanpaDemo.length !== state.products.length) {
       const ids = new Set(tanpaDemo.map(p => p.id));
       state.products = [...copy(produkBawaan).filter(p => !ids.has(p.id)), ...tanpaDemo];

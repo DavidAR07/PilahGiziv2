@@ -100,6 +100,16 @@ test('katalog demo lama diganti tanpa membuang produk pengguna, snapshot belanja
   assert.match(app2.els.page.innerHTML, /data-pick="tictac-sapi-panggang-80g"/);
 });
 
+test('produk impor dengan ID demo lama dan rekaman v2 tetap tersimpan', () => {
+  const demo = fixtureV04[0];
+  const impor = { ...fixtureV04[1], brand: 'Merek Impor', status: 'verified', sourceNote: 'Foto kemasan fisik' };
+  const v2 = require('../catalog-migrate.js').migrasiProdukV04(impor, '2026-12-07');
+  const s = bootApp({ products: [demo, impor], katalog_v2: { [impor.id]: v2 } }).simpanan();
+  assert.ok(!s.products.some(p => p.id === demo.id));
+  assert.deepEqual(s.products.find(p => p.id === impor.id), impor);
+  assert.deepEqual(s.katalog_v2[impor.id], v2);
+});
+
 test('migrasi data v0.4 yang sudah tersimpan: produk, keranjang, catatan dipertahankan', () => {
   const lama = bootApp().simpanan();
   const v04 = { version: '0.4.0', products: lama.products.concat([{ id: 'user-lama', brand: 'FIKTIF', name: 'Lama', variant: 'X', category: 'Makanan', packageSize: 100, packageUnit: 'g', servingSize: 50, servingUnit: 'g', servingsPerPackage: 2, nutrients: { sugar: 5, sodium: null }, ingredients: 'gula, garam', nutriLevel: null, sourceNote: 'catatan', status: 'verified' }]),
