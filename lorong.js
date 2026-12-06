@@ -24,19 +24,26 @@
     return { faktor, key, nilai: key ? N.perPackage(p, key) : null, perSajian: key ? N.perServing(p, key) : null };
   }
 
+  const JENIS = Object.freeze({
+    Minuman: Object.freeze({ 'minuman-buah': 'Minuman buah', susu: 'Susu', teh: 'Teh', kopi: 'Kopi', 'minuman-cokelat': 'Minuman cokelat' }),
+    Makanan: Object.freeze({ wafer: 'Wafer', pilus: 'Pilus' })
+  });
+  const JENIS_BAWAAN = Object.freeze({
+    'abc-minuman-buah-mangga-250ml': 'minuman-buah',
+    'buavita-mangga-245ml': 'minuman-buah',
+    'ultra-milk-uht-cokelat-125ml': 'susu',
+    'diamond-milk-cokelat-125ml': 'susu',
+    'tictac-sapi-panggang-80g': 'pilus',
+    'garuda-pilus-sapi-panggang-80g': 'pilus',
+    'nabati-wafer-richeese-keju-35g': 'wafer',
+    'wafello-cheddar-gelati-38g': 'wafer'
+  });
+  function subkategoriSah(kategori, jenis) {
+    return typeof jenis === 'string' && Object.hasOwn(JENIS, kategori) && Object.hasOwn(JENIS[kategori], jenis) ? jenis : null;
+  }
   function subkategori(p) {
-    const nama = String(p.name || '').toLowerCase();
-    if (p.category === 'Minuman') {
-      if (/\b(?:kopi|coffee|latte|minuman (?:cokelat|coklat|chocolate))\b/.test(nama)) return null;
-      if (/\bteh\b/.test(nama)) return 'teh';
-      if (/\b(?:minuman buah|sari buah|buavita)\b/.test(nama)) return 'minuman-buah';
-      if (/\b(?:susu|milk)\b/.test(nama)) return 'susu';
-    }
-    if (p.category === 'Makanan') {
-      if (/\bwafer\b/.test(nama)) return 'wafer';
-      if (/\b(?:tic tac|pilus)\b/.test(nama)) return 'pilus';
-    }
-    return null;
+    const jenis = p.status === 'verified' && Object.hasOwn(JENIS_BAWAAN, p.id) ? JENIS_BAWAAN[p.id] : p.subkategori;
+    return subkategoriSah(p.category, jenis);
   }
 
   function pilihan(base, daftar, key, kondisi) {
@@ -111,5 +118,5 @@
     });
   }
 
-  return { pratinjau, bedaSajian, pilihan, kuis, sumberKuis, rekap, peringatan, mingguDemo, cari };
+  return { pratinjau, bedaSajian, pilihan, JENIS, subkategoriSah, kuis, sumberKuis, rekap, peringatan, mingguDemo, cari };
 });

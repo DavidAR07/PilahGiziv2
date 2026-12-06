@@ -13,7 +13,7 @@
   const SKEMA = window.PGCatalogSchema, PEMECAH = window.PGIngredientParser, KAMUS = window.PGKamus, KONSIST = window.PGConsistency;
   const META = N.NUTRIENTS;
   const VERSION = '0.7.0';
-  const UJI_RILIS = Object.freeze({ unit: 239, browser: 61, audit: 68 });
+  const UJI_RILIS = Object.freeze({ unit: 240, browser: 61, audit: 68 });
   const P = window.PGProfil, A = window.PGAcuan, H = window.PGHarian, PK = window.PGPaket;
   const L = window.PGLorong;
   const storageApp = { getItem: key => localStorage.getItem(key), setItem: (key, raw) => localStorage.setItem(key, raw) };
@@ -1949,6 +1949,7 @@
           <label>Merek<input class="input" id="f-brand" required></label><label>Nama produk<input class="input" id="f-name" required></label>
           <label>Varian (kosongkan bila tidak disebut)<input class="input" id="f-variant" placeholder="Original, rasa…"></label>
           <label>Kategori<select class="input" id="f-category"><option>Minuman</option><option>Makanan</option></select></label>
+          <label>Jenis produk untuk Pilihan serupa (opsional)<select class="input" id="f-subkategori"><option value="">Tidak ditentukan</option>${Object.entries(L.JENIS).map(([kategori, jenis]) => `<optgroup label="${kategori}">${Object.entries(jenis).map(([id, nama]) => `<option value="${id}">${nama}</option>`).join('')}</optgroup>`).join('')}</select></label>
           <label>Isi bersih<input class="input" id="f-package-size" inputmode="decimal" placeholder="350"></label>
           <label>Satuan isi<select class="input" id="f-unit"><option value="ml">ml</option><option value="g">g</option></select></label>
           <label>Bahasa label<select class="input" id="f-bahasa"><option value="id">Indonesia</option><option value="en">Inggris</option></select></label>
@@ -1976,7 +1977,7 @@
           <div class="full"><button class="btn primary" type="submit">Simpan produk</button></div>
         </form></details>`;
   }
-  /** Rakit catatan skema v2 dari form. Mengembalikan { rekaman, masalah[], pemecah }. */
+  /** Rakit catatan skema v2 dan jenis pembanding opsional dari form. */
   function rakitDariForm() {
     const g = id => document.getElementById(id)?.value ?? '';
     const cek = id => !!document.getElementById(id)?.checked;
@@ -2016,7 +2017,10 @@
       versi_label: { kode: `form-${hari}`, diamati: hari, catatan: null },
       catatan_kualitas: []
     };
-    return { rekaman, masalah, pemecah };
+    const jenis = g('f-subkategori');
+    const subkategori = L.subkategoriSah(rekaman.kategori, jenis);
+    if (jenis && !subkategori) masalah.push('Jenis untuk Pilihan serupa harus sesuai dengan kategori.');
+    return { rekaman, masalah, pemecah, subkategori };
   }
   function pohonMarkup(arr) {
     return `<ol class="tree">${arr.map(n => `<li><span class="tree-name">${esc(n.tercetak)}</span> <small class="chip">${esc(JENIS_LABEL[n.jenis] || n.jenis)}</small>${n.persen ? ` <small>${n.persen.kualifier === '>=' ? '≥ ' : ''}${fmt(n.persen.nilai, 3)}%</small>` : ''}${n.ins ? ` <small>INS ${esc(n.ins)}</small>` : ''}${n.kadar ? ` <small>kadar ${esc(n.kadar.tercetak)}</small>` : ''}${n.keterangan_tercetak ? ` <small class="muted">keterangan: ${esc(n.keterangan_tercetak)}</small>` : ''}${n.isi ? pohonMarkup(n.isi) : ''}</li>`).join('')}</ol>`;
@@ -2063,12 +2067,13 @@
   function saveProduct() {
     if (!SKEMA || !M) return toast('Modul katalog belum termuat.', 'error');
     if (!document.getElementById('f-confirm')?.checked) return toast('Centang pernyataan status "belum diverifikasi" dulu.', 'error');
-    const { rekaman, masalah } = rakitDariForm();
+    const { rekaman, masalah, subkategori } = rakitDariForm();
     rekaman.id = `user-${Date.now()}`;
     const r = SKEMA.validateProduct(rekaman);
     const el = document.getElementById('form-preview'); if (el) el.innerHTML = pratinjauMarkup();
     if (masalah.length || r.galat.length) return toast(`Belum bisa disimpan: ${masalah.length + r.galat.length} galat. Lihat bagian Pemeriksaan data.`, 'error');
     const tampilan = M.keTampilanV04(rekaman).produk;
+    if (subkategori) tampilan.subkategori = subkategori;
     state.katalogV2[rekaman.id] = rekaman;
     state.products.unshift(tampilan); persist();
     toast(N.servingsMismatch(tampilan) ? 'Tersimpan (belum diverifikasi). Jumlah sajian tidak cocok dengan isi ÷ takaran.' : 'Produk tersimpan (belum diverifikasi).');
@@ -2095,7 +2100,8 @@
       const v = Number(raw); if (!Number.isFinite(v) || v < 0) fail(`nilai ${k} harus ≥ 0 atau null.`); nutrients[k] = v;
     }
     const nl = ['A', 'B', 'C', 'D'].includes(p.nutriLevel) ? p.nutriLevel : null;
-    return { id: p.id.trim(), brand: p.brand.trim(), name: p.name.trim(), variant: p.variant.trim(), category: p.category, packageSize: p.packageSize == null ? null : Number(p.packageSize), packageUnit: p.packageUnit ?? null, servingSize: p.servingSize == null ? null : Number(p.servingSize), servingUnit: p.servingUnit ?? null, servingsPerPackage: p.servingsPerPackage == null ? null : Number(p.servingsPerPackage), nutrients, ingredients: typeof p.ingredients === 'string' ? p.ingredients : '', nutriLevel: nl, sourceNote: typeof p.sourceNote === 'string' ? p.sourceNote : 'Sumber belum dicatat.', status: 'imported', ...(typeof p.visualGroup === 'string' && p.visualGroup ? { visualGroup: p.visualGroup } : {}) };
+    const subkategori = L.subkategoriSah(p.category, p.subkategori);
+    return { id: p.id.trim(), brand: p.brand.trim(), name: p.name.trim(), variant: p.variant.trim(), category: p.category, packageSize: p.packageSize == null ? null : Number(p.packageSize), packageUnit: p.packageUnit ?? null, servingSize: p.servingSize == null ? null : Number(p.servingSize), servingUnit: p.servingUnit ?? null, servingsPerPackage: p.servingsPerPackage == null ? null : Number(p.servingsPerPackage), nutrients, ingredients: typeof p.ingredients === 'string' ? p.ingredients : '', nutriLevel: nl, sourceNote: typeof p.sourceNote === 'string' ? p.sourceNote : 'Sumber belum dicatat.', status: 'imported', ...(subkategori ? { subkategori } : {}), ...(typeof p.visualGroup === 'string' && p.visualGroup ? { visualGroup: p.visualGroup } : {}) };
   }
   function catatanSah(daftar) {
     return Array.isArray(daftar) ? daftar.filter(e => e && P.tanggalSah(e.date) && e.nutrients &&

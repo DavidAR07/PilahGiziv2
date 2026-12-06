@@ -76,7 +76,7 @@ Deploy: push ke GitHub → Vercel men-deploy otomatis (paket Hobby, non-komersia
 - Jangan commit foto mentah, foto pengguna, atau bobot `.pth`/`.pt` (lihat `.gitignore`). **Foto mentah disimpan di `data/raw/` dan tidak pernah di-commit**; foto peserta di `data/foto_pengguna/`, dataset di `data/dataset_*/`.
 
 ## Status saat ini — v0.7.0
-- Putaran 4: Pilihan serupa tampil setelah angka porsi dan hanya membandingkan jenis sebanding. Bandingkan dari Produk memakai Scan kedua dengan konfirmasi. Tentang & Metodologi memuat sumber dan batasan serta snapshot 239 uji unit, 61 cek browser, dan 68 kombinasi audit axe.
+- Putaran 4: Pilihan serupa tampil setelah angka porsi dan memakai klasifikasi eksplisit (ID bawaan atau jenis opsional dari form katalog), bukan data label. Bandingkan dari Produk memakai Scan kedua dengan konfirmasi. Tentang & Metodologi memuat sumber dan batasan serta snapshot 240 uji unit, 61 cek browser, dan 68 kombinasi audit axe.
 - Putaran 3: panduan referensi menampilkan progres delapan label fisik. Tautan Bagikan produk memuat ID dan porsi, bukan catatan pribadi. Axe hanya dependensi uji browser; CSP dan daftar izin deploy tidak berubah.
 - Putaran 2 menambah filter multi-sajian, ulasan akhir Tebak Gula, dan pemilih nutrien tren. Demo memakai empat catatan label untuk hari ini; pastikan indikator offline menunggu pemeriksaan cache.
 - Lorong Toko: basis sajian, pratinjau GGL, pilihan sebanding, Tebak Gula, Kilas Mingguan, dan halaman edukasi Nutri-Level. Logika murni di `lorong.js`; lihat `docs/RENCANA_v0.7.md`.

@@ -401,6 +401,7 @@ html[data-theme="dark"] .btn-chip.on{background:var(--leaf);color:#14261b}
 .form-grid .full{grid-column:1/-1}
 .form-grid label{color:var(--text)}
 .form-grid label .input{margin-top:5px;font-weight:400}
+#f-subkategori{min-height:44px}
 .check{display:flex!important;gap:8px;align-items:flex-start;font-weight:500!important}
 
 /* ---------- ponsel ---------- */

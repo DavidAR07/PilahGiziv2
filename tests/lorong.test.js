@@ -26,7 +26,7 @@ test('pita memperkirakan isi bersih, bukan mengalikan jumlah sajian tercetak', (
 });
 
 test('pilihan lebih rendah disaring menurut kategori, kondisi dan satuan sebelum diurutkan', () => {
-  const calon = (id, sugar, lainnya = {}) => ({ ...abc, id, nutrients: { sugar }, kondisi: 'sebagaimana_dijual', ...lainnya });
+  const calon = (id, sugar, lainnya = {}) => ({ ...abc, id, subkategori: 'minuman-buah', nutrients: { sugar }, kondisi: 'sebagaimana_dijual', ...lainnya });
   const dasar = calon('awal', 18);
   const kandidat = [calon('sedikit', 16), calon('beda-kategori', 0, { category: 'Makanan' }), calon('tanpa-gula', 0),
     calon('beda-kondisi', 5, { kondisi: 'setelah_disajikan' }), calon('kosong', null), calon('beda-satuan', 0, { packageUnit: 'g', servingUnit: 'g' })];
@@ -48,15 +48,19 @@ test('Buavita hanya dibandingkan dengan minuman buah; kategori yang terlalu umum
   const buavita = daftar.find(p => p.id.startsWith('buavita-'));
   assert.deepEqual(L.pilihan(buavita, daftar, 'sodium', kondisi).map(x => x.p.id), [abc.id]);
   assert.deepEqual(L.pilihan(buavita, daftar.filter(p => p !== abc), 'sodium', kondisi), []);
-  assert.deepEqual(L.pilihan({ ...buavita, name: 'Minuman spesial' }, daftar, 'sodium', kondisi), []);
+  assert.deepEqual(L.pilihan({ ...buavita, id: 'fiktif-minuman', name: 'Buavita' }, daftar, 'sodium', kondisi), []);
 });
 
-test('susu UHT bukan satu jenis dengan kopi susu, teh susu, atau minuman cokelat dengan susu', () => {
+test('pilihan susu UHT mengikuti klasifikasi, bukan nama atau rasa', () => {
   const susu = daftar.find(p => p.id.startsWith('diamond-milk'));
   const ultra = daftar.find(p => p.id.startsWith('ultra-milk'));
-  const minumanLain = ['Kopi Susu', 'Teh Susu', 'Minuman Cokelat dengan Susu']
-    .map((name, i) => ({ ...susu, id: `fiktif-${i}`, name, nutrients: { sugar: 0 } }));
+  const minumanLain = [['Kopi Susu', 'kopi'], ['Teh Susu', 'teh'], ['Minuman Cokelat dengan Susu', 'minuman-cokelat'], ['Susu UHT', undefined]]
+    .map(([name, subkategori], i) => ({ ...susu, id: `fiktif-${i}`, status: 'imported', name, subkategori, nutrients: { sugar: 0 } }));
+  const susuKopi = { ...susu, id: 'fiktif-susu-kopi', status: 'imported', name: 'Susu UHT Rasa Kopi', subkategori: 'susu' };
   assert.deepEqual(L.pilihan(susu, [...minumanLain, ultra], 'sugar', () => 'sebagaimana_dijual').map(x => x.p.id), [ultra.id]);
+  assert.deepEqual(L.pilihan(susuKopi, [...minumanLain, ultra], 'sugar', () => 'sebagaimana_dijual').map(x => x.p.id), [ultra.id]);
+  assert.deepEqual(L.pilihan({ ...susuKopi, subkategori: undefined }, [ultra], 'sugar', () => 'sebagaimana_dijual'), []);
+  assert.deepEqual(L.pilihan({ ...susu, status: 'imported' }, [ultra], 'sugar', () => 'sebagaimana_dijual'), []);
 });
 
 test('banyak produk nol tidak bisa mengisi lima ronde; sumber foto dibaca satu kali', () => {

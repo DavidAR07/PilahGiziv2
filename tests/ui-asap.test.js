@@ -141,6 +141,31 @@ test('cadangan profil memulihkan produk dari form tanpa isi bersih', async () =>
   assert.deepEqual(profil.consumption, consumption);
 });
 
+test('jenis pembanding opsional dari form disimpan di luar transkripsi dan ikut dipulihkan', async () => {
+  const asal = bootApp(null);
+  const html = asal.pindah('#settings');
+  assert.match(html, /id="f-subkategori"><option value="">Tidak ditentukan/);
+  for (const [key, value] of Object.entries({
+    'f-brand': 'FIKTIF', 'f-name': 'Susu UHT Rasa Kopi', 'f-variant': 'Kopi', 'f-category': 'Minuman',
+    'f-unit': 'ml', 'f-package-size': '125', 'f-serving-size': '125', 'f-servings': '1', 'f-sugar': '30',
+    'f-kondisi': 'sebagaimana_dijual', 'f-subkategori': 'susu'
+  })) asal.document.getElementById(key).value = value;
+  asal.document.getElementById('f-confirm').checked = true;
+  for (const f of asal.els.page.listeners.submit) f({ target: { id: 'product-form' }, preventDefault() {} });
+  const { products, katalog_v2 } = asal.simpanan();
+  const produk = products[0];
+  assert.equal(produk.subkategori, 'susu');
+  assert.equal(Object.hasOwn(katalog_v2[produk.id], 'subkategori'), false);
+  assert.match(asal.pindah(`#product/${produk.id}`), /class="card lorong-pilihan"/);
+  const tujuan = bootApp(null);
+  tujuan.els['import-input'].listeners.change[0]({ target: { files: [{ text: async () => JSON.stringify({ products, katalog_v2 }) }] } });
+  await tunggu(0);
+  await jawabKonfirmasi(tujuan);
+  assert.equal(tujuan.simpanan().products[0].subkategori, 'susu');
+  const tanpaJenis = bootApp({ products: [{ ...produk, subkategori: undefined }, ...products.slice(1)], katalog_v2 });
+  assert.doesNotMatch(tanpaJenis.pindah(`#product/${produk.id}`), /class="card lorong-pilihan"/);
+});
+
 test('impor Tamu dari profil menyimpan katalog dan catatan dalam satu penulisan', async () => {
   const app = bootApp(null);
   const awal = JSON.parse(app.store.get('pilahgizi_v4'));
