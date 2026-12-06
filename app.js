@@ -19,7 +19,7 @@
   let penyimpanan, profilAktif = '', jejak = {};
   let institusiTamu = '', hariTren = 7, hariBerat = 30, lanjutPaket = false;
   let nutrienTren = '';
-  const opsiTren = ['sugar', 'sodium', 'energy', 'fat'];
+  const opsiTren = [...new Set(['sugar', 'sodium', 'energy', 'fat', ...N.FOCUS_KEYS])];
   let fokusLorong = null;
   let rondeGula = [], nomorGula = 0, tebakanGula = [], skorTerbaik = 0;
   let offline = 'menyiapkan', tawaranInstal;
@@ -1529,7 +1529,6 @@
     const hari = Math.min(hariTren, akses.hari), hariDicatat = new Set(state.consumption.map(e => e.date)).size;
     const unitAcuan = key => key === 'energy' ? 'kkal' : 'g';
     const k = nutrienTren || state.focus;
-    const pilihanTren = [...new Set([...opsiTren, k])];
     const meta = key => META[key] || { label: A.NUTRIEN[key], unit: unitAcuan(key) };
     return `<section class="pg-dashboard"><div class="row between"><div><h2>Yang kamu catat</h2><p>${profilAktif ? esc(r.nama) : 'Mode tamu'}</p></div>
       ${grup ? '' : `<button class="btn ghost" data-go="${profilAktif ? 'profil' : 'masuk'}">Atur acuan</button>`}</div>
@@ -1542,7 +1541,7 @@
       ${hariDicatat >= 7 && !r.sembunyikanTonggak ? '<p class="lorong-tonggak">Tonggak: sudah mencatat pada 7 hari berbeda. Hari-harinya tidak perlu berurutan.</p>' : ''}</section>
       <section class="card profil-panel"><div class="row between"><h2>Tren catatan</h2><div class="row"><button class="btn ghost" data-act="tren" data-id="7" aria-pressed="${hari === 7}">7 hari</button>
       ${akses.plus ? `<button class="btn ghost" data-act="tren" data-id="30" aria-pressed="${hari === 30}">30 hari</button>` : '<button class="btn ghost" data-go="paket">30 hari dengan Plus</button>'}</div></div>
-      <label class="tren-nutrien">Nutrien pada grafik<select class="input" id="tren-nutrien">${pilihanTren.map(key => `<option value="${key}" ${key === k ? 'selected' : ''}>${meta(key).label}</option>`).join('')}</select></label>
+      <label class="tren-nutrien">Nutrien pada grafik<select class="input" id="tren-nutrien">${opsiTren.map(key => `<option value="${key}" ${key === k ? 'selected' : ''}>${meta(key).label}</option>`).join('')}</select></label>
       ${grafik(H.tren(state.consumption, state.dailyDate, hari, k), meta(k).label, meta(k).unit)}
       ${akses.laporan ? '<button class="btn ghost" data-act="laporan">Ekspor laporan CSV</button>' : ''}</section>`;
   }

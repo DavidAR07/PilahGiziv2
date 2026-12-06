@@ -874,9 +874,15 @@ try {
         assert.ok(parseInt(energi, 10) >= 10);
         await cocok('.lorong-kilas', /6 dari 7 hari/);
         assert.doesNotMatch(await p.locator('.lorong-kilas').innerText(), /0 catatan/);
+        await buka('#product/abc-minuman-buah-mangga-250ml');
+        await p.click('.focus-switch [data-value="satFat"]');
+        await buka('#daily');
+        await cocok('.pg-chart figcaption', /Lemak jenuh/);
         await p.selectOption('#tren-nutrien', 'sodium');
         await cocok('.pg-chart figcaption', /Natrium \(mg\)/);
         assert.equal(await p.locator('#tren-nutrien').evaluate(el => el === document.activeElement), true);
+        await p.selectOption('#tren-nutrien', 'satFat');
+        await cocok('.pg-chart figcaption', /Lemak jenuh/);
         await duaTema('demo');
         await unduh('kilas-bagikan');
         assert.equal(await act('harian-cetak').count(), 0);
