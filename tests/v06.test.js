@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const P = require('../profil.js'), A = require('../acuan-gizi.js'), H = require('../ringkasan-harian.js'), PK = require('../paket.js');
+const K = require('../ingredient-dictionary.js');
 
 function storage(entries = {}, quota = false) {
   const map = new Map(Object.entries(entries));
@@ -10,6 +11,18 @@ function storage(entries = {}, quota = false) {
     map.set(key, value);
   } };
 }
+
+test('preferensi membedakan pernyataan label dan istilah terkait, tanpa duplikat atau fragmen skim', () => {
+  const profil = { kategoriHindari: ['susu', 'pemanis_buatan', 'fenilalanin'], preferensi: 'susu, Garam' };
+  const cocok = P.kecocokan({ komposisi_tercetak: 'Susu Bubuk Skim, susu, garam, aspartam',
+    pernyataan_alergen: 'Lihat bahan tebal', dapat_mengandung: 'Susu',
+    peringatan_tercetak: ['Mengandung fenilalanin.'] }, profil, K.cocokkanTeks);
+  assert.deepEqual(cocok, { mengandung: [], mungkin: ['susu'], terkait: ['susu', 'garam', 'aspartam', 'fenilalanin'] });
+  assert.deepEqual(P.kecocokan({ komposisi_tercetak: 'susu kedelai' }, { kategoriHindari: ['susu'] }, K.cocokkanTeks).terkait, []);
+  assert.deepEqual(P.kecocokan({ peringatan_tercetak: ['Tanpa Pemanis Buatan.'] }, profil, K.cocokkanTeks).terkait, []);
+  assert.ok(Math.abs(P.imt(160, 64) - 25) < 1e-10);
+  assert.equal(P.imt(null, 64), null);
+});
 
 test('v3 tetap persis sama; v4 dibaca tanpa migrasi ulang atau membuat profil otomatis', () => {
   const v3 = '{"products":[{"id":"fiktif"}], "consumption":[{"id":"catatan-fiktif"}]}';

@@ -294,7 +294,7 @@ test('Mode Peneliti: muat contoh label asli sebagai katalog TERPISAH; badge, "â€
   assert.equal(app.store.get('pilahgizi_v4'), utamaSebelum);
   const setelahHapus = app.pindah('#product/real-koala-march-strawberry-37g');
   assert.ok(!/Contoh dari web/.test(setelahHapus), 'produk contoh tidak bisa dibuka lagi');
-  assert.match(setelahHapus, /Kenali produkmu/, 'kembali ke halaman Scan');
+  assert.match(setelahHapus, /id="drop"/, 'kembali ke halaman Scan');
 });
 
 test('v0.5.1 riwayat: buka dari Scan & Katalog â†’ "Terakhir dilihat" di halaman Scan; hapus riwayat', async () => {
@@ -445,7 +445,7 @@ test('v0.5.2 Scan produk lain: foto & kandidat lama dikosongkan, pemilih foto di
   app.aksi('confirm-scan');
   app.aksi('scan-lain');
   assert.equal(diklik, 1);
-  assert.match(app.els.page.innerHTML, /Kenali produkmu/);
+  assert.match(app.els.page.innerHTML, /id="drop"/);
   assert.match(app.els.page.innerHTML, /Foto kemasan[\s\S]*id="scan-search"/, 'panel foto mendahului pencarian');
   assert.match(app.els.page.innerHTML, /Pilih produk dulu/, 'pilihan lama dikosongkan');
 });

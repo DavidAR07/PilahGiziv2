@@ -76,6 +76,7 @@ Deploy: push ke GitHub → Vercel men-deploy otomatis (paket Hobby, non-komersia
 - Jangan commit foto mentah, foto pengguna, atau bobot `.pth`/`.pt` (lihat `.gitignore`). **Foto mentah disimpan di `data/raw/` dan tidak pernah di-commit**; foto peserta di `data/foto_pengguna/`, dataset di `data/dataset_*/`.
 
 ## Status saat ini — v0.6.0
+- Sambutan pertama di atas Scan (tombol utama langsung membuka kamera/pemilih foto); setelah ditutup, foto kembali menjadi tindakan teratas. Profil menampilkan IMT numerik tanpa kategori kesehatan; harga tahunan hanya contoh simulasi.
 - Profil opsional per perangkat, Harian dengan AKG kelompok dan tren, riwayat berat, dan preferensi bahan berbasis label/kamus. Masuk lokal bukan autentikasi.
 - Simulasi Plus/Institusi dan sponsor non-pangan lokal; tidak ada transaksi, telemetri, atau pengiriman catatan. Peringatan label tetap gratis. Lihat `docs/RENCANA_v0.6.md`.
 - Penyimpanan aktif `pilahgizi_v4`; `pilahgizi_v3` tidak ditulis/dihapus oleh v0.6. Modul murni baru: `profil.js`, `acuan-gizi.js`, `ringkasan-harian.js`, `paket.js`. Status prototipe; gate data/model tetap terbuka.

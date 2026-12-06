@@ -1,6 +1,7 @@
 # Changelog
 
 ## v0.6.0 — profil perangkat dan Harian
+- Sambutan di atas Scan saat pertama berkunjung, ikon SVG, dan satu notifikasi per halaman. Ringkasan profil, pilihan bahan, kartu Paket dan cincin Harian diperjelas; IMT hanya angka, bukan interpretasi. Harga tahunan adalah ilustrasi simulasi.
 - Cara mulai dalam tiga langkah tanpa menggeser foto dari posisi pertama di Scan. Profil opsional dengan nama panggilan, tinggi, dan riwayat berat; mode tamu tetap bisa membaca label dan mencatat.
 - Harian menampilkan rujukan AKG kelompok (Permenkes 28/2019), tren dan catatan; warna, cincin, dan grafik SVG dilengkapi teks. Preferensi bahan hanya dicocokkan dengan label/kamus, tidak menilai keamanan.
 - Halaman Paket: QRIS ilustrasi, Plus demo dan kode institusi contoh. Plus membuka tren 30 hari, CSV, dan perbandingan hingga empat produk. Peringatan label tetap gratis. Contoh sponsor non-pangan hanya di Katalog, Harian, dan akhir Produk.

@@ -52,15 +52,48 @@
     const d = new Date(iso);
     return !isNaN(d) && d.toISOString().slice(0, 10) === iso;
   }
-  function isian({ nama, tinggiCm, kelompokAkg, aktivitas, preferensi }) {
+  const BAHAN = { susu: 'Susu', telur: 'Telur', kedelai: 'Kedelai', gluten: 'Gandum / gluten', kacang_tanah: 'Kacang tanah', kacang_pohon: 'Kacang pohon', ikan: 'Ikan', krustase: 'Krustasea', moluska: 'Moluska', sulfit: 'Sulfit', wijen: 'Wijen', pemanis_buatan: 'Pemanis buatan', fenilalanin: 'Fenilalanin' };
+  const AKTIVITAS = ['Ringan', 'Sedang', 'Berat'];
+  function isian({ nama, tinggiCm = null, kelompokAkg, aktivitas, preferensi, kategoriHindari }) {
     nama = typeof nama === 'string' ? nama.trim() : '';
     if (!nama || nama.length > 60 || (tinggiCm !== null && !numerik(tinggiCm))) return null;
-    return { nama, tinggiCm, kelompokAkg: kelompokAkg || '', aktivitas: String(aktivitas || '').trim().slice(0, 100), preferensi: String(preferensi || '').trim().slice(0, 240) };
+    return { nama, tinggiCm, kelompokAkg: kelompokAkg || '', aktivitas: String(aktivitas || '').trim().slice(0, 100),
+      preferensi: String(preferensi || '').trim().slice(0, 240), kategoriHindari: Array.isArray(kategoriHindari) ? [...new Set(kategoriHindari.filter(k => Object.hasOwn(BAHAN, k)))] : [] };
   }
   function catatBerat(lama, tanggal, kg, hariIni) {
     if (!tanggalSah(tanggal) || tanggal > hariIni || !numerik(kg)) return null;
     return [...lama.filter(e => e.tanggal !== tanggal), { id: tanggal, tanggal, kg }].sort((a, b) => a.tanggal.localeCompare(b.tanggal));
   }
   function inisial(nama) { return nama.trim().split(/\s+/u).slice(0, 2).map(kata => Array.from(kata)[0]).join('').toLocaleUpperCase('id'); }
-  return { LAMA, DATA, SESI, RIWAYAT, baca, tulis, bacaObjek, ruang, tanggalSah, isian, catatBerat, inisial };
+  function imt(cm, kg) {
+    const nilai = numerik(cm) && numerik(kg) ? kg / (cm / 100) ** 2 : null;
+    return numerik(nilai) ? nilai : null;
+  }
+  function kecocokan(label, profil, kamus) {
+    if (!label) return {};
+    const normal = teks => String(teks || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+    const istilah = String(profil.preferensi || '').split(',').map(normal).filter(Boolean);
+    const kategori = new Set(profil.kategoriHindari || []);
+    const langsung = teks => istilah.filter(k => ` ${normal(teks)} `.includes(` ${k} `));
+    const cocok = teks => {
+      const hasil = new Map();
+      const tambah = nilai => { const key = normal(nilai); if (key && key !== 'skim' && !hasil.has(key)) hasil.set(key, nilai); };
+      for (const k of langsung(teks)) tambah(k);
+      for (const { entri, awal, akhir } of kamus(teks || '')) {
+        if (kategori.has(entri.alergen) || kategori.has(entri.kelompok) ||
+            langsung(entri.alergen?.replaceAll('_', ' ')).length || langsung(entri.nama_baku).length) tambah(teks.slice(awal, akhir));
+      }
+      for (const k of kategori) {
+        if (k === 'fenilalanin' || k === 'krustase') {
+          const nama = k === 'krustase' ? /\bkrustasea?\b/iu : /\bfenilalanin\b/iu;
+          tambah(String(teks || '').match(nama)?.[0]);
+        }
+      }
+      return [...hasil.values()];
+    };
+    const peringatan = (label.peringatan_tercetak || []).filter(teks => /^mengandung\b/iu.test(teks.trim()));
+    return { mengandung: cocok(label.pernyataan_alergen), mungkin: cocok(label.dapat_mengandung),
+      terkait: cocok([label.komposisi_tercetak, ...peringatan].filter(Boolean).join(' · ')) };
+  }
+  return { LAMA, DATA, SESI, RIWAYAT, BAHAN, AKTIVITAS, baca, tulis, bacaObjek, ruang, tanggalSah, isian, catatBerat, inisial, imt, kecocokan };
 });
