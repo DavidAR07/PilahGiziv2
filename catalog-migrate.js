@@ -167,8 +167,14 @@
         bidang.push('servingSize', 'servingUnit');
         if (tabelDipakai.sajian_per_kemasan != null || p.servingsPerPackage != null) bidang.push('servingsPerPackage');
       }
-      if (bidang.some(k => p[k] !== v[k]) || p.ingredients.trim() !== v.ingredients.trim() ||
-          KUNCI_V04.some(k => p.nutrients[k] !== v.nutrients[k])) gagal(id);
+      const tabelTanpaTakaran = dariV04 && p.servingSize == null && rekaman.gizi?.length === 1 &&
+        rekaman.gizi[0].basis === 'tidak_jelas' && rekaman.gizi[0].takaran_saji === null ? rekaman.gizi[0] : null;
+      const giziSama = KUNCI_V04.every(k => {
+        if (!tabelTanpaTakaran) return p.nutrients[k] === v.nutrients[k];
+        const nilai = tabelTanpaTakaran.nilai[k];
+        return nilai == null ? p.nutrients[k] == null : nilai.kualifier === '=' && p.nutrients[k] === nilai.nilai;
+      });
+      if (bidang.some(k => p[k] !== v[k]) || p.ingredients.trim() !== v.ingredients.trim() || !giziSama) gagal(id);
       return [id, rekaman.verifikasi.status === 'terverifikasi'
         ? { ...rekaman, verifikasi: { status: 'belum_diverifikasi', oleh: null, tanggal: null, metode: null } }
         : rekaman];

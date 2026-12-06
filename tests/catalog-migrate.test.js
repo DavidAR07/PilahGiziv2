@@ -50,6 +50,18 @@ test('cadangan hasil migrasi mempertahankan ID v0.4 tanpa melonggarkan skema v2 
   assert.throws(() => M.periksaCadangan([p], { [p.id]: { ...v2, merek: null } }, S.validateProduct), /tidak sah/);
 });
 
+test('cadangan v0.4 dengan basis tidak jelas mencocokkan angka mentah tanpa memakainya untuk hitungan', () => {
+  const p = { ...V04.products[0], servingSize: null, servingUnit: null };
+  const v2 = M.migrasiProdukV04(p, TGL);
+  const katalog = { [p.id]: v2 };
+  assert.equal(v2.gizi[0].basis, 'tidak_jelas');
+  assert.equal(M.keTampilanV04(v2).produk.nutrients.sugar, null);
+  assert.equal(N.perPackage(p, 'sugar'), null);
+  assert.deepEqual(M.periksaCadangan([p], katalog, S.validateProduct), katalog);
+  v2.gizi[0].nilai.sugar.nilai++;
+  assert.throws(() => M.periksaCadangan([p], katalog, S.validateProduct), /tidak konsisten/);
+});
+
 test('8 produk v0.4: hasil migrasi sah menurut validator v2 (tanpa galat)', () => {
   for (const p of V04.products) {
     const r = S.validateProduct(M.migrasiProdukV04(p, TGL));
