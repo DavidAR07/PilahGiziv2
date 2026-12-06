@@ -23,10 +23,12 @@
   const CONTOH_URL = 'data/contoh/contoh_label_asli.v2.json'; // salinan; data/contoh_label_asli/ tidak dideploy
   const katalogBawaan = Object.fromEntries(window.PGKatalogBawaan.produk.map(p => [p.id, p]));
   const produkBawaan = Object.values(katalogBawaan).map(p => M.keTampilanV04(p).produk);
-  const idDemoLama = new Set([
-    'demo-teh-lemon', 'demo-teh-hijau', 'demo-biskuit-gandum', 'demo-biskuit-oat',
-    'demo-keripik-kentang', 'demo-keripik-panggang', 'demo-mi-instan', 'demo-air-mineral'
-  ]);
+  const sidikDemoLama = {
+    'demo-teh-lemon': 'ce18bff448d099a6', 'demo-teh-hijau': 'cfa5cb05e5ae1320',
+    'demo-biskuit-gandum': '24cad71f62e72ee9', 'demo-biskuit-oat': '3a8b363bdaaab23e',
+    'demo-keripik-kentang': '300977721350c12', 'demo-keripik-panggang': 'eab55719c60b3065',
+    'demo-mi-instan': 'f4366b4f7e699d0d', 'demo-air-mineral': '16ee96d82125223e'
+  };
 
   // Kamus bahan awal. Belum ditinjau ahli; penjelasan dibuat netral dan tidak menilai keamanan.
   const glossary = [
@@ -167,6 +169,15 @@
     state.katalogV2 = r.katalog;
     return r.ditambah.length;
   }
+  function sidikProdukLama(p) {
+    const data = JSON.stringify([p.brand, p.name, p.variant, p.category, p.packageSize, p.packageUnit,
+      p.servingSize, p.servingUnit, p.servingsPerPackage, N.KEYS.map(k => p.nutrients?.[k] ?? null), p.ingredients, p.nutriLevel]);
+    let hash = 0xcbf29ce484222325n;
+    for (let i = 0; i < data.length; i++) {
+      hash = BigInt.asUintN(64, (hash ^ BigInt(data.charCodeAt(i))) * 0x100000001b3n);
+    }
+    return hash.toString(16);
+  }
   function load() {
     let migrated = false, pindahBelanja = 0;
     let katalogLama = null;
@@ -197,9 +208,9 @@
     const tanpaDemo = state.products.filter(p => {
       if (!p || typeof p.id !== 'string') return false;
       const verifikasi = katalogLama?.[p.id]?.verifikasi?.status;
-      return !(idDemoLama.has(p.id) && p.status === 'demo' &&
+      return !(Object.hasOwn(sidikDemoLama, p.id) && p.status === 'demo' &&
         typeof p.sourceNote === 'string' && p.sourceNote.startsWith('DATA SIMULASI/FIKTIF untuk pengujian fungsi PilahGizi.') &&
-        (!verifikasi || verifikasi === 'fiktif'));
+        (!verifikasi || verifikasi === 'fiktif') && sidikProdukLama(p) === sidikDemoLama[p.id]);
     });
     if (migrated || tanpaDemo.length !== state.products.length) {
       const ids = new Set(tanpaDemo.map(p => p.id));
