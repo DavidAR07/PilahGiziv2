@@ -527,7 +527,7 @@
     if (bentuk?.[0] === profilAktif) { langkahDemo = 0; return render(); }
     const id = bentuk?.[0] || idProfil();
     const contoh = { ...P.ruang(), nama: 'Demo Reviewer', demoReviewer: true, kelompokAkg: '0-1',
-      consumption: L.mingguDemo(produkBawaan.map(p => ({ ...p, nutrients: { ...p.nutrients, ...nutrienTambahan(p, katalogBawaan[p.id]) } })),
+      consumption: L.mingguDemo(produkBawaan.map(p => snapshotGizi(p, katalogBawaan[p.id])),
         [-6, -5, -4, -3, -2, 0].map(n => shiftDate(todayLocal(), n))) };
     if (!bentuk) {
       const berikut = { ...data, profil: { ...data.profil, [id]: contoh } };
@@ -2080,6 +2080,9 @@
         tabel.takaran_saji?.nilai === p.servingSize && tabel.takaran_saji?.satuan === p.servingUnit ? n.nilai : null];
     }));
   }
+  function snapshotGizi(p, rekaman) {
+    return { ...p, nutrients: { ...p.nutrients, ...nutrienTambahan(p, rekaman) } };
+  }
 
   /** Ganti satu entri belanja lewat fungsi murni; hasil null = perubahan ditolak. */
   function ubahBelanja(id, fn) {
@@ -2426,12 +2429,11 @@
     const p = produkSheet(), beli = state.sheet.sumber === 'keranjang' ? belanjaSheet() : null;
     const amount = num(document.getElementById('log-amount').value), date = document.getElementById('log-date').value;
     if (!(amount > 0)) return toast('Isi jumlah yang dikonsumsi.', 'error');
-    const snapshot = !p || beli ? p : { ...p, nutrients: { ...p.nutrients, ...nutrienTambahan(p) } };
+    const snapshot = !p || beli ? p : snapshotGizi(p);
     const entry = N.makeConsumptionEntry(snapshot, amount, date);
     if (!entry) return toast('Tidak dapat menghitung: periksa satuan dan tanggal.', 'error');
     // Catatan konsumsi tetap terpisah dengan snapshot sendiri; belanjaId hanya referensi.
     if (beli) entry.belanjaId = beli.id;
-    for (const key of ['fat', 'fiber']) entry.nutrients[key] = N.forAmount(snapshot, key, amount);
     state.consumption.push(entry);
     if (!persist()) { state.consumption.pop(); return; }
     state.dailyDate = date;

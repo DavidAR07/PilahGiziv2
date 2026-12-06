@@ -81,10 +81,7 @@
       return Array.from({ length: banyak }, (_, j) => {
         const p = layak[(i + j) % layak.length];
         const jumlah = (i + j) % 2 ? p.packageSize : p.servingSize;
-        const e = N.makeConsumptionEntry(p, jumlah, d, new Date(d + 'T12:00:00'));
-        if (!e) return null;
-        for (const key of ['fat', 'fiber']) e.nutrients[key] = N.forAmount(p, key, jumlah);
-        return e;
+        return N.makeConsumptionEntry(p, jumlah, d, new Date(d + 'T12:00:00'));
       }).filter(Boolean);
     });
   }

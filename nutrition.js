@@ -122,7 +122,7 @@
     if (!p || !(Number(amount) > 0) || !/^\d{4}-\d{2}-\d{2}$/.test(String(date || ''))) return null;
     if (!validSizes(p)) return null;
     const nutrients = {};
-    for (const key of KEYS) nutrients[key] = forAmount(p, key, amount);
+    for (const key of [...KEYS, 'fat', 'fiber']) nutrients[key] = forAmount(p, key, amount);
     return {
       id: `cons-${now.getTime()}-${Math.random().toString(16).slice(2, 6)}`,
       productId: p.id, productName: `${p.name} · ${p.variant}`,

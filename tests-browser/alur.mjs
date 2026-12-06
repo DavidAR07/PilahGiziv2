@@ -862,6 +862,7 @@ try {
         await cocok('.demo-stepper [aria-current="step"]', /Baca label/);
         const catatanDemo = await p.evaluate(() => Object.values(JSON.parse(localStorage.getItem('pilahgizi_v4')).profil).find(x => x.demoReviewer).consumption);
         assert.equal(catatanDemo.filter(e => e.date === hariIni).length, 4);
+        assert.ok(catatanDemo.every(e => Number.isFinite(e.nutrients.fat)));
         const energi = await p.locator('.pg-ring-main .pg-ring-dial span').textContent();
         assert.ok(parseInt(energi, 10) >= 10);
         await cocok('.lorong-kilas', /6 dari 7 hari/);
