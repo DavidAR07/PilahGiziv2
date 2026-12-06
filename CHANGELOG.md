@@ -1,7 +1,7 @@
 # Changelog
 
 ## Perbaikan audit — pengalaman membaca label
-- Scan mendahulukan pencarian bila tidak ada galeri aktif; foto opsional. Bandingkan mulai dari basis per 100 g/ml; centang hanya muncul pada basis tersebut.
+- Scan menempatkan foto sebelum pemilihan produk, termasuk saat galeri kosong. Bandingkan mulai dari basis per 100 g/ml; centang hanya muncul pada basis tersebut.
 - Header Produk memisahkan basis label dari hasil hitung; pernyataan alergen pada kemasan dipisahkan dari kamus dan klaim lainnya.
 - Data gizi dan ID dalam cadangan v0.4/v2 diperiksa sebelum diganti. Hasil impor tidak diberi status terverifikasi.
 - Dialog Catat menahan fokus keyboard dan mengembalikannya setelah ditutup; label pencarian, tab aktif, ikon tambah, dan kontras teks diperjelas. Cache aplikasi diperbarui.

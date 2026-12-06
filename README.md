@@ -17,11 +17,11 @@ Buka `http://localhost:8000`. Pakai `serve.py`, bukan `python -m http.server`, k
 
 ## Uji 3 menit
 
-1. Buka **Scan**, cari **ABC**, pilih Minuman Buah Mangga 250 ml, dan konfirmasi. Foto opsional; tanpa galeri referensi, foto hanya diperiksa kualitasnya.
+1. Buka **Scan** dan pilih **Ambil atau unggah foto**. Tanpa galeri referensi, pilih produk secara manual: cari **ABC** di bawah panel foto, pilih Minuman Buah Mangga 250 ml, lalu konfirmasi.
 2. Di Produk, ubah **1 sajian** ke **1 kemasan**: gula berubah dari **18 g per 200 ml** menjadi **estimasi 22,5 g per 250 ml**. Buka tabel gizi label dan **Sumber data** untuk melihat basis angkanya.
 3. Catat konsumsi dan buka **Harian**. Bandingkan kemudian dengan **Buavita Mangga**; centang hanya berlaku pada basis **Per 100 ml**.
 
-Pengenalan foto hanya menyarankan identitas produk bila galeri lokal yang cocok aktif. Akurasi pada foto produk fisik belum diukur; aplikasi tidak menebak nilai gizi.
+Daftarkan foto referensi di **Mode Peneliti** untuk mengaktifkan saran identitas produk di perangkat ini. Pengguna tetap perlu mengonfirmasi. Akurasi pada foto produk fisik belum diukur; aplikasi tidak menebak nilai gizi.
 
 ## Menjalankan pengujian
 

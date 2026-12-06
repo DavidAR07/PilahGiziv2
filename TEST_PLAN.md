@@ -1,7 +1,7 @@
 # Rencana Uji PilahGizi v0.5.0
 
 ## Regresi hasil audit (390 dan 1280 px)
-- Profil baru: label pencarian dan produk pertama tampak tanpa menggulir; foto opsional, tidak memuat model. Dengan galeri lokal aktif, pemindaian tetap berfungsi.
+- Profil baru: tombol foto tampil tanpa menggulir dan mendahului panel pencarian. Galeri kosong tidak memuat model; dengan galeri lokal aktif, hasil foto menyarankan produk untuk dikonfirmasi.
 - Bandingkan ABC Mangga dengan Buavita Mangga: centang hanya per 100 ml; per sajian 18 dan 20 g, per kemasan 22,5 dan 20 g, tanpa centang.
 - ABC menampilkan 1 sajian tercetak dan 1,25 ekuivalen hitungan; Buavita menampilkan basis 1 kemasan. Garuda memisahkan dua jenis pernyataan alergen; Buavita tidak menyatakan bebas alergen bila data kosong.
 - Cadangan yang diekspor dapat diimpor kembali, tetapi tampil “Data impor · belum diperiksa”. Bila ID atau angka gizi v0.4/v2 berbeda, berkas ditolak dan simpanan tidak berubah.

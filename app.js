@@ -526,20 +526,20 @@
       : `<button type="button" class="drop" id="drop" data-act="choose-photo"><span class="drop-ico">${IKON_TAMBAH}</span><strong>Ambil atau unggah foto</strong><small>Bagian depan, satu produk, memenuhi bingkai, terang</small></button>`;
     const sel = byId(s.selectedId);
     const hasMl = state.vision.status === 'done' && state.vision.result;
-    const foto = `<section class="card"><div class="step">${ag ? '<span>1</span>Foto kemasan' : 'Foto opsional · hanya cek kualitas'}</div>
+    return `${head('Kenali produkmu', 'Foto kemasan, periksa kandidatnya, lalu lihat berapa gizi yang benar-benar kamu konsumsi.')}
+      ${riwayatMarkup()}
+      <div class="grid-2">
+        <section class="card"><div class="step"><span>1</span>Foto kemasan</div>
           <input id="photo-input" type="file" accept="image/png,image/jpeg,image/webp" capture="environment" hidden>${photo}
-          <p class="hint">${ag ? 'Foto dikenali langsung di perangkatmu dan tidak dikirim ke mana pun.' : 'Foto tidak dikirim ke mana pun.'}</p></section>`;
-    const ml = `<div id="ml-area">${mlMarkup()}</div>`;
-    const kandidat = `<section class="card" id="kandidat"><label class="step" for="scan-search">${ag ? '<span aria-hidden="true">2</span>Cari produk secara manual' : 'Cari produk'}</label>
-          ${ag ? ml : ''}
+          <p class="hint">${ag ? 'Foto dikenali langsung di perangkatmu dan tidak dikirim ke mana pun.' : 'Foto tidak dikirim ke mana pun.'}</p></section>
+        <section class="card" id="kandidat"><label class="step" for="scan-search"><span aria-hidden="true">2</span>Produk apa ini?</label>
+          <div id="ml-area">${mlMarkup()}</div>
+          ${hasMl ? '<div class="sub-head">Atau cari manual</div>' : ''}
           <input class="input" id="scan-search" type="search" placeholder="Cari nama, merek, atau ukuran…" value="${esc(s.query)}" autocomplete="off">
           <div class="pick-list" id="pick-list">${candidatesMarkup()}</div>
           <button class="btn primary block konfirmasi-scan" data-act="confirm-scan" ${sel ? '' : 'disabled'}>${sel ? `Ya, ini ${esc(sel.name)} ${fmt(sel.packageSize, 0)} ${esc(unit(sel))} →` : 'Pilih produk dulu'}</button>
-          <p class="hint">Cocokkan merek, varian, <b>dan ukuran</b> dengan kemasan di tanganmu.</p>${ag ? '' : ml}</section>`;
-    return `${ag ? head('Kenali produkmu', 'Foto kemasan, periksa kandidatnya, lalu lihat gizi sesuai porsimu.') : head('Cari produk kemasan', 'Pilih produk untuk membaca label gizi sesuai porsimu.')}
-      ${ag ? riwayatMarkup() : ''}
-      <div class="grid-2">${ag ? foto + kandidat : kandidat + foto}</div>
-      ${ag ? '' : riwayatMarkup()}`;
+          <p class="hint">Cocokkan merek, varian, <b>dan ukuran</b> dengan kemasan di tanganmu.</p></section>
+      </div>`;
   }
   function riwayatMarkup() {
     const daftar = RW.yangAda(state.riwayat, id => !!byId(id));

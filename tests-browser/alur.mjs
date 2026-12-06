@@ -328,11 +328,15 @@ try {
     await langkah(`[${w}px] galeri bawaan kosong: foto tampil, model tidak dimuat, produk dikonfirmasi manual`, async () => {
       await buka('#scan');
       assert.match(await p.textContent('.footer'), /Katalog bawaan bersumber dari label kemasan/);
-      const cari = p.getByLabel('Cari produk', { exact: true });
-      assert.ok((await cari.boundingBox()).y < 390, 'pencarian muncul sebelum menggulir');
-      const pertama = await p.locator('#pick-list .pick').first().boundingBox();
-      assert.ok(pertama.y + pertama.height < 760, 'produk pertama muncul sebelum menggulir');
-      assert.match(await p.textContent('.grid-2 > section:nth-child(2) .step'), /Foto opsional · hanya cek kualitas/);
+      const panelFoto = p.locator('.grid-2 > section').first();
+      const ambil = panelFoto.getByRole('button', { name: /Ambil atau unggah foto/ });
+      const cari = p.locator('#kandidat').getByRole('searchbox', { name: 'Produk apa ini?' });
+      assert.match(await panelFoto.locator('.step').innerText(), /Foto kemasan/);
+      const fotoAwal = await ambil.boundingBox();
+      assert.ok(fotoAwal.y + fotoAwal.height <= (p.viewportSize()?.height ?? 0), 'tombol foto terlihat tanpa menggulir');
+      const posisiCari = await cari.boundingBox();
+      assert.ok(w < 760 ? posisiCari.y > fotoAwal.y : posisiCari.x > fotoAwal.x, 'pencarian mengikuti panel foto');
+      await foto(p, `${w}-scan-foto-utama`);
       await p.setInputFiles('#photo-input', fotoUji);
       await p.waitForSelector('.photo img');
       await p.waitForSelector('.photo .chip');
