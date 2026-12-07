@@ -56,8 +56,8 @@ PilahGizi adalah web app (statis, tanpa build step) yang mengenali kemasan makan
 ## Perintah
 ```bash
 python serve.py                     # http://localhost:8000  (Mac: python3)
-node --test tests/*.test.js        # 197 test, harus lolos semua (juga dijalankan CI; butuh python3 untuk tests/akses-deploy)
-npm i && npx playwright install chromium && npm run test:browser   # uji browser 390/1280 px (38 cek)
+node --test tests/*.test.js        # uji unit, juga dijalankan CI (butuh python3 untuk tests/akses-deploy)
+npm i && npx playwright install chromium && npm run test:browser   # uji browser 390/1280 px
 node tools/evaluasi_pemecah.js     # SET PENGEMBANGAN (bukan angka gate) + FIKTIF
 node tools/validasi_katalog.js data/contoh_label_asli/contoh_label_asli.v2.json tests/fixtures/katalog_fiktif.json [--rinci]
 node tools/konversi_contoh_v2.js    # buat ulang contoh_label_asli.v2.json
@@ -75,7 +75,13 @@ Deploy: push ke GitHub → Vercel men-deploy otomatis (paket Hobby, non-komersia
 - Teks UI singkat dan netral, minimal 13 px, ramah ponsel (tab bawah di ≤ 760 px).
 - Jangan commit foto mentah, foto pengguna, atau bobot `.pth`/`.pt` (lihat `.gitignore`). **Foto mentah disimpan di `data/raw/` dan tidak pernah di-commit**; foto peserta di `data/foto_pengguna/`, dataset di `data/dataset_*/`.
 
-## Status saat ini (7 Des 2026)
+## Status saat ini — v0.6.0
+- Sambutan pertama di atas Scan (tombol utama langsung membuka kamera/pemilih foto); setelah ditutup, foto kembali menjadi tindakan teratas. Profil menampilkan IMT numerik tanpa kategori kesehatan; harga tahunan hanya contoh simulasi.
+- Profil opsional per perangkat, Harian dengan AKG kelompok dan tren, riwayat berat, dan preferensi bahan berbasis label/kamus. Masuk lokal bukan autentikasi.
+- Simulasi Plus/Institusi dan sponsor non-pangan lokal; tidak ada transaksi, telemetri, atau pengiriman catatan. Peringatan label tetap gratis. Lihat `docs/RENCANA_v0.6.md`.
+- Penyimpanan aktif `pilahgizi_v4`; `pilahgizi_v3` tidak ditulis/dihapus oleh v0.6. Modul murni baru: `profil.js`, `acuan-gizi.js`, `ringkasan-harian.js`, `paket.js`. Status prototipe; gate data/model tetap terbuka.
+
+**Checkpoint katalog (7 Des 2026):**
 - Perbaikan audit: centang Bandingkan hanya per 100 g/ml; basis label dan pernyataan alergen terpisah di Produk. Scan tetap mendahulukan panel foto.
 - Cadangan v0.4/v2 yang tidak konsisten ditolak sebelum mengganti katalog. Impor ditandai belum diperiksa. Dialog Catat menahan dan memulihkan fokus.
 - Cadangan hasil migrasi v0.4 tetap bisa dipulihkan bila ID mengikuti format lama atau angka disimpan tanpa takaran saji.
@@ -126,7 +132,7 @@ Deploy: push ke GitHub → Vercel men-deploy otomatis (paket Hobby, non-komersia
 ```bash
 git status -sb && git log --oneline -3 && node --test tests/*.test.js
 ```
-Harus: tidak ada perubahan tak ter-commit, 197 test lolos. Bila `node_modules/` ada: `npm run test:browser` (38 lolos). Lalu baca `docs/LAPORAN_v0.5.2.md` dan baris "OTOMATIS" di `docs/decision_log.md`.
+Harus: tidak ada perubahan tak ter-commit, semua tes lolos. Bila `node_modules/` ada: `npm run test:browser`. Lalu baca `docs/RENCANA_v0.6.md` dan baris "OTOMATIS" di `docs/decision_log.md`.
 
 **Belum selesai:**
 - Gate v0.5.0 (10 label fisik, set tertahan pemecah; jangan tandai lolos sebelum David selesai mencocokkan).

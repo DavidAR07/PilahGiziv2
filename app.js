@@ -1,4 +1,4 @@
-/* PilahGizi Web v0.5.2 — antarmuka sederhana berbasis porsi.
+/* PilahGizi Web — antarmuka berbasis porsi.
    Perhitungan ada di nutrition.js (window.PGNutrition).
    Identitas produk selalu dikonfirmasi pengguna, dengan atau tanpa galeri foto referensi. */
 (() => {
@@ -12,9 +12,12 @@
   const UX = window.PGUx;
   const SKEMA = window.PGCatalogSchema, PEMECAH = window.PGIngredientParser, KAMUS = window.PGKamus, KONSIST = window.PGConsistency;
   const META = N.NUTRIENTS;
-  const VERSION = '0.5.2';
-  const STORAGE_KEY = 'pilahgizi_v3';
-  const LEGACY_KEYS = ['pilahgizi_mvp_v2', 'pilahgizi_mvp_v1'];
+  const VERSION = '0.6.0';
+  const P = window.PGProfil, A = window.PGAcuan, H = window.PGHarian, PK = window.PGPaket;
+  const storageApp = { getItem: key => localStorage.getItem(key), setItem: (key, raw) => localStorage.setItem(key, raw) };
+  let penyimpanan, profilAktif = '', jejak = {};
+  let institusiTamu = '', hariTren = 7, hariBerat = 30, lanjutPaket = false;
+  const ruangAktif = () => profilAktif ? penyimpanan.data.profil[profilAktif] : penyimpanan.data.tamu;
   /* Katalog contoh label asli (Mode Peneliti): disimpan TERPISAH dari katalog utama, tidak pernah ikut
      keranjang, catatan, bandingkan, alternatif, atau galeri. */
   const CONTOH_KEY = 'pilahgizi_contoh_v1';
@@ -88,25 +91,36 @@
   function byIdSemua(id) { return byId(id) || (state.contoh ? state.contoh.produk.find(p => p.id === id) : undefined); }
   function unit(p) { return N.unitOf(p) || 'g'; }
   function fullName(p) { return `${p.name} · ${p.variant}`; }
+  function ikon(nama) { return `<svg class="ikon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ikon-${nama}"/></svg>`; }
+  let waktuToast;
+  function bersihkanToast() {
+    clearTimeout(waktuToast);
+    const r = document.getElementById('toast-region');
+    while (r.firstElementChild) r.firstElementChild.remove();
+  }
   /** Notifikasi singkat. opsi.aksi = { label, fn } menambah satu tombol (mis. "Urungkan", "Lihat Harian"). */
   function toast(msg, type = '', opsi = {}) {
     const r = document.getElementById('toast-region');
-    while (r.children.length >= 3) r.firstElementChild.remove();
+    bersihkanToast();
     const el = document.createElement('div'); el.className = `toast ${type}${opsi.aksi ? ' ada-aksi' : ''}`;
     const t = document.createElement('span'); t.textContent = msg; el.appendChild(t);
     if (opsi.aksi) {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'toast-aksi'; b.textContent = opsi.aksi.label;
-      b.addEventListener('click', () => { el.remove(); opsi.aksi.fn(); });
+      b.addEventListener('click', () => { bersihkanToast(); opsi.aksi.fn(); });
       el.appendChild(b);
     }
-    r.appendChild(el); setTimeout(() => el.remove(), opsi.durasi || (opsi.aksi ? UX.DURASI_URUNGKAN : 3200));
+    r.appendChild(el); waktuToast = setTimeout(() => el.remove(), opsi.durasi || (opsi.aksi ? UX.DURASI_URUNGKAN : 3500));
     return el;
   }
   /** Hapus entri dari daftar state (consumption/belanja) dengan notifikasi "Dihapus · Urungkan". */
   function hapusDenganUrungkan(kunci, id, pesan) {
+    const ruang = profilAktif;
     const r = UX.hapus(state[kunci], id); if (!r) return;
-    state[kunci] = r.daftar; persist(); render();
-    toast(pesan, '', { aksi: { label: 'Urungkan', fn: () => { state[kunci] = UX.urungkan(state[kunci], r.terhapus); persist(); render(); toast('Dikembalikan.'); } } });
+    state[kunci] = r.daftar; const tersimpan = persist(); render();
+    if (tersimpan) toast(pesan, '', { aksi: { label: 'Urungkan', fn: () => {
+      if (profilAktif !== ruang) return toast('Pilih kembali profil asal untuk mengubah catatan ini.', 'error');
+      state[kunci] = UX.urungkan(state[kunci], r.terhapus); const ok = persist(); render(); if (ok) toast('Dikembalikan.');
+    } } });
   }
   function seg(name, options, current) {
     return `<div class="seg" role="radiogroup">${options.map(([v, l]) => `<button type="button" role="radio" aria-checked="${v === current}" class="${v === current ? 'on' : ''}" data-seg="${esc(name)}" data-value="${esc(v)}">${l}</button>`).join('')}</div>`;
@@ -133,26 +147,27 @@
     if (share === null) return '';
     const w = Math.min(100, share);
     const tone = share >= 50 ? 'high' : share >= 20 ? 'mid' : 'low';
-    return `<div class="refbar ${tone}" title="Acuan ${fmt(ref.value, 0)} ${ref.unit}/hari (${ref.source})"><div class="refbar-track"><span style="width:${w}%"></span></div><small>${label === 'short' ? `≈ ${fmt(share, 0)}% batas harian` : `≈ ${fmt(share, 0)}% dari batas harian ${fmt(ref.value, 0)} ${ref.unit}`}</small></div>`;
+    return `<div class="refbar ${tone}" title="Acuan ${fmt(ref.value, 0)} ${ref.unit}/hari (${ref.source})"><div class="refbar-track"><span style="width:${w}%"></span></div><small>${label === 'short' ? `≈ ${fmt(share, 0)}% acuan harian` : `≈ ${fmt(share, 0)}% dari acuan harian ${fmt(ref.value, 0)} ${ref.unit}`}</small></div>`;
   }
 
   /* ---------- penyimpanan ---------- */
   /* Belanja (v0.5.1): catatan per tanggal di `belanja`, terpisah dari `consumption`.
      Keranjang lama {productId: qty} dipindahkan sekali menjadi entri bertanggal hari migrasi; isi mentahnya
      tetap disimpan di `keranjang_lama` (tidak dibuang). Mengembalikan jumlah entri yang dipindahkan. */
-  function muatBelanja(s) {
+  function siapkanBelanja(s, products) {
     if (Array.isArray(s.belanja)) {
-      state.belanja = s.belanja;
-      state.keranjangLama = s.keranjang_lama && typeof s.keranjang_lama === 'object' ? s.keranjang_lama : null;
-      return 0;
+      return { belanja: s.belanja, keranjang_lama: s.keranjang_lama && typeof s.keranjang_lama === 'object' ? s.keranjang_lama : null };
     }
-    state.belanja = []; state.keranjangLama = null;
     const lama = s.basket && typeof s.basket === 'object' && !Array.isArray(s.basket) && Object.keys(s.basket).length ? s.basket : null;
-    if (!lama) return 0;
-    const r = B.migrasiKeranjang(lama, state.products, todayLocal());
-    state.belanja = r.entri;
-    state.keranjangLama = { isi: copy(lama), dipindahkan: todayLocal(), tidakDipindah: r.tidakDipindah };
-    return r.entri.length;
+    if (!lama) return { belanja: [], keranjang_lama: null };
+    const tanggal = todayLocal(), r = B.migrasiKeranjang(lama, products, tanggal);
+    return { belanja: r.entri, keranjang_lama: { isi: copy(lama), dipindahkan: tanggal, tidakDipindah: r.tidakDipindah } };
+  }
+  function muatBelanja(s) {
+    const { belanja, keranjang_lama } = siapkanBelanja(s, state.products);
+    state.belanja = belanja;
+    state.keranjangLama = keranjang_lama;
+    return Array.isArray(s.belanja) ? 0 : belanja.length;
   }
   function belanjaSah() { return B.bersihkan(state.belanja); }
   function focusFromLegacyProfile(profile) {
@@ -183,28 +198,24 @@
     let migrated = false, pindahBelanja = 0;
     let katalogLama = null;
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const s = JSON.parse(raw);
+      penyimpanan = P.baca(storageApp);
+      const { data, sumber, legacy } = penyimpanan;
+      try {
+        const sesi = P.bacaObjek(sessionStorage, P.SESI);
+        if (sesi.profilAktif && Object.hasOwn(data.profil, sesi.profilAktif)) profilAktif = sesi.profilAktif;
+        if (PK.kode(sesi.institusi)) institusiTamu = PK.KODE;
+      } catch { /* tanpa sesi */ }
+      const s = penyimpanan.raw === null ? sumber : { ...data.katalog, ...data.perangkat, ...ruangAktif() };
+      if (s) {
         katalogLama = s.katalog_v2 && typeof s.katalog_v2 === 'object' ? s.katalog_v2 : null;
         state.products = Array.isArray(s.products) && s.products.length ? s.products : copy(produkBawaan);
-        state.consumption = Array.isArray(s.consumption) ? s.consumption : [];
-        state.focus = N.FOCUS_KEYS.includes(s.focus) ? s.focus : 'sugar';
+        state.consumption = catatanSah(s.consumption);
+        state.focus = legacy ? focusFromLegacyProfile(s.profile) : N.FOCUS_KEYS.includes(s.focus) ? s.focus : 'sugar';
         state.theme = s.theme === 'dark' ? 'dark' : 'light';
         state.varian = { gula: SDT.varianSah(s.varian_tampilan?.gula) };
         pindahBelanja = muatBelanja(s);
-      } else {
-        const legacyKey = LEGACY_KEYS.find(k => localStorage.getItem(k));
-        if (legacyKey) {
-          const s = JSON.parse(localStorage.getItem(legacyKey));
-          state.products = Array.isArray(s.products) ? s.products : [];
-          state.consumption = Array.isArray(s.consumption) ? s.consumption : [];
-          state.focus = focusFromLegacyProfile(s.profile);
-          state.theme = s.theme === 'dark' ? 'dark' : 'light';
-          pindahBelanja = muatBelanja(s);
-          migrated = true; // Profil kondisi kesehatan tidak lagi disimpan; hanya fokus nutrien yang dibawa.
-        } else state.products = copy(produkBawaan);
-      }
+        migrated = legacy;
+      } else state.products = copy(produkBawaan);
     } catch { state.products = copy(produkBawaan); }
     const tanpaDemo = state.products.filter(p => {
       if (!p || typeof p.id !== 'string') return false;
@@ -228,26 +239,52 @@
       tabelBuavita.sajian_per_kemasan = null;
     }
     try { lengkapiKatalogV2(catatanV2); } catch { state.katalogV2 = catatanV2; }
-    applyTheme(state.theme); persist(false);
+    applyTheme(state.theme); persist();
     if (migrated) toast('Data versi lama dipindahkan. Profil kondisi kesehatan tidak lagi disimpan; fokus nutrien dipertahankan.');
     if (pindahBelanja) toast(`Keranjang lama dipindahkan ke catatan belanja hari ini (${pindahBelanja} entri, tanggal beli tidak diketahui).`);
   }
-  let storageWarned = false;
-  function persist(warn = true) {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: VERSION, products: state.products, skema_katalog: 2, katalog_v2: state.katalogV2, skema_belanja: 1, belanja: state.belanja, ...(state.keranjangLama ? { keranjang_lama: state.keranjangLama } : {}), consumption: state.consumption, focus: state.focus, theme: state.theme, varian_tampilan: state.varian }));
-    } catch {
-      if (warn && !storageWarned) { storageWarned = true; toast('Penyimpanan browser tidak tersedia. Jalankan lewat http://localhost:8000 agar data tersimpan.', 'error'); }
-    }
+  function persist() {
+    const { data } = penyimpanan;
+    data.katalog = { products: state.products, katalog_v2: state.katalogV2, skema_katalog: 2 };
+    Object.assign(data.perangkat, { version: VERSION, theme: state.theme, varian_tampilan: state.varian });
+    Object.assign(ruangAktif(), { belanja: state.belanja, skema_belanja: 1, keranjang_lama: state.keranjangLama, consumption: state.consumption, focus: state.focus });
+    perbaruiLencanaBelanja();
+    return tulisData(data);
+  }
+  function tulisData(data) {
+    const { raw, gagal, memori } = penyimpanan;
+    if (memori) return true;
+    const hasil = gagal ? { gagal } : P.tulis(storageApp, raw, data);
+    if (hasil.gagal || hasil.konflik) {
+      toast(hasil.konflik ? 'Data berubah di tab lain. Muat ulang sebelum menyimpan perubahan.' : 'Perubahan belum disimpan. Penyimpanan tidak tersedia, penuh, atau rusak.', 'error');
+    } else penyimpanan.raw = hasil.raw;
+    return !hasil.gagal && !hasil.konflik;
+  }
+  function perbaruiLencanaBelanja() {
     // Lencana tab: jumlah kemasan yang dicatat dibeli hari ini.
     const count = B.total(B.diTanggal(belanjaSah(), todayLocal())).count;
     const el = document.getElementById('basket-count'); el.textContent = count; el.hidden = !count;
   }
   function muatRiwayat() {
-    try { state.riwayat = RW.bersihkan(JSON.parse(localStorage.getItem(RIWAYAT_KEY) || '[]')); } catch { state.riwayat = []; }
+    if (penyimpanan.memori) {
+      state.riwayat = RW.bersihkan(jejak[profilAktif || 'tamu']);
+      return;
+    }
+    try {
+      jejak = P.bacaObjek(localStorage, P.RIWAYAT);
+      if (!Object.hasOwn(jejak, 'tamu')) jejak.tamu = RW.bersihkan(JSON.parse(localStorage.getItem(RIWAYAT_KEY) || '[]'));
+      state.riwayat = RW.bersihkan(jejak[profilAktif || 'tamu']);
+    } catch { state.riwayat = []; }
   }
   function simpanRiwayat() {
-    try { if (state.riwayat.length) localStorage.setItem(RIWAYAT_KEY, JSON.stringify(state.riwayat)); else localStorage.removeItem(RIWAYAT_KEY); } catch { /* tetap di memori */ }
+    if (penyimpanan.memori) {
+      jejak[profilAktif || 'tamu'] = state.riwayat;
+      return;
+    }
+    try {
+      jejak = { ...P.bacaObjek(localStorage, P.RIWAYAT), tamu: jejak.tamu, [profilAktif || 'tamu']: state.riwayat };
+      localStorage.setItem(P.RIWAYAT, JSON.stringify(jejak));
+    } catch { /* tetap di memori */ }
   }
   /** Catat produk yang dibuka lewat Scan atau Katalog. Produk contoh (Mode Peneliti) tidak dicatat. */
   function catatRiwayat(productId, via) {
@@ -257,7 +294,7 @@
   function applyTheme(t) {
     state.theme = t === 'dark' ? 'dark' : 'light';
     document.documentElement.dataset.theme = state.theme;
-    const b = document.getElementById('theme-toggle'); b.textContent = state.theme === 'dark' ? '☀' : '☾';
+    const b = document.getElementById('theme-toggle'); b.innerHTML = ikon(state.theme === 'dark' ? 'sun' : 'moon');
     document.querySelector('meta[name="theme-color"]').content = state.theme === 'dark' ? '#111914' : '#1c4939';
   }
 
@@ -281,7 +318,7 @@
     const lipat = lipatKini();
     return NAV.entri(lokasiKini(), navIdx, {
       portion: state.page === 'product' ? copy(state.portion) : undefined,
-      compare: state.page === 'compare' ? { a: state.compare.a, b: state.compare.b, basis: state.compare.basis } : undefined,
+      compare: state.page === 'compare' ? { a: state.compare.a, b: state.compare.b, c: state.compare.c, d: state.compare.d, basis: state.compare.basis } : undefined,
       tab: state.page === 'product' ? tabProduk : undefined,
       scroll: scrollKini(), lipat: lipat.some(Boolean) ? lipat : undefined, ...tambahan
     });
@@ -295,6 +332,7 @@
     const sebelum = lokasiKini();
     const tujuan = { page: pageName, productId: pageName === 'product' ? opts.productId || state.productId : undefined, dari: pageName === 'compare' ? opts.dari || undefined : undefined };
     const sama = NAV.samaLokasi(sebelum, tujuan);
+    if (!sama) bersihkanToast();
     // Simpan keadaan halaman lama (porsi, gulir, …) SEBELUM state diubah ke halaman tujuan.
     if (!opts.replace && !sama) simpanEntriKini();
     if (opts.productId) { state.productId = opts.productId; state.portion = { mode: 'package', custom: '' }; }
@@ -332,6 +370,7 @@
   }
   /** Terapkan entri riwayat (back/forward, atau muat ulang). Entri tanpa state (hash diketik manual) → baca hash. */
   function terapkanEntri(st) {
+    if (!NAV.samaLokasi(lokasiKini(), NAV.sah(st) ? NAV.lokasiDari(st) : NAV.bacaHash(location.hash))) bersihkanToast();
     if (NAV.sah(st) && (st.page !== 'product' || byIdSemua(st.productId))) {
       navIdx = st.idx;
       state.page = st.page;
@@ -343,7 +382,7 @@
       }
       if (st.page === 'compare') {
         state.compare.dari = st.dari || '';
-        if (st.compare) { if (byId(st.compare.a)) state.compare.a = st.compare.a; if (byId(st.compare.b)) state.compare.b = st.compare.b; if (['package', 'serving', '100'].includes(st.compare.basis)) state.compare.basis = st.compare.basis; }
+        if (st.compare) { for (const k of ['a', 'b', 'c', 'd']) if (byId(st.compare[k])) state.compare[k] = st.compare[k]; if (['package', 'serving', '100'].includes(st.compare.basis)) state.compare.basis = st.compare.basis; }
       }
       if (st.lembar) { try { history.replaceState({ ...st, lembar: undefined }, ''); } catch { /* abaikan */ } }
       render(); pulihkanTampilan(st);
@@ -366,7 +405,7 @@
   });
 
   function backMarkup() {
-    return NAV.adalahSubhalaman(lokasiKini()) ? '<div class="backbar"><button type="button" class="back" data-act="back">← Kembali</button></div>' : '';
+    return NAV.adalahSubhalaman(lokasiKini()) ? `<div class="backbar"><button type="button" class="back" data-act="back">${ikon('back')} Kembali</button></div>` : '';
   }
   function render() {
     const active = state.page === 'product' ? tabProduk : TABS[state.page];
@@ -376,24 +415,156 @@
       if (kini) t.setAttribute('aria-current', 'page');
       else t.removeAttribute('aria-current');
     });
-    const views = { scan: renderScan, product: renderProduct, catalog: renderCatalog, compare: renderCompare, basket: renderBasket, daily: renderDaily, settings: renderSettings, research: renderResearch };
+    const views = { scan: renderScan, product: renderProduct, catalog: renderCatalog, compare: renderCompare, basket: renderBasket, daily: renderDaily, settings: renderSettings, research: renderResearch, masuk: renderMasuk, profil: renderProfil, paket: renderPaket, gabung: renderGabung, privasi: renderPrivasi };
     // Kolom teks yang sedang diketik tetap fokus (dan kursornya tetap) setelah render ulang, mis. saat hasil model tiba.
     const a = document.activeElement;
     const fokus = a && a.id && typeof a.tagName === 'string' && /^(INPUT|TEXTAREA)$/.test(a.tagName) && page.contains(a) ? { id: a.id, s: a.selectionStart, e: a.selectionEnd } : null;
-    page.innerHTML = backMarkup() + (views[state.page] || renderScan)();
+    const pemberitahuan = penyimpanan.memori ? '<p class="card" role="status">Penyimpanan diblokir. Perubahan hanya tersedia sampai halaman dimuat ulang atau ditutup.</p>' : '';
+    page.innerHTML = pemberitahuan + backMarkup() + (views[state.page] || renderScan)() + sponsorMarkup();
+    const tombolProfil = document.getElementById('profil-nav');
+    tombolProfil.textContent = profilAktif ? P.inisial(ruangAktif().nama) : 'Masuk';
+    tombolProfil.setAttribute('aria-label', profilAktif ? `Pilih profil; aktif: ${ruangAktif().nama}` : 'Masuk');
     if (fokus) {
       const b = document.getElementById(fokus.id);
       if (b && b !== a && b.focus) { b.focus({ preventScroll: true }); try { if (fokus.s !== null && fokus.s !== undefined) b.setSelectionRange(fokus.s, fokus.e); } catch { /* jenis input tanpa seleksi */ } }
     }
-    document.title = `${{ scan: 'Scan', product: byIdSemua(state.productId)?.name || 'Produk', catalog: 'Katalog', compare: 'Bandingkan', basket: 'Keranjang', daily: 'Harian', settings: 'Pengaturan', research: 'Mode peneliti' }[state.page]} — PilahGizi`;
+    document.title = `${{ scan: 'Scan', product: byIdSemua(state.productId)?.name || 'Produk', catalog: 'Katalog', compare: 'Bandingkan', basket: 'Keranjang', daily: 'Harian', settings: 'Pengaturan', research: 'Mode peneliti', masuk: 'Masuk', profil: 'Profil', paket: 'Paket', gabung: 'Gabung institusi', privasi: 'Privasi' }[state.page]} — PilahGizi`;
   }
   function head(title, sub = '', action = '') {
     return `<div class="head"><div><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div>${action}</div>`;
   }
   function empty(icon, title, text, action = '') {
-    return `<div class="empty"><div class="empty-ico">${icon}</div><strong>${title}</strong><p>${text}</p>${action}</div>`;
+    return `<div class="empty"><div class="empty-ico">${ikon(icon)}</div><strong>${title}</strong><p>${text}</p>${action}</div>`;
   }
-  const IKON_TAMBAH = '<svg class="ikon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+  function avatarMarkup(id, nama) {
+    const warna = Array.from(id).reduce((sum, c) => sum + c.codePointAt(0), 0) % 4;
+    return `<span class="avatar avatar-${warna}" aria-hidden="true">${esc(P.inisial(nama))}</span>`;
+  }
+  function simpanSesi() {
+    try { sessionStorage.setItem(P.SESI, JSON.stringify({ profilAktif, institusi: institusiTamu })); } catch { /* sesi tetap di memori */ }
+  }
+  function pindahProfil(id, simpan = true) {
+    if (id && !Object.hasOwn(penyimpanan.data.profil, id)) return;
+    profilAktif = id;
+    const r = ruangAktif();
+    muatBelanja(r);
+    state.consumption = catatanSah(r.consumption);
+    state.focus = N.FOCUS_KEYS.includes(r.focus) ? r.focus : 'sugar';
+    state.dailyDate = state.belanjaDate = todayLocal();
+    state.compare = { a: '', b: '', basis: '100', dari: '' };
+    tanggalBeratEdit = '';
+    bersihkanToast();
+    kosongkanScan(true);
+    hariTren = 7;
+    hariBerat = 30;
+    muatRiwayat();
+    simpanSesi();
+    if (simpan) return persist();
+    perbaruiLencanaBelanja();
+  }
+  function renderMasuk() {
+    const daftar = Object.entries(penyimpanan.data.profil).map(([id, p]) => `<button class="profil-pilih" data-act="pilih-profil" data-id="${esc(id)}">${avatarMarkup(id, p.nama)}<span><strong>${esc(p.nama)}</strong><small>${id === profilAktif ? 'Profil aktif' : 'Profil di perangkat ini'}</small></span>${ikon('right')}</button>`).join('');
+    return `<section class="pg-hero pg-account"><span class="pg-kicker">RUANG PRIBADI</span><h1>Catatanmu, di perangkatmu.</h1><p>Pilih profil untuk melanjutkan catatanmu, atau gunakan Scan tanpa profil.</p>
+      <div class="row"><button class="btn primary" data-act="profil-baru">${ikon('plus')} Buat profil</button><button class="btn ghost" data-act="mode-tamu">Lanjut tanpa profil</button></div>
+      <small>${ikon('shield')} Profil tidak tersinkron. Orang lain yang memakai browser ini dapat melihatnya.</small></section>
+      <section class="card profil-panel"><h2>Profil tersimpan</h2>${daftar ? `<div class="pg-profile-grid">${daftar}</div>` : empty('person', 'Belum ada profil', 'Buat satu profil untuk menyimpan catatan konsumsi, berat, dan preferensimu.')}
+      ${profilAktif ? '<button class="text-btn" data-act="profil-edit">Edit profil aktif</button>' : ''}</section>
+      <section class="card profil-links"><button class="btn ghost" data-go="paket">Lihat paket</button><button class="btn ghost" data-go="privasi">Privasi dan data</button></section>`;
+  }
+  let buatProfil = false, tanggalBeratEdit = '';
+  function renderProfil() {
+    const p = !buatProfil && profilAktif ? ruangAktif() : {};
+    const opt = A.pilihan.map(g => `<option value="${g.id}" ${g.id === p.kelompokAkg ? 'selected' : ''}>${esc(g.label)}</option>`).join('');
+    const berat = Array.isArray(p.berat) ? p.berat : [], terbaru = berat.at(-1), edit = berat.find(b => b.tanggal === tanggalBeratEdit);
+    const beratDalamRentang = berat.filter(b => b.tanggal >= shiftDate(todayLocal(), 1 - hariBerat));
+    const kelompok = A.cari(p.kelompokAkg), imt = P.imt(p.tinggiCm, terbaru?.kg);
+    const aktivitas = p.aktivitas && !P.AKTIVITAS.includes(p.aktivitas) ? [p.aktivitas, ...P.AKTIVITAS] : P.AKTIVITAS;
+    return `${head(p.nama ? 'Profilku' : 'Buat profil', 'Nama panggilan saja cukup. Isian tubuh tidak wajib dan tersimpan hanya di browser ini.')}
+      ${p.nama ? `<section class="pg-hero pg-summary"><div class="pg-profile-id">${avatarMarkup(profilAktif, p.nama)}<div><h2>${esc(p.nama)}</h2><p>${esc(kelompok?.label || 'Acuan AKG belum dipilih')}</p></div></div>
+      <dl>${[['Tinggi', p.tinggiCm ? fmt(p.tinggiCm) + ' cm' : 'Belum diisi'], ['Berat terakhir', terbaru ? fmt(terbaru.kg) + ' kg' : 'Belum diisi'], ['IMT', imt === null ? 'Belum tersedia' : fmt(imt, 1) + ' kg/m²']].map(([k,v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
+      <small>IMT dihitung dari tinggi dan berat terakhir; bukan penilaian kesehatan.</small></section>` : ''}
+      <div class="grid-2"><section class="card profil-panel"><h2>Pengaturan profil</h2>
+      <form id="profil-form" class="pg-form">
+        <label>Nama panggilan<input class="input" name="nama" required maxlength="60" value="${esc(p.nama)}"></label>
+        <label>Acuan kelompok AKG<select class="input" name="kelompok"><option value="">Jangan tampilkan acuan</option>${opt}</select></label>
+        <small class="muted">Acuan untuk usia 18+. Bukan target pribadi atau hasil perhitungan dari tinggi dan berat.</small>
+        <label>Tinggi badan (cm)<input class="input" name="tinggi" inputmode="decimal" value="${esc(p.tinggiCm)}"></label>
+        <label>Aktivitas (opsional)<select class="input" name="aktivitas"><option value="">Tidak diisi</option>${aktivitas.map(a => `<option ${a === p.aktivitas ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select></label>
+        <fieldset class="pg-chips"><legend>Bahan yang ingin kuhindari</legend><div class="row">${Object.entries(P.BAHAN).map(([k, nama]) => `<label><input type="checkbox" name="kategori" value="${k}" ${p.kategoriHindari?.includes(k) ? 'checked' : ''}><span>${ikon('check')}${nama}</span></label>`).join('')}</div></fieldset>
+        <label>Bahan lain (opsional)<input class="input" name="preferensi" maxlength="240" placeholder="Misalnya: kayu manis, madu" value="${esc(p.preferensi)}"></label>
+        <small class="muted">Pisahkan bahan lain dengan koma. Selalu periksa label kemasan, meski tidak ada tanda.</small>
+        ${!p.nama ? '<label>Berat awal (kg), opsional<input class="input" name="awal" inputmode="decimal"></label>' : ''}
+        <button class="btn primary">Simpan profil</button>
+      </form>${p.nama ? '<button class="text-btn danger" data-act="hapus-profil">Hapus profil</button>' : ''}
+      </section><section class="card profil-panel"><h2>Riwayat berat badan</h2>
+      ${p.nama ? `${terbaru ? `<p class="pg-jumbo">${fmt(terbaru.kg)} <small>kg</small></p><p class="muted">Terakhir dicatat ${esc(terbaru.tanggal)}</p>` : '<p class="muted">Belum ada pengukuran.</p>'}
+        <div class="row">${[7, 30].map(h => `<button class="btn ghost" data-act="tren-berat" data-id="${h}" aria-pressed="${hariBerat === h}">${h} hari</button>`).join('')}</div>
+        ${grafik(beratDalamRentang.map(e => ({ tanggal: e.tanggal, nilai: e.kg, lengkap: true })), 'Berat badan', 'kg')}
+        <form id="berat-form" class="pg-form"><label>Tanggal pengukuran<input class="input" type="date" name="tanggal" max="${todayLocal()}" value="${esc(edit?.tanggal || todayLocal())}" ${edit ? 'readonly' : ''} required></label><label>Berat badan (kg)<input class="input" name="kg" inputmode="decimal" value="${esc(edit?.kg)}" required></label><button class="btn primary">${edit ? 'Simpan perubahan' : 'Catat berat'}</button></form>
+        ${[...berat].reverse().map(e => `<div class="entry"><span>${esc(e.tanggal)} · ${fmt(e.kg)} kg</span><div class="row"><button class="text-btn" data-act="edit-berat" data-id="${esc(e.tanggal)}">Edit</button><button class="text-btn danger" data-act="hapus-berat" data-id="${esc(e.tanggal)}">Hapus</button></div></div>`).join('')}`
+        : '<p class="muted">Simpan profil dulu untuk mulai mencatat pengukuran.</p>'}</section></div>`;
+  }
+  function renderPrivasi() {
+    return `${head('Privasi dan data', 'Kamu bisa Scan tanpa membuat profil atau mengisi data tubuh.')}
+      <section class="card profil-panel"><h2>Tetap di browser ini</h2><p>Foto Scan diproses di perangkat, bukan dikirim. Catatan dan profil tidak tersinkron. Orang lain yang memakai browser ini dapat melihatnya.</p><p>Menghapus data situs dari pengaturan browser dapat menghapus profil dan catatan. Cadangan tidak terenkripsi; simpan dengan hati-hati. Galeri Mode Peneliti memiliki ekspor terpisah.</p>
+      <div class="row"><button class="btn ghost" data-act="export">Ekspor cadangan JSON</button><button class="btn ghost" data-act="import">Impor cadangan</button><button class="btn ghost" data-go="masuk">Kelola profil</button></div></section>`;
+  }
+  function hakAkses() { return PK.akses(profilAktif ? ruangAktif().simulasi : { institusi: institusiTamu }); }
+  function setSimulasi(key, value) {
+    if (!profilAktif && key === 'institusi') { institusiTamu = value; simpanSesi(); return; }
+    if (!profilAktif) return;
+    ruangAktif().simulasi = { ...ruangAktif().simulasi, [key]: value };
+    persist();
+  }
+  let paketTahunan = false;
+  function renderPaket() {
+    const a = hakAkses();
+    const cek = daftar => `<ul class="pg-price-check">${daftar.map(teks => `<li>${ikon('check')} ${teks}</li>`).join('')}</ul>`;
+    const fitur = [['Scan, hitung porsi, dan peringatan label','Termasuk','Termasuk'],['Tren Harian','7 hari','7 atau 30 hari'],['Bandingkan','2 produk','Hingga 4 produk'],['Laporan konsumsi CSV','Tidak termasuk','Termasuk'],['Sponsor contoh','Ditampilkan','Disembunyikan']];
+    return `<section class="pg-hero pg-account"><span class="pg-kicker">PILIH PAKET</span><h1>Gratis untuk baca label.<br>Plus untuk mencatat lebih jauh.</h1><p>Harga contoh simulasi. Tidak ada pembayaran atau tagihan.</p>
+      <div class="row" role="group" aria-label="Periode harga contoh">${[['bulan','Bulanan'],['tahun','Tahunan']].map(([id, label]) => `<button class="btn ghost" data-act="periode-paket" data-id="${id}" aria-pressed="${paketTahunan === (id === 'tahun')}">${label}</button>`).join('')}</div></section>
+      <div class="pg-paket"><section class="card pg-price"><h2>Gratis</h2><p class="pg-jumbo">Rp0</p>${cek(['Foto, katalog, dan hitung porsi','Semua peringatan dari label','Tren 7 hari dan perbandingan dua produk'])}<button class="btn ghost" data-go="scan">Gunakan Scan</button></section>
+      <section class="card pg-price pg-plus"><div class="pg-ribbon">Paling lengkap</div><h2>PilahGizi Plus ${a.plus ? '<span class="badge ok">Simulasi aktif</span>' : ''}</h2><p class="pg-jumbo">${paketTahunan ? 'Rp150.000 <small>/ tahun</small>' : 'Rp15.000 <small>/ bulan</small>'}</p>${paketTahunan ? '<p class="pg-saving">Hemat setara 2 bulan · harga simulasi</p>' : ''}
+      ${cek(['Tren 30 hari dan laporan CSV','Bandingkan hingga empat produk','Bebas iklan'])}
+      <button class="btn primary" data-act="${a.plus ? 'akhir-plus' : 'coba-plus'}">${a.plus ? 'Akhiri simulasi Plus' : 'Coba Plus demo'}</button></section></div>
+      <section class="card pg-price pg-institusi"><span class="pg-kicker">UNTUK SEKOLAH, KAMPUS, DAN KANTOR</span><h2>Institusi</h2><p class="pg-jumbo">Rp300.000 <small>/ institusi / bulan</small></p>
+      <ol class="pg-institusi-steps"><li>Bagikan QR atau kode</li><li>Anggota bergabung</li><li>Gunakan Gratis tanpa iklan</li></ol>
+      <p>${ikon('shield')} Institusi tidak melihat data pribadi. Demo ini menyediakan kode dan tautan, belum QR yang dapat dipindai.</p>
+      <div class="row"><button class="btn ghost" data-go="gabung">${a.institusi ? 'Kelola institusi demo' : 'Coba kode institusi'}</button><a class="btn ghost" href="#gabung">Tautan distribusi demo</a></div></section>
+      <section class="card pg-plan-features"><h2>Bandingkan fitur</h2><div class="table-wrap"><table class="table"><thead><tr><th scope="col">Fitur</th><th scope="col">Gratis</th><th scope="col">Plus</th></tr></thead><tbody>${fitur.map(([label,...nilai]) => `<tr><th scope="row">${label}</th>${nilai.map(v => `<td>${v}</td>`).join('')}</tr>`).join('')}</tbody></table></div></section>
+      <section class="card fold"><summary>Apakah peringatan alergen berbayar? ${ikon('down')}</summary><p>Tidak. Peringatan dari label dan preferensi bahan tetap gratis, termasuk saat kamu tidak memakai Plus.</p></section>`;
+  }
+  function renderGabung() {
+    return `${head('Gabung institusi', 'Simulasi distribusi. Kode demo dapat dibagikan dan tidak memberi akses ke catatan.')}
+      <section class="card profil-panel">${hakAkses().institusi ? '<h2>Kampus Contoh</h2><p>Kamu sedang mencoba akses institusi demo.</p><button class="btn ghost" data-act="keluar-institusi">Keluar dari simulasi</button>' :
+        `<form id="institusi-form" class="pg-form"><label>Kode institusi<input class="input" name="kode" required autocomplete="off"></label><small>Contoh kode: <code>${PK.KODE}</code></small><button class="btn primary">Gabung institusi demo</button></form>`}</section>`;
+  }
+  function sponsorMarkup() {
+    const s = PK.SPONSOR;
+    if (!PK.tampil(state.page, hakAkses().bebasIklan, ruangAktif().iklanDisembunyikan, todayLocal())) return '';
+    return `<aside class="pg-sponsor" aria-label="Iklan contoh"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="9" y="7" width="30" height="34" rx="4"/><path d="M17 7v34m6-23h9m-9 7h9m-9 7h6"/></svg><div><span class="badge">Iklan</span><b>${esc(s.judul)}</b><p>${esc(s.teks)}</p></div><button class="text-btn" data-act="sembunyi-iklan">Sembunyikan iklan ini</button></aside>`;
+  }
+  function unduhLaporan() {
+    if (!hakAkses().laporan) return;
+    const awal = sheet.querySelector('[name=awal]')?.value, akhir = sheet.querySelector('[name=akhir]')?.value;
+    if (!P.tanggalSah(awal) || !P.tanggalSah(akhir) || awal > akhir) return toast('Periksa rentang tanggal.', 'error');
+    const data = state.consumption.filter(e => P.tanggalSah(e.date) && e.date >= awal && e.date <= akhir);
+    const tanggal = [...new Set(data.map(e => e.date))].sort();
+    const grup = A.cari(ruangAktif().kelompokAkg);
+    const laporan = [['Tanggal awal', awal, 'Tanggal akhir', akhir], ['Tanggal', 'Nutrien', 'Tercatat', 'Satuan', 'Kelengkapan', 'Acuan kelompok', 'Sumber']];
+    for (const d of tanggal) {
+      const entries = data.filter(e => e.date === d);
+      for (const [key, label] of Object.entries({ ...Object.fromEntries(N.KEYS.map(k => [k, META[k].label])), ...A.NUTRIEN })) {
+        const t = H.rekap(entries, key);
+        laporan.push([d, label, t.nilai, META[key]?.unit || 'g', t.lengkap ? 'Lengkap' : 'Data tidak lengkap', grup?.nilai[key], grup?.nilai[key] ? A.SUMBER : '']);
+      }
+    }
+    const url = URL.createObjectURL(new Blob(['\uFEFF', H.csv(laporan)], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a'); a.href = url; a.download = `pilahgizi-laporan-${awal}-${akhir}.csv`; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    closeSheet();
+  }
+  const IKON_TAMBAH = ikon('plus');
 
   /* ---------- GALERI & PENGENALAN VISUAL ---------- */
   const R = window.PGRecognition;
@@ -482,11 +653,23 @@
   function pickRow(p, extra = '', thumb = '') {
     const on = state.scan.selectedId === p.id;
     return `<button type="button" class="pick ${on ? 'on' : ''}" data-pick="${esc(p.id)}" aria-pressed="${on}">
-      ${thumb ? `<img class="pick-thumb" src="${thumb}" alt="">` : '<span class="pick-dot" aria-hidden="true"></span>'}<span class="pick-main"><strong>${esc(fullName(p))}</strong><small>${esc(p.brand)} · ${fmt(p.packageSize, 0)} ${esc(unit(p))}</small>${extra}</span></button>`;
+      ${thumb ? `<img class="pick-thumb" src="${thumb}" alt="">` : '<span class="pick-dot" aria-hidden="true"></span>'}<span class="pick-main"><strong>${esc(fullName(p))}</strong><small>${esc(p.brand)} · ${fmt(p.packageSize, 0)} ${esc(unit(p))}</small>${extra}${preferensiMarkup(p)}</span></button>`;
+  }
+  function preferensiMarkup(p) {
+    const ruang = ruangAktif();
+    if (!(ruang.preferensi || ruang.kategoriHindari?.length)) return '';
+    const { mengandung = [], mungkin = [], terkait = [] } = P.kecocokan(v2Of(p.id)?.lapis1, ruang, KAMUS.cocokkanTeks);
+    const pasti = new Set([...mengandung, ...mungkin].map(t => t.toLowerCase()));
+    const hasil = [['Tercetak: mengandung', mengandung], ['Tercetak: dapat mengandung / peralatan bersama', mungkin],
+      ['Istilah terkait (kamus belum ditinjau)', terkait.filter(t => !pasti.has(t.toLowerCase()))]]
+      .filter(([, daftar]) => daftar.length);
+    if (!hasil.length) return '';
+    return `<span class="pg-preferensi">${ikon('flag')} <strong>Cocok dengan preferensimu</strong>
+      ${hasil.map(([judul, daftar]) => `<small>${judul}: ${esc(daftar.join(', '))}</small>`).join('')}<small>Periksa label kemasan.</small></span>`;
   }
   function candidatesMarkup() {
     const list = state.products.filter(p => matches(p, state.scan.query));
-    if (!list.length) return empty('⌕', 'Produk tidak ditemukan', 'Coba kata kunci lain, atau tambahkan produknya ke katalog.', `<button type="button" class="btn primary" data-act="tambah-produk">${IKON_TAMBAH} Tambah produk ke katalog</button>`);
+    if (!list.length) return empty('search', 'Produk tidak ditemukan', 'Coba kata kunci lain, atau tambahkan produknya ke katalog.', `<button type="button" class="btn primary" data-act="tambah-produk">${IKON_TAMBAH} Tambah produk ke katalog</button>`);
     return list.map(p => pickRow(p)).join('');
   }
   function mlMarkup() {
@@ -526,10 +709,9 @@
       : `<button type="button" class="drop" id="drop" data-act="choose-photo"><span class="drop-ico">${IKON_TAMBAH}</span><strong>Ambil atau unggah foto</strong><small>Bagian depan, satu produk, memenuhi bingkai, terang</small></button>`;
     const sel = byId(s.selectedId);
     const hasMl = state.vision.status === 'done' && state.vision.result;
-    return `${head('Kenali produkmu', 'Foto kemasan, periksa kandidatnya, lalu lihat berapa gizi yang benar-benar kamu konsumsi.')}
-      ${riwayatMarkup()}
+    return `${onboardingMarkup() || head('Kenali produkmu', 'Foto kemasan, periksa kandidatnya, lalu lihat berapa gizi yang benar-benar kamu konsumsi.')}
       <div class="grid-2">
-        <section class="card"><div class="step"><span>1</span>Foto kemasan</div>
+        <section class="card pg-scan-card"><div class="step"><span>1</span>Foto kemasan</div>
           <input id="photo-input" type="file" accept="image/png,image/jpeg,image/webp" capture="environment" hidden>${photo}
           <p class="hint">${ag ? 'Foto dikenali langsung di perangkatmu dan tidak dikirim ke mana pun.' : 'Foto tidak dikirim ke mana pun.'}</p></section>
         <section class="card" id="kandidat"><label class="step" for="scan-search"><span aria-hidden="true">2</span>Produk apa ini?</label>
@@ -537,9 +719,9 @@
           ${hasMl ? '<div class="sub-head">Atau cari manual</div>' : ''}
           <input class="input" id="scan-search" type="search" placeholder="Cari nama, merek, atau ukuran…" value="${esc(s.query)}" autocomplete="off">
           <div class="pick-list" id="pick-list">${candidatesMarkup()}</div>
-          <button class="btn primary block konfirmasi-scan" data-act="confirm-scan" ${sel ? '' : 'disabled'}>${sel ? `Ya, ini ${esc(sel.name)} ${fmt(sel.packageSize, 0)} ${esc(unit(sel))} →` : 'Pilih produk dulu'}</button>
+          <button class="btn primary block konfirmasi-scan" data-act="confirm-scan" ${sel ? '' : 'disabled'}>${sel ? `Ya, ini ${esc(sel.name)} ${fmt(sel.packageSize, 0)} ${esc(unit(sel))} ` : 'Pilih produk dulu'}${sel ? ikon('next') : ''}</button>
           <p class="hint">Cocokkan merek, varian, <b>dan ukuran</b> dengan kemasan di tanganmu.</p></section>
-      </div>`;
+      </div>${riwayatMarkup()}`;
   }
   function riwayatMarkup() {
     const daftar = RW.yangAda(state.riwayat, id => !!byId(id));
@@ -547,6 +729,16 @@
     return `<section class="recent" aria-label="Terakhir dilihat"><div class="recent-head"><h2>Terakhir dilihat</h2><button class="text-btn danger" data-act="riwayat-hapus">Hapus riwayat</button></div>
       <div class="recent-row">${daftar.map(e => { const p = byId(e.productId); return `<button type="button" class="recent-item" data-act="riwayat-buka" data-id="${esc(p.id)}"><strong>${esc(p.name)}</strong><small>${esc(p.variant)} · ${fmt(p.packageSize, 0)} ${esc(unit(p))}</small></button>`; }).join('')}</div>
       <p class="hint">Disimpan di perangkat ini saja (maks. ${RW.MAKS} produk).</p></section>`;
+  }
+  function onboardingMarkup() {
+    if (penyimpanan.data.perangkat.onboardingSelesai) return '';
+    return `<section class="pg-hero pg-intro">
+      <button class="icon-btn intro-close" data-act="tutup-intro" aria-label="Tutup panduan">${ikon('close')}</button>
+      <div class="pg-welcome"><div><span class="pg-kicker">SELAMAT DATANG DI PILAHGIZI</span><h1>Label kemasan,<br>lebih mudah dibaca.</h1><p>Dari foto kemasan ke angka gizi sesuai porsi yang kamu makan atau minum.</p></div>
+      <svg viewBox="0 0 180 140" aria-hidden="true" class="pg-welcome-art"><circle cx="95" cy="70" r="62" fill="#ddebd2"/><path d="M28 43V22h24m80 0h24v21m0 57v20h-24m-80 0H28v-20" fill="none" stroke="#508061" stroke-width="3" stroke-linecap="round"/><g transform="rotate(-10 89 70)"><rect x="57" y="21" width="70" height="100" rx="12" fill="#fffdf1" stroke="#1c4939" stroke-width="3"/><path d="M68 41h47M68 53h47M68 90h47M69 101h26" stroke="#1c4939" stroke-width="3" stroke-linecap="round"/><path d="M82 80c1-14 12-20 24-20-1 14-10 21-24 20Z" fill="#6e9e56"/><path d="m79 84 19-16" stroke="#1c4939" stroke-width="2" stroke-linecap="round"/></g><circle cx="137" cy="102" r="18" fill="#1c4939"/><path d="m130 102 5 5 9-11" fill="none" stroke="#f7fce6" stroke-width="3" stroke-linecap="round"/></svg></div>
+      <ol>${[['scan','Foto kemasan','Ambil bagian depan.'],['check','Konfirmasi produk','Cocokkan varian dan ukuran.'],['scale','Pilih porsi','Baca hasil hitung dari label.']].map(([ico, judul, desc]) => `<li>${ikon(ico)}<div><b>${judul}</b><span>${desc}</span></div></li>`).join('')}</ol>
+      <div class="row"><button class="btn primary" data-act="mulai-foto">${ikon('scan')} Mulai foto produk</button><button class="btn ghost" data-act="profil-baru">Buat profil</button></div>
+      <small class="pg-privacy">${ikon('shield')} Foto tidak dikirim. Profil tidak wajib.</small></section>`;
   }
   function analyzePhoto(url) {
     const img = new Image();
@@ -614,11 +806,11 @@
     const r = N.alternatives(p, state.products, k);
     const title = `<h3>Pilihan seukuran dengan ${META[k].label.toLowerCase()} lebih rendah</h3>`;
     if (!r.poolSize) return `<section class="card">${title}<p class="muted">Belum ada produk lain di katalog dengan kategori, satuan, dan isi kemasan yang sama (${fmt(p.packageSize, 0)} ${esc(unit(p))}). Tidak ada alternatif yang dipaksakan.</p></section>`;
-    if (!r.lower.length) return `<section class="card">${title}<p class="muted">Ada ${r.poolSize} produk seukuran, tetapi tidak ada yang ${META[k].label.toLowerCase()}-nya jelas lebih rendah atau datanya lengkap.</p>${r.others.slice(0, 2).map(x => `<button class="text-btn" data-act="compare-pair" data-a="${esc(p.id)}" data-b="${esc(x.product.id)}">Bandingkan dengan ${esc(x.product.name)} →</button>`).join(' ')}</section>`;
+    if (!r.lower.length) return `<section class="card">${title}<p class="muted">Ada ${r.poolSize} produk seukuran, tetapi tidak ada yang ${META[k].label.toLowerCase()}-nya jelas lebih rendah atau datanya lengkap.</p>${r.others.slice(0, 2).map(x => `<button class="text-btn" data-act="compare-pair" data-a="${esc(p.id)}" data-b="${esc(x.product.id)}">Bandingkan dengan ${esc(x.product.name)} ${ikon('next')}</button>`).join(' ')}</section>`;
     const rows = r.lower.slice(0, 3).map(({ product: c, cmp }) => {
       const worse = N.KEYS.filter(key => key !== k && N.compare(p, c, key).status === 'higher').map(key => META[key].label.toLowerCase());
       return `<div class="alt"><div class="alt-main"><strong>${esc(fullName(c))}</strong>
-        <span>${val(N.perPackage(p, k), k)} → <b>${val(N.perPackage(c, k), k)}</b> per kemasan${cmp.pct !== null ? ` · <span class="down">↓ ${fmt(cmp.pct, 0)}%</span>` : ''}</span>
+        <span>${val(N.perPackage(p, k), k)} ${ikon('next')} <b>${val(N.perPackage(c, k), k)}</b> per kemasan${cmp.pct !== null ? ` · <span class="down">${ikon('down')} ${fmt(cmp.pct, 0)}%</span>` : ''}</span>
         ${worse.length ? `<small class="trade">Tapi lebih tinggi: ${esc(worse.join(', '))}</small>` : ''}</div>
         <div class="row"><button class="btn sm ghost" data-act="compare-pair" data-a="${esc(p.id)}" data-b="${esc(c.id)}">Bandingkan</button><button class="btn sm ghost" data-act="open-product" data-id="${esc(c.id)}">Lihat</button></div></div>`;
     }).join('');
@@ -767,7 +959,7 @@
   function contohMarkup() {
     const c = state.contoh;
     const isi = c ? `<p class="muted">${c.produk.length} produk dimuat ${esc(c.dimuat || '')}.</p>
-        <ul class="contoh-list">${c.produk.map(p => `<li><span class="badge contoh">Contoh dari web · belum diverifikasi</span> <strong>${esc(fullName(p))}</strong> <button class="text-btn" data-act="open-product" data-id="${esc(p.id)}">Lihat →</button></li>`).join('')}</ul>
+        <ul class="contoh-list">${c.produk.map(p => `<li><span class="badge contoh">Contoh dari web · belum diverifikasi</span> <strong>${esc(fullName(p))}</strong> <button class="text-btn" data-act="open-product" data-id="${esc(p.id)}">Lihat ${ikon('next')}</button></li>`).join('')}</ul>
         <button class="btn ghost danger" data-act="contoh-hapus">Hapus katalog contoh</button>`
       : '<button class="btn ghost" data-act="contoh-muat">Muat contoh label asli (belum diverifikasi)</button>';
     return `<section class="card"><h3>Contoh label asli</h3>
@@ -800,6 +992,7 @@
         <h1>${esc(fullName(p))}</h1><p class="muted">${esc(p.brand)} · ${esc(p.category)} · Isi bersih: ${fmt(p.packageSize, 3)} ${esc(u)}</p>
         ${basisLabel ? `<p class="muted">${esc(basisLabel)}${kondisiLabel}${jumlahLabel && !beda ? ` · ${jumlahLabel} per kemasan` : ''}</p>` : ''}
         ${beda ? `<p class="hint warn-text">Label: ${jumlahLabel} · Ekuivalen hitungan: ${fmt(N.servingsInPackage(p), 2)}</p>` : ''}</div></section>
+      ${preferensiMarkup(p)}
 
       <section class="card focus-card">
         <div class="focus-top"><label>Berapa yang kamu konsumsi?</label>
@@ -820,29 +1013,29 @@
         ${p.contoh ? '<p class="hint warn-text">Produk contoh dari web (belum diverifikasi): tidak bisa dicatat, dimasukkan keranjang, atau dibandingkan.</p>' : `<div class="row actions">
           <button class="btn primary" data-act="log" data-id="${esc(p.id)}">Catat yang kumakan</button>
           <button class="btn ghost" data-act="add-basket" data-id="${esc(p.id)}">${IKON_TAMBAH} Keranjang</button>
-          <button class="btn ghost" data-act="compare-from" data-id="${esc(p.id)}">⇄ Bandingkan</button>
-          <button class="btn ghost" data-act="scan-lain">◎ Scan produk lain</button>
+          <button class="btn ghost" data-act="compare-from" data-id="${esc(p.id)}">${ikon('compare')} Bandingkan</button>
+          <button class="btn ghost" data-act="scan-lain">${ikon('scan')} Scan produk lain</button>
         </div>`}
-        ${p.contoh ? '<div class="row actions"><button class="btn ghost" data-act="scan-lain">◎ Scan produk lain</button></div>' : ''}
-        <p class="hint">Bilah = perkiraan terhadap batas harian dewasa menurut Permenkes 30/2013 (gula 50 g, natrium 2.000 mg). Bukan target pribadi.</p>
+        ${p.contoh ? `<div class="row actions"><button class="btn ghost" data-act="scan-lain">${ikon('scan')} Scan produk lain</button></div>` : ''}
+        <p class="hint">Rujukan edukasi dewasa (Permenkes 41/2014): gula total 50 g, natrium 2.000 mg, lemak total 67 g per hari. Bukan target pribadi.</p>
       </section>
 
       <div data-porsi="gula">${gulaBoxMarkup(p, amount)}</div>
 
-      ${p.contoh ? `<details class="card fold" open><summary>Tabel gizi seperti tercatat di sumber</summary>${tabelV2Markup(v2Of(p.id))}</details>` : altMarkup(p)}
+      ${p.contoh ? `<details class="card fold" open><summary>Tabel gizi seperti tercatat di sumber${ikon('down')}</summary>${tabelV2Markup(v2Of(p.id))}</details>` : altMarkup(p)}
 
-      <details class="card fold"><summary>Tabel gizi lengkap</summary>
+      <details class="card fold"><summary>Tabel gizi lengkap${ikon('down')}</summary>
         <div class="table-wrap"><table class="table"><thead><tr><th>Nutrien</th><th>Per sajian<br><small>${fmt(p.servingSize)} ${esc(p.servingUnit)}</small></th><th>Per kemasan<br><small>${fmt(p.packageSize, 0)} ${esc(u)}</small></th><th>Per 100 ${esc(u)}</th></tr></thead><tbody>${table}</tbody></table></div>
         ${mismatch}<p class="hint">— berarti tidak tercantum di label/katalog, bukan nol.</p></details>
-      ${!p.contoh && (p.status === 'verified' || p.status === 'imported' && rekaman?.gizi?.length) ? `<details class="card fold"><summary>${p.status === 'verified' ? 'Tabel gizi seperti tercetak di label' : 'Tabel gizi dari data impor'}</summary>${tabelV2Markup(rekaman)}</details>` : ''}
+      ${!p.contoh && (p.status === 'verified' || p.status === 'imported' && rekaman?.gizi?.length) ? `<details class="card fold"><summary>${p.status === 'verified' ? 'Tabel gizi seperti tercetak di label' : 'Tabel gizi dari data impor'}${ikon('down')}</summary>${tabelV2Markup(rekaman)}</details>` : ''}
       <section class="card" aria-labelledby="judul-alergen"><h3 id="judul-alergen">Pernyataan alergen pada kemasan</h3>
         ${label?.pernyataan_alergen ? `<p><strong>Mengandung:</strong> ${esc(label.pernyataan_alergen)}</p>` : ''}
         ${label?.dapat_mengandung ? `<p><strong>Dapat mengandung / peralatan bersama:</strong> ${esc(label.dapat_mengandung)}</p>` : ''}
         ${label?.pernyataan_alergen || label?.dapat_mengandung ? '' : '<p>Belum dicatat; periksa kemasan.</p>'}
       </section>
-      <details class="card fold"><summary>Komposisi & kamus bahan</summary>${ingredientsMarkup(p)}
+      <details class="card fold"><summary>Komposisi & kamus bahan${ikon('down')}</summary>${ingredientsMarkup(p)}
         ${peringatan.length ? `<h3>Klaim & peringatan pada label</h3><ul>${peringatan.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}</details>
-      <details class="card fold"><summary>Sumber data</summary><p>${esc(p.sourceNote || 'Sumber belum dicatat.')}</p>
+      <details class="card fold"><summary>Sumber data${ikon('down')}</summary><p>${esc(p.sourceNote || 'Sumber belum dicatat.')}</p>
         ${rekaman?.nomor_bpom ? `<p>BPOM ${esc(rekaman.nomor_bpom)}</p>` : ''}${rekaman?.barcode ? `<p>Barcode: ${esc(rekaman.barcode)}</p>` : ''}
         ${catatanKualitasMarkup(rekaman)}</details>`;
   }
@@ -862,8 +1055,8 @@
     let items = state.products.filter(p => matches(p, state.catalog.q));
     if (state.catalog.cat !== 'Semua') items = items.filter(p => p.category === state.catalog.cat);
     const k = state.focus;
-    if (!state.products.length) return empty('▤', 'Katalog kosong', 'Tambahkan produk dari label kemasan.', `<button type="button" class="btn primary" data-act="tambah-produk">${IKON_TAMBAH} Tambah produk</button>`);
-    if (!items.length) return empty('⌕', 'Tidak ada hasil', 'Tidak ada produk yang cocok dengan kata kunci atau kategori ini.', '<button type="button" class="btn primary" data-act="katalog-reset">Tampilkan semua produk</button>');
+    if (!state.products.length) return empty('catalog', 'Katalog kosong', 'Tambahkan produk dari label kemasan.', `<button type="button" class="btn primary" data-act="tambah-produk">${IKON_TAMBAH} Tambah produk</button>`);
+    if (!items.length) return empty('search', 'Tidak ada hasil', 'Tidak ada produk yang cocok dengan kata kunci atau kategori ini.', '<button type="button" class="btn primary" data-act="katalog-reset">Tampilkan semua produk</button>');
     return `<div class="list">${items.map(p => `<button type="button" class="list-row" data-act="open-product" data-id="${esc(p.id)}">
       <span class="list-main"><strong>${esc(fullName(p))}</strong><small>${esc(p.brand)} · ${fmt(p.packageSize, 0)} ${esc(unit(p))}${p.status === 'verified' ? '' : p.status === 'imported' ? ' · Data impor · belum diperiksa' : p.status === 'demo' ? ' · simulasi' : ' · belum diverifikasi'}</small></span>
       <span class="list-val"><b>${val(N.perPackage(p, k), k)}</b><small>${META[k].label.toLowerCase()}/kemasan</small></span></button>`).join('')}</div>`;
@@ -889,15 +1082,22 @@
     const selA = `<select class="input" id="compare-a" aria-label="Produk A">${state.products.map(p => opt(p, a?.id)).join('')}</select>`;
     const partners = a ? state.products.filter(p => p.id !== a.id && unit(p) === unit(a)) : [];
     const selB = `<select class="input" id="compare-b" aria-label="Produk B" ${partners.length ? '' : 'disabled'}>${partners.length ? partners.map(p => opt(p, b?.id)).join('') : '<option>Tidak ada produk dengan satuan sama</option>'}</select>`;
-    const tukar = a && b ? '<button type="button" class="btn ghost tukar" data-act="compare-swap" aria-label="Tukar produk A dan B" title="Tukar A ↔ B">⇅ <span>Tukar A ↔ B</span></button>' : '<span class="vs">vs</span>';
+    const tukar = a && b ? `<button type="button" class="btn ghost tukar" data-act="compare-swap" aria-label="Tukar produk A dan B" title="Tukar A dan B">${ikon('compare')} <span>Tukar A dan B</span></button>` : '<span class="vs">vs</span>';
     const pickers = `<div class="vs-pick"><div><label for="compare-a">Produk A</label>${selA}</div>${tukar}<div><label for="compare-b">Produk B</label>${selB}</div></div>`;
-    if (!a || !b) return `${head('Bandingkan', 'Dua produk dengan satuan yang sama (g dengan g, ml dengan ml).')}<section class="card">${pickers}${empty('⇄', 'Belum bisa dibandingkan', 'Pilih produk A yang punya pasangan dengan satuan sama, atau tambahkan produk seukuran ke katalog.', '<button type="button" class="btn primary" data-go="catalog">Buka katalog</button>')}</section>`;
+    if (!a || !b) return `${head('Bandingkan', 'Dua produk dengan satuan yang sama (g dengan g, ml dengan ml).')}<section class="card">${pickers}${empty('compare', 'Belum bisa dibandingkan', 'Pilih produk A yang punya pasangan dengan satuan sama, atau tambahkan produk seukuran ke katalog.', '<button type="button" class="btn primary" data-go="catalog">Buka katalog</button>')}</section>`;
     const u = unit(a);
     const pick = (p, key) => basis === '100' ? N.per100(p, key) : basis === 'serving' ? N.perServing(p, key) : N.perPackage(p, key);
+    const cId = state.compare.c, dId = state.compare.d;
+    const tambahan = hakAkses().plus ? [cId, dId].map(byId).filter((p, i, all) => p && p.id !== a.id && p.id !== b.id && unit(p) === u && all.indexOf(p) === i) : [];
+    const ekstra = hakAkses().plus ? `<div class="pg-extra">${['c','d'].map((key, i) => {
+      const other = state.compare[key === 'c' ? 'd' : 'c'];
+      const opts = partners.filter(p => p.id !== b.id && p.id !== other);
+      return `<label>Produk ${'CD'[i]}<select class="input" id="compare-${key}"><option value="">Tidak dipilih</option>${opts.map(p => opt(p, state.compare[key])).join('')}</select></label>`;
+    }).join('')}</div>` : (cId || dId) ? '<p class="hint">Plus demo telah berakhir. Perbandingan ini memakai pilihan A dan B; produk tambahan tidak dihapus.</p>' : '<p class="hint"><button class="text-btn" data-go="paket">Bandingkan hingga empat produk dengan Plus</button></p>';
     const rows = N.KEYS.map(key => {
       const c = N.compare(a, b, key), va = pick(a, key), vb = pick(b, key);
-      const aLow = basis === '100' && c.status === 'higher', bLow = basis === '100' && c.status === 'lower';
-      return `<tr class="${key === k ? 'hl' : ''}"><th>${META[key].label}</th><td class="${aLow ? 'win' : ''}">${val(va, key)}${aLow ? ' <span class="tick">✓</span>' : ''}</td><td class="${bLow ? 'win' : ''}">${val(vb, key)}${bLow ? ' <span class="tick">✓</span>' : ''}</td></tr>`;
+      const aLow = !tambahan.length && basis === '100' && c.status === 'higher', bLow = !tambahan.length && basis === '100' && c.status === 'lower';
+      return `<tr class="${key === k ? 'hl' : ''}"><th>${META[key].label}</th><td class="${aLow ? 'win' : ''}">${val(va, key)}${aLow ? ` <span class="tick" role="img" aria-label="Lebih rendah">${ikon('check')}</span>` : ''}</td><td class="${bLow ? 'win' : ''}">${val(vb, key)}${bLow ? ` <span class="tick" role="img" aria-label="Lebih rendah">${ikon('check')}</span>` : ''}</td>${tambahan.map(p => `<td>${val(pick(p, key), key)}</td>`).join('')}</tr>`;
     }).join('');
     const c = N.compare(a, b, k);
     let verdict;
@@ -913,15 +1113,15 @@
     if (Number(a.packageSize) !== Number(b.packageSize)) notes.push(`Isi kemasan berbeda (${fmt(a.packageSize, 0)} vs ${fmt(b.packageSize, 0)} ${u}); total per kemasan tidak setara.`);
     if (Number(a.servingSize) !== Number(b.servingSize)) notes.push(`Ukuran sajian berbeda (${fmt(a.servingSize)} vs ${fmt(b.servingSize)} ${u}); jangan membandingkan per sajian.`);
     if (a.category !== b.category) notes.push('Kategori berbeda.');
-    return `${head('Bandingkan', 'Tanda ✓ menandai nilai yang lebih rendah per 100 g/ml (selisih sangat kecil dianggap setara).')}
-      <section class="card">${pickers}
+    return `${head('Bandingkan', 'Tanda centang menandai nilai yang lebih rendah per 100 g/ml (selisih sangat kecil dianggap setara).')}
+      <section class="card">${pickers}${ekstra}
         <div class="duel"><div><small>${esc(a.name)} · 1 kemasan</small><strong>${val(pa, k)}</strong>${k === 'sugar' ? sendokMarkup(pa, false, true) : ''}${refBar(k, pa, 'short')}</div><div><small>${esc(b.name)} · 1 kemasan</small><strong>${val(pb, k)}</strong>${k === 'sugar' ? sendokMarkup(pb, false, true) : ''}${refBar(k, pb, 'short')}</div></div>
-        <div class="insight">${verdict}</div>
+        ${tambahan.length ? '' : `<div class="insight">${verdict}</div>`}
         <div class="focus-switch"><span>Sorot:</span>${seg('focus', N.FOCUS_KEYS.map(key => [key, key === 'carbs' ? 'Karbo' : META[key].label.replace(' total', '')]), k)}</div>
         <div class="row share-row"><button class="btn ghost" data-act="bagikan-gambar">Bagikan gambar</button><small class="muted">PNG per kemasan, dibuat di perangkat ini. Tanpa data pribadi.</small></div>
       </section>
       <section class="card"><div class="row between"><h3>Semua nutrien</h3>${seg('basis', [['100', `Per 100 ${u}`], ['serving', 'Per sajian'], ['package', 'Per kemasan']], basis)}</div>
-        <div class="table-wrap"><table class="table compare"><thead><tr><th>Nutrien</th><th>${esc(a.name)}</th><th>${esc(b.name)}</th></tr></thead><tbody>${rows}</tbody></table></div>
+        <div class="table-wrap" ${tambahan.length ? 'tabindex="0" role="region" aria-label="Tabel perbandingan produk"' : ''}><table class="table compare"><thead><tr><th>Nutrien</th><th>${esc(a.name)}</th><th>${esc(b.name)}</th>${tambahan.map(p => `<th>${esc(p.name)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>
         ${notes.map(n => `<p class="hint warn-text">${esc(n)}</p>`).join('')}<p class="hint">— berarti tidak tercantum, bukan nol. Perbandingan satu nutrien bukan penilaian kesehatan keseluruhan.</p></section>`;
   }
 
@@ -1023,7 +1223,7 @@
         <small>${e.packageSize ? `${fmt(e.packageSize, 0)} ${esc(e.unit || '')}` : 'isi —'} · ${val(perKemasan, k)} ${META[k].label.toLowerCase()}/kemasan${e.habis ? ' · <span class="chip">habis/tidak dipakai</span>' : ''}</small>
         ${e.catatan ? `<small class="beli-note">${esc(e.catatan)}</small>` : ''}
 </div>
-      <div class="beli-ctrl"><div class="qty"><button data-act="beli-qty" data-id="${esc(e.id)}" data-d="-1" aria-label="Kurangi" ${e.qty <= 1 ? 'disabled' : ''}>−</button><span>${e.qty}</span><button data-act="beli-qty" data-id="${esc(e.id)}" data-d="1" aria-label="Tambah">＋</button></div>
+      <div class="beli-ctrl"><div class="qty"><button data-act="beli-qty" data-id="${esc(e.id)}" data-d="-1" aria-label="Kurangi" ${e.qty <= 1 ? 'disabled' : ''}>${ikon('minus')}</button><span>${e.qty}</span><button data-act="beli-qty" data-id="${esc(e.id)}" data-d="1" aria-label="Tambah">${ikon('plus')}</button></div>
         <label class="beli-tgl">Tanggal beli<input class="input" type="date" data-beli-tgl="${esc(e.id)}" value="${esc(e.date)}"></label>
         <div class="row">${e.habis ? `<button class="text-btn" data-act="beli-habis" data-id="${esc(e.id)}" data-v="0">Batalkan "habis"</button>` : ''}<button class="text-btn danger" data-act="beli-del" data-id="${esc(e.id)}">Hapus</button></div></div></div>`;
   }
@@ -1043,9 +1243,9 @@
     const d = state.belanjaDate, entries = B.diTanggal(belanjaSah(), d), r = B.total(entries);
     const kl = state.keranjangLama;
     const catatanLama = kl && kl.tidakDipindah && kl.tidakDipindah.length ? `<p class="hint warn-text">${kl.tidakDipindah.length} isi keranjang lama tidak dipindahkan karena produknya tidak ada di katalog: ${esc(kl.tidakDipindah.map(x => x.productId).join(', '))}. Data aslinya tetap tersimpan.</p>` : '';
-    const list = entries.length ? entries.map(belanjaRow).join('') : empty('▣', 'Belum ada belanja di tanggal ini', 'Catat belanja dari halaman produk dengan tombol ＋ Keranjang.', '<button class="btn primary" data-go="catalog">Buka katalog</button>');
+    const list = entries.length ? entries.map(belanjaRow).join('') : empty('basket', 'Belum ada belanja di tanggal ini', 'Catat belanja dari halaman produk dengan tombol Keranjang.', '<button class="btn primary" data-go="catalog">Buka katalog</button>');
     return `${head('Keranjang', 'Catatan belanja per tanggal: yang kamu beli, bukan yang kamu makan.', `<button class="btn primary" data-go="catalog">${IKON_TAMBAH} Catat belanja</button>`)}
-      <div class="date-nav"><button class="icon-btn" data-act="beli-day" data-d="-1" aria-label="Hari sebelumnya">‹</button><input type="date" id="belanja-date" value="${esc(d)}" aria-label="Pilih tanggal belanja"><span>${esc(longDate(d))}</span><button class="icon-btn" data-act="beli-day" data-d="1" aria-label="Hari berikutnya">›</button><button type="button" class="btn ghost sm hari-ini" data-act="beli-today" ${d === todayLocal() ? 'disabled' : ''}>Hari ini</button></div>
+      <div class="date-nav"><button class="icon-btn" data-act="beli-day" data-d="-1" aria-label="Hari sebelumnya">${ikon('left')}</button><input type="date" id="belanja-date" value="${esc(d)}" aria-label="Pilih tanggal belanja"><span>${esc(longDate(d))}</span><button class="icon-btn" data-act="beli-day" data-d="1" aria-label="Hari berikutnya">${ikon('right')}</button><button type="button" class="btn ghost sm hari-ini" data-act="beli-today" ${d === todayLocal() ? 'disabled' : ''}>Hari ini</button></div>
       <div class="grid-2"><section class="card"><h3>${entries.length ? `${r.count} kemasan` : 'Belanja'}</h3>${list}${catatanLama}</section>
       <section class="card"><h3>Total belanja tanggal ini</h3>${totalLines(r)}<p class="hint">Dihitung dari data katalog saat belanja dicatat. Kalau ada produk yang tidak mencantumkan suatu nutrien, totalnya ditandai tidak lengkap, bukan dianggap nol.</p></section></div>
       ${ringkasanMarkup()}`;
@@ -1056,13 +1256,45 @@
     const d = state.dailyDate;
     const entries = state.consumption.filter(e => e.date === d).sort((x, y) => String(y.createdAt || '').localeCompare(String(x.createdAt || '')));
     const t = N.dailyTotals(entries);
-    const tile = key => `<div class="tile ${key === state.focus ? 'hl' : ''}"><small>${META[key].label}</small><strong>${t[key] === null ? 'Tidak lengkap' : val(t[key], key)}</strong>${key === 'sugar' ? sendokMarkup(t[key], false, true) : ''}${refBar(key, t[key], 'short')}</div>`;
-    const list = entries.length ? entries.map(e => `<div class="entry"><div><strong>${esc(e.productName || 'Produk')}</strong><small>${fmt(e.amount)} ${esc(e.unit)}${e.belanjaId ? ' · dari keranjangku' : ''}</small></div><div class="entry-val">${val(e.nutrients?.[state.focus] ?? null, state.focus)}<button class="text-btn danger" data-act="del-entry" data-id="${esc(e.id)}">Hapus</button></div></div>`).join('')
-      : empty('◷', 'Belum ada catatan', 'Catat makanan atau minuman yang benar-benar kamu konsumsi.', `<button type="button" class="btn primary" data-act="log">${IKON_TAMBAH} Catat yang kumakan</button>`);
+    const tile = key => `<div class="tile ${key === state.focus ? 'hl' : ''}"><small>${META[key].label}</small><strong>${!entries.length ? 'Belum dicatat' : t[key] === null ? 'Tidak lengkap' : val(t[key], key)}</strong>${entries.length && key === 'sugar' ? sendokMarkup(t[key], false, true) : ''}${entries.length ? refBar(key, t[key], 'short') : ''}</div>`;
+    const list = entries.length ? entries.map(e => `<div class="entry"><div><strong>${esc(e.productName || 'Produk')}</strong><small>${fmt(e.amount)} ${esc(e.unit)}${e.belanjaId ? ' · dari keranjangku' : ''}</small></div><div class="entry-val"><span>${META[state.focus].label} ${val(e.nutrients?.[state.focus] ?? null, state.focus)}</span><button class="text-btn danger" data-act="del-entry" data-id="${esc(e.id)}">Hapus</button></div></div>`).join('')
+      : empty('daily', 'Belum ada catatan', 'Catat makanan atau minuman yang benar-benar kamu konsumsi.', `<button type="button" class="btn primary" data-act="log">${IKON_TAMBAH} Catat yang kumakan</button>`);
     return `${head('Catatan harian', 'Yang benar-benar kamu makan atau minum. Terpisah dari keranjang.', `<button class="btn primary" data-act="log">${IKON_TAMBAH} Catat</button>`)}
-      <div class="date-nav"><button class="icon-btn" data-act="day" data-d="-1" aria-label="Hari sebelumnya">‹</button><input type="date" id="daily-date" value="${esc(d)}" aria-label="Pilih tanggal"><span>${esc(longDate(d))}</span><button class="icon-btn" data-act="day" data-d="1" aria-label="Hari berikutnya">›</button><button type="button" class="btn ghost sm hari-ini" data-act="day-today" ${d === todayLocal() ? 'disabled' : ''}>Hari ini</button></div>
-      <section class="card"><div class="tiles">${N.KEYS.map(tile).join('')}</div><p class="hint">Bilah = perkiraan terhadap batas harian dewasa (Permenkes 30/2013). Bukan target pribadi atau penilaian medis.</p></section>
+      <div class="date-nav"><button class="icon-btn" data-act="day" data-d="-1" aria-label="Hari sebelumnya">${ikon('left')}</button><input type="date" id="daily-date" value="${esc(d)}" aria-label="Pilih tanggal"><span>${esc(longDate(d))}</span><button class="icon-btn" data-act="day" data-d="1" aria-label="Hari berikutnya">${ikon('right')}</button><button type="button" class="btn ghost sm hari-ini" data-act="day-today" ${d === todayLocal() ? 'disabled' : ''}>Hari ini</button></div>
+      ${dashboardMarkup(entries)}
+      <section class="card"><div class="tiles">${N.KEYS.map(tile).join('')}</div><p class="hint">Bilah gula dan natrium menggunakan rujukan edukasi dewasa (Pedoman Gizi Seimbang, Permenkes 41/2014). Bukan target pribadi.</p></section>
       <section class="card"><h3>${entries.length} catatan</h3>${list}</section>`;
+  }
+  function grafik(data, judul, satuan) {
+    const values = data.map(e => e.nilai).filter(Number.isFinite);
+    const lo = Math.min(...values), hi = Math.max(...values), rentang = hi - lo;
+    const awal = Date.parse(data[0]?.tanggal), rentangWaktu = Date.parse(data.at(-1)?.tanggal) - awal;
+    const pts = data.map(e => Number.isFinite(e.nilai) ?
+      [rentangWaktu ? 12 + (Date.parse(e.tanggal) - awal) * 336 / rentangWaktu : 180, rentang ? 96 - (e.nilai - lo) * 76 / rentang : 58] : null);
+    return `<figure class="pg-chart"><figcaption>${esc(judul)} (${esc(satuan)})</figcaption>
+      ${values.length >= 2 ? `<svg viewBox="0 0 360 110" preserveAspectRatio="none" aria-hidden="true"><path class="pg-gridline" d="M12 20h336M12 58h336M12 96h336"/>
+      ${pts.map((p, i) => p && i && pts[i-1] ? `<path d="M${pts[i-1].join(' ')}L${p.join(' ')}"/>` : '').join('')}
+      ${pts.map(p => p ? `<path class="pg-point" d="M${p.join(' ')}h0"/>` : '').join('')}</svg>
+      <p class="pg-axis"><span>${esc(data[0].tanggal)}</span><span>${esc(data.at(-1).tanggal)}</span></p>` : `<p class="pg-trend-empty">${ikon('daily')} ${values.length ? 'Baru ada satu tanggal dengan angka. Tambahkan catatan di tanggal lain untuk melihat tren.' : 'Belum ada angka pada rentang ini. Tren muncul setelah ada angka pada dua tanggal.'}</p>`}
+      ${data.length ? `<details><summary>Lihat data grafik</summary><table class="table"><thead><tr><th scope="col">Tanggal</th><th scope="col">Nilai</th></tr></thead><tbody>
+      ${data.map(e => `<tr><th scope="row">${esc(e.tanggal)}</th><td>${e.nilai === null ? (e.ada ? 'Data tidak lengkap' : 'Belum dicatat') : `${fmt(e.nilai)} ${esc(satuan)}${e.lengkap ? '' : ' (subtotal)'}`}</td></tr>`).join('')}</tbody></table></details>` : ''}</figure>`;
+  }
+  function dashboardMarkup(entries) {
+    const r = ruangAktif(), grup = A.cari(r.kelompokAkg), akses = hakAkses();
+    const rangkaian = H.beruntun(state.consumption, todayLocal()), hari = Math.min(hariTren, akses.hari);
+    const unitAcuan = key => key === 'energy' ? 'kkal' : 'g';
+    return `<section class="pg-dashboard"><div class="row between"><div><h2>Yang kamu catat</h2><p>${profilAktif ? esc(r.nama) : 'Mode tamu'} · ${rangkaian} hari berturut-turut mencatat</p></div>
+      ${grup ? '' : `<button class="btn ghost" data-go="${profilAktif ? 'profil' : 'masuk'}">Atur acuan</button>`}</div>
+      ${grup ? `<p>Acuan kelompok: ${esc(grup.label)} · <a href="${A.SUMBER}">Permenkes 28/2019</a></p><div class="pg-rings">
+      ${Object.entries(grup.nilai).map(([key, nilai]) => {
+        const t = H.rekap(entries, key), persen = t.lengkap ? 100 * t.nilai / nilai : null;
+        return `<div class="pg-ring ${key === 'energy' ? 'pg-ring-main' : ''}"><div class="pg-ring-dial"><svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="17" /><circle class="pg-ring-fill" cx="22" cy="22" r="17" pathLength="100" stroke-dasharray="${Math.min(100, persen ?? 0)} 100" transform="rotate(-90 22 22)" /></svg><span>${persen === null ? '—' : fmt(persen, 0) + '%'}</span></div><div><b>${A.NUTRIEN[key]}</b><span>${t.nilai === null ? (entries.length ? 'Data tidak lengkap' : 'Belum dicatat') : `${fmt(t.nilai)} / ${fmt(nilai)} ${unitAcuan(key)}${persen === null ? ' (subtotal)' : ''}`}</span></div></div>`;
+      }).join('')}</div>` : '<p>Pilih acuan kelompok dari profil jika ingin melihat perbandingan. Gula dan natrium tetap tersedia di bawah.</p>'}
+      <p class="hint">Ini ringkasan yang kamu catat, bukan kecukupan pangan atau sasaran pribadi.</p></section>
+      <section class="card profil-panel"><div class="row between"><h2>Tren catatan</h2><div class="row"><button class="btn ghost" data-act="tren" data-id="7" aria-pressed="${hari === 7}">7 hari</button>
+      ${akses.plus ? `<button class="btn ghost" data-act="tren" data-id="30" aria-pressed="${hari === 30}">30 hari</button>` : '<button class="btn ghost" data-go="paket">30 hari dengan Plus</button>'}</div></div>
+      ${grafik(H.tren(state.consumption, state.dailyDate, hari, state.focus), META[state.focus].label, META[state.focus].unit)}
+      ${akses.laporan ? '<button class="btn ghost" data-act="laporan">Ekspor laporan CSV</button>' : ''}</section>`;
   }
 
   /* ---------- SHEET: catat konsumsi ---------- */
@@ -1085,7 +1317,7 @@
   function keranjangkuMarkup(s) {
     const daftar = B.keranjangku(state.belanja, state.consumption, todayLocal(), s.hari);
     const pilihHari = `<div class="row between"><span class="muted">Belanja ${s.hari} hari terakhir</span>${seg('sheet-hari', [['14', '14 hari'], ['30', '30 hari']], String(s.hari))}</div>`;
-    if (!daftar.length) return `${pilihHari}${empty('▣', 'Belum ada belanja', `Tidak ada belanja yang belum habis dalam ${s.hari} hari terakhir. Catat belanja dari halaman produk (＋ Keranjang).`, '<button type="button" class="btn primary" data-seg="sheet-sumber" data-value="katalog">Pilih dari katalog</button>')}`;
+    if (!daftar.length) return `${pilihHari}${empty('basket', 'Belum ada belanja', `Tidak ada belanja yang belum habis dalam ${s.hari} hari terakhir. Catat belanja dari halaman produk (tombol Keranjang).`, '<button type="button" class="btn primary" data-seg="sheet-sumber" data-value="katalog">Pilih dari katalog</button>')}`;
     return `${pilihHari}<div class="pick-list">${daftar.map(({ entri: e, sisa }) => `<div class="kk-row">
         <div class="kk-main"><strong>${esc(e.productName)}</strong><small>${e.qty} kemasan · dibeli ${esc(longDate(e.date))}${e.tanggalTidakDiketahui ? ' (tanggal tidak diketahui)' : ''}</small><small>${sisaTeks(sisa)}</small></div>
         <div class="kk-act"><button type="button" class="btn sm primary" data-pilih-beli="${esc(e.id)}">Pilih</button><button type="button" class="text-btn" data-habis-beli="${esc(e.id)}">Habis/tidak dipakai</button></div></div>`).join('')}</div>
@@ -1103,17 +1335,33 @@
   }
   function renderKonfirmasi() {
     const s = state.sheet;
-    sheet.innerHTML = `<div class="sheet-head"><h2 id="sheet-title">${esc(s.judul)}</h2><button class="icon-btn" data-close aria-label="Tutup">×</button></div>
+    sheet.innerHTML = `<div class="sheet-head"><h2 id="sheet-title">${esc(s.judul)}</h2><button class="icon-btn" data-close aria-label="Tutup">${ikon('close')}</button></div>
       ${s.teks ? `<p class="muted">${esc(s.teks)}</p>` : ''}
       <div class="row end konfirmasi-aksi"><button type="button" class="btn ghost" data-konfirmasi="tidak">Batal</button><button type="button" class="btn ${s.bahaya ? 'danger-solid' : 'primary'}" data-konfirmasi="ya">${esc(s.ya)}</button></div>`;
   }
   function renderSheet() {
     const s = state.sheet; if (!s) return;
     if (s.kind === 'konfirmasi') return renderKonfirmasi();
+    if (s.kind === 'laporan') {
+      sheet.innerHTML = `<h2 id="sheet-title">Ekspor laporan CSV</h2><p>Laporan tidak menyertakan nama, usia, tinggi, atau berat.</p>
+        <form class="pg-form"><label>Tanggal awal<input class="input" name="awal" type="date" value="${shiftDate(state.dailyDate, -6)}" required></label>
+        <label>Tanggal akhir<input class="input" name="akhir" type="date" value="${state.dailyDate}" required></label>
+        <button class="btn primary">Unduh CSV</button><button class="btn ghost" type="button" data-close>Batal</button></form>`;
+      sheetBackdrop.hidden = false;
+      return;
+    }
+    if (s.kind === 'qris') {
+      sheet.innerHTML = `<h2 id="sheet-title">Coba Plus dengan QRIS tiruan</h2><p class="pg-simulasi">SIMULASI — tidak ada pembayaran sungguhan</p>
+      <div class="pg-qr" aria-hidden="true"><svg viewBox="0 0 100 100"><path d="M18 35V18H35m30 0h17v17m0 30v17H65m-30 0H18V65M38 50h24M50 38v24"/></svg><b>DEMO</b></div>
+      <p>${paketTahunan ? 'Rp150.000/tahun' : 'Rp15.000/bulan'} adalah harga contoh. Ilustrasi ini tidak bisa dipindai.</p>
+      <div class="row"><button class="btn ghost" data-close>Batal</button><button class="btn primary" data-plus-aktif>${profilAktif ? 'Aktifkan Plus demo' : 'Pilih profil untuk aktivasi'}</button></div>`;
+      sheetBackdrop.hidden = false;
+      return;
+    }
     if (s.kind === 'belanja') return renderBelanjaSheet();
     const tabs = seg('sheet-sumber', [['katalog', 'Dari katalog'], ['keranjang', 'Dari keranjangku']], s.sumber);
     if (s.sumber === 'keranjang' && !belanjaSheet()) {
-      sheet.innerHTML = `<div class="sheet-head"><h2 id="sheet-title">Catat yang kumakan</h2><button class="icon-btn" data-close aria-label="Tutup">×</button></div>${tabs}${keranjangkuMarkup(s)}`;
+      sheet.innerHTML = `<div class="sheet-head"><h2 id="sheet-title">Catat yang kumakan</h2><button class="icon-btn" data-close aria-label="Tutup">${ikon('close')}</button></div>${tabs}${keranjangkuMarkup(s)}`;
       return;
     }
     const e = s.sumber === 'keranjang' ? belanjaSheet() : null;
@@ -1121,7 +1369,7 @@
     const quick = [['½ sajian', p.servingSize / 2], ['1 sajian', p.servingSize], ['½ kemasan', p.packageSize / 2], ['1 kemasan', p.packageSize]];
     const preview = s.amount > 0 ? N.KEYS.filter(key => N.forAmount(p, key, s.amount) !== null).slice(0, 6).map(key => `<span class="chip ${key === k ? 'strong' : ''}">${META[key].label}: ${val(N.forAmount(p, key, s.amount), key)}</span>`).join('') : '';
     const kepala = e ? `<div class="kk-chosen"><p><strong>${esc(e.productName)}</strong> <span class="muted">· dari belanja ${esc(longDate(e.date))}</span></p><p class="muted">${sisaTeks(B.sisa(e, state.consumption))}</p><button type="button" class="text-btn" data-ganti-beli>Ganti barang</button></div>` : '';
-    sheet.innerHTML = `<div class="sheet-head"><h2 id="sheet-title">Catat yang kumakan</h2><button class="icon-btn" data-close aria-label="Tutup">×</button></div>${tabs}
+    sheet.innerHTML = `<div class="sheet-head"><h2 id="sheet-title">Catat yang kumakan</h2><button class="icon-btn" data-close aria-label="Tutup">${ikon('close')}</button></div>${tabs}
       <form id="log-form">
         ${e ? kepala : s.lockProduct ? `<p><strong>${esc(fullName(p))}</strong> <span class="muted">· ${fmt(p.packageSize, 0)} ${esc(u)}</span></p>` : `<label for="log-product">Produk</label><select class="input" id="log-product">${state.products.map(x => `<option value="${esc(x.id)}" ${x.id === p.id ? 'selected' : ''}>${esc(fullName(x))} · ${fmt(x.packageSize, 0)} ${esc(unit(x))}</option>`).join('')}</select>`}
         <label>Jumlah</label><div class="chips">${quick.map(([l, v]) => `<button type="button" class="chip btn-chip ${Math.abs(v - s.amount) < 1e-9 ? 'on' : ''}" data-amount="${v}">${l}</button>`).join('')}</div>
@@ -1173,11 +1421,11 @@
   function renderBelanjaSheet() {
     const s = state.sheet, p = byId(s.productId), k = state.focus;
     const pk = N.perPackage(p, k);
-    sheet.innerHTML = `<div class="sheet-head"><h2 id="sheet-title">Catat belanja</h2><button class="icon-btn" data-close aria-label="Tutup">×</button></div>
+    sheet.innerHTML = `<div class="sheet-head"><h2 id="sheet-title">Catat belanja</h2><button class="icon-btn" data-close aria-label="Tutup">${ikon('close')}</button></div>
       <form id="beli-form">
         <p><strong>${esc(fullName(p))}</strong> <span class="muted">· ${fmt(p.packageSize, 0)} ${esc(unit(p))}</span></p>
         <label>Jumlah kemasan</label>
-        <div class="qty big"><button type="button" data-beli-d="-1" aria-label="Kurangi" ${s.qty <= 1 ? 'disabled' : ''}>−</button><span id="beli-qty">${s.qty}</span><button type="button" data-beli-d="1" aria-label="Tambah">＋</button></div>
+        <div class="qty big"><button type="button" data-beli-d="-1" aria-label="Kurangi" ${s.qty <= 1 ? 'disabled' : ''}>${ikon('minus')}</button><span id="beli-qty">${s.qty}</span><button type="button" data-beli-d="1" aria-label="Tambah">${ikon('plus')}</button></div>
         <p class="muted">${META[k].label}: ${pk === null ? '—' : `${val(pk * s.qty, k)} untuk ${s.qty} kemasan`}</p>
         <label for="beli-date">Tanggal beli</label><input class="input" type="date" id="beli-date" value="${esc(s.date)}" required>
         <p class="hint">Ini catatan belanja, terpisah dari catatan makan harian.</p>
@@ -1260,8 +1508,8 @@
       <section class="card"><h3>3. Rilis galeri</h3>
         <p class="muted">Ekspor menghasilkan <code>gallery.json</code>. Simpan di folder <code>models/</code> proyek lalu deploy, agar semua pengguna memakai galeri ini.</p>
         <input type="file" id="gallery-import" accept="application/json,.json" hidden>
-        <div class="row"><button class="btn primary" data-act="g-export" ${g.references.length ? '' : 'disabled'}>↓ Ekspor gallery.json</button>
-          <button class="btn ghost" data-act="g-import">↑ Impor galeri</button>
+        <div class="row"><button class="btn primary" data-act="g-export" ${g.references.length ? '' : 'disabled'}>${ikon('downfile')} Ekspor gallery.json</button>
+          <button class="btn ghost" data-act="g-import">${ikon('upfile')} Impor galeri</button>
           ${sh?.references.length ? '<button class="btn ghost" data-act="g-from-shipped">Salin galeri bawaan ke lokal</button>' : ''}
           <button class="btn ghost danger" data-act="g-clear" ${state.gallery.local ? '' : 'disabled'}>Hapus galeri lokal</button></div></section>`;
   }
@@ -1332,11 +1580,12 @@
         <p class="hint">Bawaan: mati. Angka gram tetap jadi acuan; sendok teh dibulatkan ke ½ sendok. Penelitian menunjukkan visual gula bisa membuat orang menaksir gula berlebihan, jadi fitur ini sedang diuji.</p></section>
       ${formKatalogMarkup()}
       <section class="card"><h3>Pengenalan kemasan (ML)</h3><p class="muted">${activeGallery() ? `Aktif · galeri ${activeGallery().source} · ${activeGallery().g.references.length} foto referensi.` : 'Belum aktif: galeri foto referensi kosong.'} Model berjalan di perangkat; foto tidak dikirim ke server.</p>
-        <button class="btn ghost" data-go="research">Buka mode peneliti →</button></section>
+        <button class="btn ghost" data-go="research">Buka mode peneliti ${ikon('next')}</button></section>
       <section class="card"><h3>Data</h3><p class="muted">Semua data tersimpan di browser ini saja. ${state.products.length} produk · ${state.consumption.length} catatan.</p>
-        <div class="row"><button class="btn ghost" data-act="export">↓ Ekspor JSON</button><button class="btn ghost" data-act="import">↑ Impor JSON</button><button class="btn ghost danger" data-act="reset">Reset ke katalog bawaan</button></div>
+        <div class="row"><button class="btn ghost" data-act="export">${ikon('downfile')} Ekspor JSON</button><button class="btn ghost" data-act="import">${ikon('upfile')} Impor JSON</button><button class="btn ghost danger" data-act="reset">Reset ke katalog bawaan</button></div>
         <p class="hint">Impor menerima array produk, objek dengan <code>products</code>, atau file backup PilahGizi. Impor mengganti katalog yang ada.</p></section>
-      <section class="card"><h3>Tentang angka acuan</h3><p class="muted">Bilah persentase memakai batas konsumsi per orang per hari dalam Permenkes No. 30 Tahun 2013 Pasal 4 ayat (2): gula 50 g dan natrium 2.000 mg. Itu batas umum untuk dewasa, bukan target pribadi. Label gula pada kemasan adalah <i>gula total</i>, termasuk gula alami.</p>
+      <section class="card"><div class="row"><button class="btn ghost" data-go="masuk">Kelola profil</button><button class="btn ghost" data-go="paket">Lihat paket</button><button class="btn ghost" data-go="privasi">Privasi dan data</button></div></section>
+      <section class="card"><h3>Tentang angka acuan</h3><p class="muted">Rujukan edukasi dari Pedoman Gizi Seimbang (Permenkes 41/2014): gula total 50 g, natrium 2.000 mg, lemak total 67 g per hari. Bukan target pribadi. Gula total pada label mencakup gula alami.</p>
         <p class="muted">Nutri-Level hanya ditampilkan bila tercetak di label (PerBPOM 10/2026). PilahGizi tidak menghitung Nutri-Level sendiri.</p></section>`;
   }
   /* ---------- FORM KATALOG v2 (v0.5.0) ----------
@@ -1347,7 +1596,7 @@
     ['carbs', 'Karbohidrat total', 'g'], ['sugar', 'Gula total', 'g'], ['fiber', 'Serat pangan', 'g'], ['sodium', 'Natrium', 'mg']];
   const JENIS_LABEL = { bahan: 'bahan', majemuk: 'campuran', komponen: 'komponen', BTP: 'BTP', BTP_kelompok: 'kelompok BTP' };
   function formKatalogMarkup() {
-    return `<details class="card fold" id="form-katalog"><summary>Tambah produk ke katalog</summary>
+    return `<details class="card fold" id="form-katalog"><summary>Tambah produk ke katalog${ikon('down')}</summary>
         <form id="product-form" class="form-grid" novalidate>
           <p class="full muted">Salin teks <b>persis seperti di label</b>, termasuk huruf besar dan salah ketik. Kosongkan bila tidak ada di label (jangan isi 0).</p>
           <label>Merek<input class="input" id="f-brand" required></label><label>Nama produk<input class="input" id="f-name" required></label>
@@ -1478,17 +1727,19 @@
     toast(N.servingsMismatch(tampilan) ? 'Tersimpan (belum diverifikasi). Jumlah sajian tidak cocok dengan isi ÷ takaran.' : 'Produk tersimpan (belum diverifikasi).');
     go('product', { productId: rekaman.id });
   }
-  function validateProduct(p, i) {
+  function validateProduct(p, i, adaV2) {
     const fail = m => { throw new Error(`Produk ke-${i + 1}: ${m}`); };
     if (!p || typeof p !== 'object' || Array.isArray(p)) fail('bukan objek.');
     for (const key of ['id', 'brand', 'name', 'variant']) if (typeof p[key] !== 'string' || !p[key].trim()) fail(`${key} wajib berupa teks.`);
     if (!['Makanan', 'Minuman'].includes(p.category)) fail('kategori harus Makanan atau Minuman.');
-    if (!['g', 'ml'].includes(p.packageUnit) || (p.servingSize != null ? p.servingUnit !== p.packageUnit : p.servingUnit != null)) fail('satuan harus g atau ml dan sama untuk kemasan dan sajian.');
+    const satuanSah = u => ['g', 'ml'].includes(u);
+    if ((!satuanSah(p.packageUnit) && (!adaV2 || p.packageSize != null || p.packageUnit != null)) ||
+        (p.servingSize != null ? !satuanSah(p.servingUnit) || (!adaV2 && p.servingUnit !== p.packageUnit) : p.servingUnit != null)) fail('satuan kemasan atau sajian tidak valid.');
     for (const key of ['packageSize', 'servingSize', 'servingsPerPackage']) {
-      if (key !== 'packageSize' && p[key] == null) continue;
+      if ((adaV2 || key !== 'packageSize') && p[key] == null) continue;
       if (!Number.isFinite(Number(p[key])) || !(Number(p[key]) > 0)) fail(`${key} harus lebih dari nol.`);
     }
-    if (Number(p.servingSize) > Number(p.packageSize)) fail('ukuran sajian melebihi isi kemasan.');
+    if (!adaV2 && Number(p.servingSize) > Number(p.packageSize)) fail('ukuran sajian melebihi isi kemasan.');
     if (!p.nutrients || typeof p.nutrients !== 'object') fail('objek nutrients tidak ada.');
     const nutrients = {};
     for (const k of N.KEYS) {
@@ -1497,7 +1748,11 @@
       const v = Number(raw); if (!Number.isFinite(v) || v < 0) fail(`nilai ${k} harus ≥ 0 atau null.`); nutrients[k] = v;
     }
     const nl = ['A', 'B', 'C', 'D'].includes(p.nutriLevel) ? p.nutriLevel : null;
-    return { id: p.id.trim(), brand: p.brand.trim(), name: p.name.trim(), variant: p.variant.trim(), category: p.category, packageSize: Number(p.packageSize), packageUnit: p.packageUnit, servingSize: p.servingSize == null ? null : Number(p.servingSize), servingUnit: p.servingUnit ?? null, servingsPerPackage: p.servingsPerPackage == null ? null : Number(p.servingsPerPackage), nutrients, ingredients: typeof p.ingredients === 'string' ? p.ingredients : '', nutriLevel: nl, sourceNote: typeof p.sourceNote === 'string' ? p.sourceNote : 'Sumber belum dicatat.', status: 'imported', ...(typeof p.visualGroup === 'string' && p.visualGroup ? { visualGroup: p.visualGroup } : {}) };
+    return { id: p.id.trim(), brand: p.brand.trim(), name: p.name.trim(), variant: p.variant.trim(), category: p.category, packageSize: p.packageSize == null ? null : Number(p.packageSize), packageUnit: p.packageUnit ?? null, servingSize: p.servingSize == null ? null : Number(p.servingSize), servingUnit: p.servingUnit ?? null, servingsPerPackage: p.servingsPerPackage == null ? null : Number(p.servingsPerPackage), nutrients, ingredients: typeof p.ingredients === 'string' ? p.ingredients : '', nutriLevel: nl, sourceNote: typeof p.sourceNote === 'string' ? p.sourceNote : 'Sumber belum dicatat.', status: 'imported', ...(typeof p.visualGroup === 'string' && p.visualGroup ? { visualGroup: p.visualGroup } : {}) };
+  }
+  function catatanSah(daftar) {
+    return Array.isArray(daftar) ? daftar.filter(e => e && P.tanggalSah(e.date) && e.nutrients &&
+      typeof e.nutrients === 'object' && !Array.isArray(e.nutrients)) : [];
   }
   async function importFile(file) {
     if (!file) return;
@@ -1505,26 +1760,69 @@
       const parsed = JSON.parse(await file.text());
       const data = Array.isArray(parsed) ? { products: parsed } : parsed;
       if (!data || !Array.isArray(data.products) || !data.products.length) throw new Error('JSON harus berisi daftar produk yang tidak kosong.');
-      const products = data.products.map(validateProduct), ids = new Set();
+      const products = data.products.map((p, i) => validateProduct(p, i, data.katalog_v2 !== undefined)), ids = new Set();
       for (const p of products) { if (ids.has(p.id)) throw new Error(`ID duplikat: ${p.id}`); ids.add(p.id); }
       const katalog = M.periksaCadangan(products, data.katalog_v2, SKEMA.validateProduct);
       const katalogV2 = katalog ?? Object.fromEntries(products.map(p => [p.id, M.migrasiProdukV04(p, todayLocal())]));
-      if (!(await konfirmasi({ judul: `Impor ${products.length} produk?`, teks: 'Katalog saat ini akan diganti. Ekspor dulu bila ingin menyimpan salinannya.', ya: 'Impor & ganti', bahaya: true }))) return;
+      let profilImpor;
+      if (data.profilLokal !== undefined) {
+        const p = data.profilLokal;
+        const isian = p && P.isian({ ...p, kelompokAkg: A.cari(p.kelompokAkg)?.id });
+        if (!isian || !Array.isArray(p.berat)) throw new Error('Profil cadangan tidak valid.');
+        let berat = [];
+        for (const b of p.berat) {
+          if (!b || berat.some(e => e.tanggal === b.tanggal)) throw new Error('Riwayat berat cadangan tidak valid.');
+          berat = P.catatBerat(berat, b.tanggal, b.kg, todayLocal());
+          if (!berat) throw new Error('Riwayat berat cadangan tidak valid.');
+        }
+        if (!Array.isArray(data.consumption) || !Array.isArray(data.belanja) ||
+          catatanSah(data.consumption).length !== data.consumption.length ||
+          B.bersihkan(data.belanja).length !== data.belanja.length) throw new Error('Catatan cadangan tidak valid.');
+        profilImpor = { ...P.ruang(), ...isian, berat, consumption: data.consumption, belanja: data.belanja, keranjang_lama: data.keranjang_lama, focus: data.focus };
+      }
+      const dampak = profilImpor
+        ? `Membuat profil baru “${profilImpor.nama}” dengan ${profilImpor.consumption.length} catatan konsumsi, ${profilImpor.belanja.length} catatan belanja, dan ${profilImpor.berat.length} pengukuran berat.`
+        : 'Catatan ruang Tamu akan diganti. Profil tersimpan tidak berubah.';
+      if (!(await konfirmasi({ judul: `Impor ${products.length} produk?`, teks: `${dampak} Katalog bersama akan diganti. Ekspor dulu bila ingin menyimpan salinannya.`, ya: 'Impor & ganti', bahaya: true }))) return;
+      const lama = penyimpanan.data;
+      const berikut = { ...lama, katalog: { products, katalog_v2: katalogV2, skema_katalog: 2 } };
+      let id = '';
+      if (profilImpor) {
+        id = idProfil();
+        berikut.profil = { ...lama.profil, [id]: { ...profilImpor, skema_belanja: 1, keranjang_lama: profilImpor.keranjang_lama ?? null,
+          focus: N.FOCUS_KEYS.includes(profilImpor.focus) ? profilImpor.focus : 'sugar' } };
+      } else {
+        berikut.tamu = { ...lama.tamu, ...siapkanBelanja(data, products), skema_belanja: 1, consumption: catatanSah(data.consumption),
+          focus: N.FOCUS_KEYS.includes(data.focus) ? data.focus : data.profile ? focusFromLegacyProfile(data.profile) : lama.tamu.focus };
+      }
+      if (!tulisData(berikut)) return;
+      penyimpanan.data = berikut;
       state.products = products;
       state.katalogV2 = katalogV2;
-      if (Array.isArray(data.belanja)) { state.belanja = data.belanja; state.keranjangLama = data.keranjang_lama && typeof data.keranjang_lama === 'object' ? data.keranjang_lama : null; }
-      else muatBelanja({ basket: data.basket });
-      state.consumption = Array.isArray(data.consumption) ? data.consumption.filter(e => e && typeof e === 'object' && typeof e.date === 'string' && e.nutrients && typeof e.nutrients === 'object') : [];
-      if (N.FOCUS_KEYS.includes(data.focus)) state.focus = data.focus; else if (data.profile) state.focus = focusFromLegacyProfile(data.profile);
-      persist(); toast(`${products.length} produk diimpor.`); go('catalog');
+      pindahProfil(id, false);
+      go(id ? 'profil' : 'catalog');
+      if (!id) toast(`${products.length} produk diimpor.`);
     } catch (err) { toast(err.message || 'File tidak dapat dibaca.', 'error'); }
     finally { document.getElementById('import-input').value = ''; }
   }
   function exportData() {
     const data = { application: 'PilahGizi Web', version: VERSION, exportedAt: new Date().toISOString(), products: state.products, skema_katalog: 2, katalog_v2: state.katalogV2, skema_belanja: 1, belanja: state.belanja, ...(state.keranjangLama ? { keranjang_lama: state.keranjangLama } : {}), consumption: state.consumption, focus: state.focus };
+    if (profilAktif) {
+      const { nama, tinggiCm, kelompokAkg, preferensi, kategoriHindari, aktivitas, berat } = ruangAktif();
+      Object.assign(data, { profilLokal: { nama, tinggiCm, kelompokAkg, preferensi, kategoriHindari, aktivitas, berat } });
+    }
     const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
     const a = document.createElement('a'); a.href = url; a.download = `pilahgizi-backup-${todayLocal()}.json`; a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000); toast('Backup JSON dibuat.');
+  }
+  function idProfil() { return crypto.randomUUID?.() || Array.from(crypto.getRandomValues(new Uint32Array(4)), n => n.toString(16)).join('-'); }
+  function nutrienTambahan(p) {
+    const tabel = v2Of(p.id) ? M.keTampilanV04(v2Of(p.id)).tabelDipakai : null;
+    return Object.fromEntries(['fat', 'fiber'].map(key => {
+      const n = tabel?.nilai?.[key];
+      return [key, n?.kualifier === '=' && n.satuan === 'g' && Number.isFinite(n.nilai) &&
+        tabel.takaran_saji?.nilai === p.servingSize && tabel.takaran_saji?.satuan === p.servingUnit ? n.nilai : null];
+    }));
   }
 
   /** Ganti satu entri belanja lewat fungsi murni; hasil null = perubahan ditolak. */
@@ -1555,7 +1853,49 @@
     if (pickEl) { state.scan.selectedId = pickEl.dataset.pick; state.scan.manualPick = true; return render(); }
     const el = e.target.closest('[data-act]'); if (!el || !page.contains(el)) return;
     const act = el.dataset.act, id = el.dataset.id;
-    if (act === 'choose-photo') document.getElementById('photo-input')?.click();
+    if (act === 'tutup-intro' || act === 'mulai-foto') {
+      penyimpanan.data.perangkat.onboardingSelesai = true; persist(); render(); document.getElementById('drop')?.focus();
+      if (act === 'mulai-foto') document.getElementById('photo-input')?.click();
+    }
+    else if (act === 'profil-baru' || act === 'profil-edit') { buatProfil = act === 'profil-baru'; tanggalBeratEdit = ''; go('profil'); }
+    else if (act === 'pilih-profil' || act === 'mode-tamu') {
+      penyimpanan.data.perangkat.onboardingSelesai = true;
+      pindahProfil(act === 'pilih-profil' ? id : ''); buatProfil = false; tanggalBeratEdit = '';
+      if (lanjutPaket && profilAktif) { lanjutPaket = false; go('paket'); }
+      else { lanjutPaket = false; go(act === 'pilih-profil' ? 'daily' : 'scan'); }
+    }
+    else if (act === 'hapus-profil' && profilAktif) {
+      const aktif = profilAktif;
+      konfirmasi({ judul: 'Hapus profil aktif?', teks: 'Catatan konsumsi, belanja, berat dan preferensi profil ini akan dihapus. Katalog dan data tamu tetap ada.', ya: 'Hapus profil', bahaya: true }).then(ok => {
+        if (!ok || aktif !== profilAktif) return;
+        const lama = ruangAktif();
+        delete penyimpanan.data.profil[aktif];
+        if (!pindahProfil('')) { penyimpanan.data.profil[aktif] = lama; pindahProfil(aktif, false); return render(); }
+        if (penyimpanan.memori) delete jejak[aktif];
+        try { const semua = P.bacaObjek(localStorage, P.RIWAYAT); delete semua[aktif]; localStorage.setItem(P.RIWAYAT, JSON.stringify(semua)); } catch { /* penyimpanan tidak tersedia */ }
+        go('masuk');
+      });
+    }
+    else if (act === 'edit-berat') { tanggalBeratEdit = id; render(); page.querySelector('#berat-form [name=kg]')?.focus(); }
+    else if (act === 'hapus-berat' && profilAktif) {
+      konfirmasi({ judul: 'Hapus pengukuran ini?', teks: id, ya: 'Hapus', bahaya: true }).then(ok => {
+        if (ok) { ruangAktif().berat = ruangAktif().berat.filter(b => b.tanggal !== id); tanggalBeratEdit = ''; persist(); render(); }
+      });
+    }
+    else if (act === 'tren') { hariTren = id === '30' && hakAkses().plus ? 30 : 7; render(); page.querySelector(`[data-act="tren"][data-id="${hariTren}"]`)?.focus(); }
+    else if (act === 'tren-berat') { hariBerat = id === '7' ? 7 : 30; render(); page.querySelector(`[data-act="tren-berat"][data-id="${hariBerat}"]`)?.focus(); }
+    else if (act === 'sembunyi-iklan') {
+      ruangAktif().iklanDisembunyikan = { ...ruangAktif().iklanDisembunyikan, [PK.SPONSOR.id]: todayLocal() };
+      persist(); render(); const h = page.querySelector('h1'); h?.setAttribute('tabindex', '-1'); h?.focus({ preventScroll: true });
+    }
+    else if (act === 'keluar-institusi') { setSimulasi('institusi', ''); render(); }
+    else if (act === 'periode-paket') { paketTahunan = id === 'tahun'; render(); page.querySelector(`[data-act="periode-paket"][data-id="${id}"]`)?.focus(); }
+    else if (act === 'akhir-plus' && hakAkses().plus) { setSimulasi('plus', false); render(); }
+    else if (act === 'coba-plus' || (act === 'laporan' && hakAkses().laporan)) {
+      state.sheet = { kind: act === 'coba-plus' ? 'qris' : 'laporan', pemicu: el };
+      renderSheet(); bukaLembar(); sheet.querySelector('input,button')?.focus();
+    }
+    else if (act === 'choose-photo') document.getElementById('photo-input')?.click();
     else if (act === 'clear-photo') { if (state.scan.fileUrl) URL.revokeObjectURL(state.scan.fileUrl); state.scan.fileUrl = null; state.scan.fileName = ''; state.scan.quality = null; state.vision = { status: 'idle', message: '', result: null, timing: null }; render(); }
     else if (act === 'confirm-scan' && byId(state.scan.selectedId)) { catatRiwayat(state.scan.selectedId, 'scan'); go('product', { productId: state.scan.selectedId }); }
     else if (act === 'open-product') { if (state.page === 'catalog') catatRiwayat(id, 'katalog'); go('product', { productId: id }); }
@@ -1614,9 +1954,12 @@
         .then(ok => { const g = state.gallery.local; if (ok && g) { g.references = g.references.filter(r => r.productId !== id); state.research.cv = null; saveLocalGallery(); render(); } });
     }
     else if (act === 'g-clear-unknown') { const g = state.gallery.local; if (g) { g.unknowns = []; state.research.cv = null; saveLocalGallery(); render(); } }
-    else if (act === 'export') exportData();
+    else if (act === 'export') {
+      if (profilAktif) konfirmasi({ judul: 'Ekspor cadangan profil?', teks: `Cadangan memuat “${ruangAktif().nama}”, isian profil dan berat, ${state.consumption.length} catatan konsumsi, ${state.belanja.length} catatan belanja, serta katalog bersama. JSON tidak terenkripsi; simpan di tempat yang hanya kamu bisa akses.`, ya: 'Unduh JSON' }).then(ok => { if (ok) exportData(); });
+      else exportData();
+    }
     else if (act === 'import') document.getElementById('import-input').click();
-    else if (act === 'reset') konfirmasi({ judul: 'Reset ke katalog bawaan?', teks: 'Produk tambahan, catatan belanja, catatan harian, dan riwayat akan dihapus. Ekspor dulu bila ingin menyimpan salinannya.', ya: 'Reset', bahaya: true })
+    else if (act === 'reset') konfirmasi({ judul: 'Reset ke katalog bawaan?', teks: 'Produk tambahan di katalog bersama dan catatan belanja, konsumsi, serta riwayat ruang aktif akan dihapus. Profil lain dan cadangan versi lama tetap ada.', ya: 'Reset', bahaya: true })
       .then(ok => {
         if (!ok) return;
         state.products = copy(produkBawaan); lengkapiKatalogV2(copy(katalogBawaan)); state.belanja = []; state.keranjangLama = null; state.consumption = []; state.riwayat = []; simpanRiwayat(); persist(); toast('Katalog bawaan dikembalikan.'); go('scan');
@@ -1644,8 +1987,9 @@
     else if (t.id === 'r-product') state.research.productId = t.value;
     else if (t.dataset && 'sendok' in t.dataset) { state.varian.gula = t.checked ? 'gram+sendok' : 'gram'; persist(); render(); }
     else if (t.id === 'g-uselocal') { state.gallery.useLocal = t.checked; saveLocalGallery(); render(); }
-    else if (t.id === 'compare-a') { state.compare.a = t.value; state.compare.b = ''; render(); }
+    else if (t.id === 'compare-a') { state.compare.a = t.value; state.compare.b = ''; state.compare.c = ''; state.compare.d = ''; render(); }
     else if (t.id === 'compare-b') { state.compare.b = t.value; render(); }
+    else if ((t.id === 'compare-c' || t.id === 'compare-d') && hakAkses().plus) { state.compare[t.id.at(-1)] = t.value; render(); document.getElementById(t.id)?.focus(); }
     else if (t.id === 'daily-date' && t.value) { state.dailyDate = t.value; render(); }
     else if (t.id === 'belanja-date' && t.value) { state.belanjaDate = t.value; render(); }
     else if (t.dataset && t.dataset.beliTgl && t.value) { if (ubahBelanja(t.dataset.beliTgl, e => B.ubahTanggal(e, t.value))) toast(`Tanggal beli diubah ke ${longDate(t.value)}.`); }
@@ -1653,6 +1997,40 @@
   });
   page.addEventListener('submit', e => {
     if (e.target.id === 'product-form') { e.preventDefault(); saveProduct(); }
+    else if (e.target.id === 'institusi-form') {
+      e.preventDefault();
+      if (!PK.kode(e.target.elements.kode.value)) return toast('Kode tidak dikenali. Coba KAMPUS-DEMO.', 'error');
+      setSimulasi('institusi', PK.KODE); render();
+    }
+    else if (e.target.id === 'profil-form') {
+      e.preventDefault();
+      const f = e.target.elements;
+      const isian = P.isian({ nama: f.nama.value, tinggiCm: f.tinggi.value.trim() ? num(f.tinggi.value) ?? NaN : null,
+        kelompokAkg: A.cari(f.kelompok.value)?.id, aktivitas: f.aktivitas.value, preferensi: f.preferensi.value,
+        kategoriHindari: Array.from(e.target.querySelectorAll('[name=kategori]:checked'), input => input.value) });
+      if (!isian) return toast('Periksa nama dan tinggi badan.', 'error');
+      let tersimpan;
+      if (buatProfil || !profilAktif) {
+        const tanggal = todayLocal(), kg = f.awal.value.trim() ? P.catatBerat([], tanggal, num(f.awal.value), tanggal) : [];
+        if (!kg) return toast('Isi berat badan dengan angka positif.', 'error');
+        const id = idProfil();
+        penyimpanan.data.profil[id] = { ...P.ruang(), ...isian, berat: kg };
+        penyimpanan.data.perangkat.onboardingSelesai = true;
+        tersimpan = pindahProfil(id);
+      } else { Object.assign(ruangAktif(), isian); tersimpan = persist(); }
+      buatProfil = false; render();
+      if (tersimpan) toast(penyimpanan.memori ? 'Profil tersedia untuk sesi ini.' : 'Profil disimpan di perangkat ini.');
+      if (lanjutPaket && profilAktif) { lanjutPaket = false; go('paket'); }
+    }
+    else if (e.target.id === 'berat-form' && profilAktif) {
+      e.preventDefault();
+      const f = e.target.elements, r = ruangAktif(), awal = r.berat, tanggal = f.tanggal.value;
+      const berat = P.catatBerat(awal, tanggal, num(f.kg.value), todayLocal());
+      if (!berat) return toast('Gunakan tanggal yang sah dan berat positif.', 'error');
+      const simpan = () => { r.berat = berat; tanggalBeratEdit = ''; persist(); render(); };
+      if (awal.some(x => x.tanggal === tanggal)) konfirmasi({ judul: 'Ganti pengukuran tanggal ini?', teks: tanggal, ya: 'Ganti' }).then(ok => { if (ok) simpan(); });
+      else simpan();
+    }
   });
   ['dragover', 'dragleave', 'drop'].forEach(type => page.addEventListener(type, e => {
     const z = e.target.closest('#drop'); if (!z) return; e.preventDefault();
@@ -1661,6 +2039,11 @@
   }));
 
   sheet.addEventListener('click', e => {
+    if (e.target.closest('[data-plus-aktif]') && state.sheet?.kind === 'qris') {
+      if (!profilAktif) { lanjutPaket = true; return closeSheet({ lalu: () => go('masuk') }); }
+      setSimulasi('plus', true);
+      return closeSheet({ lalu: render });
+    }
     if (e.target.closest('[data-close]')) return closeSheet();
     const kf = e.target.closest('[data-konfirmasi]');
     if (kf && state.sheet?.kind === 'konfirmasi') return closeSheet({ ya: kf.dataset.konfirmasi === 'ya' });
@@ -1708,32 +2091,38 @@
   });
   sheet.addEventListener('submit', e => {
     e.preventDefault();
+    if (state.sheet?.kind === 'laporan') return unduhLaporan();
     if (state.sheet?.kind === 'belanja') {
       const p = byId(state.sheet.productId), date = document.getElementById('beli-date').value;
-      const entri = B.buatEntri(p, state.sheet.qty, date);
+      const entri = B.buatEntri(p && { ...p, nutrients: { ...p.nutrients, ...nutrienTambahan(p) } }, state.sheet.qty, date);
       if (!entri) return toast('Periksa jumlah dan tanggal beli.', 'error');
-      state.belanja.push(entri); state.belanjaDate = date; persist(); closeSheet();
+      state.belanja.push(entri); state.belanjaDate = date; const tersimpan = persist(); closeSheet();
+      if (!tersimpan) return;
       return toast(`Belanja dicatat: ${entri.qty} × ${p.name}${date === todayLocal() ? ' (hari ini)' : ` (${longDate(date)})`}.`);
     }
     const p = produkSheet(), beli = state.sheet.sumber === 'keranjang' ? belanjaSheet() : null;
     const amount = num(document.getElementById('log-amount').value), date = document.getElementById('log-date').value;
     if (!(amount > 0)) return toast('Isi jumlah yang dikonsumsi.', 'error');
-    const entry = N.makeConsumptionEntry(p, amount, date);
+    const snapshot = !p || beli ? p : { ...p, nutrients: { ...p.nutrients, ...nutrienTambahan(p) } };
+    const entry = N.makeConsumptionEntry(snapshot, amount, date);
     if (!entry) return toast('Tidak dapat menghitung: periksa satuan dan tanggal.', 'error');
     // Catatan konsumsi tetap terpisah dengan snapshot sendiri; belanjaId hanya referensi.
     if (beli) entry.belanjaId = beli.id;
-    state.consumption.push(entry); state.dailyDate = date; persist();
+    for (const key of ['fat', 'fiber']) entry.nutrients[key] = N.forAmount(snapshot, key, amount);
+    state.consumption.push(entry);
+    if (!persist()) { state.consumption.pop(); return; }
+    state.dailyDate = date;
     // Tetap di halaman yang sedang dibuka; Harian bisa dibuka dari tombol di notifikasi.
     closeSheet({ lalu: () => {
       if (state.page === 'daily') { render(); toast(`Tercatat: ${fmt(amount)} ${p.servingUnit} ${p.name}.`); }
-      else toast(`Tercatat: ${fmt(amount)} ${p.servingUnit} ${p.name}.`, '', { aksi: { label: 'Lihat Harian', fn: () => go('daily') }, durasi: 6000 });
+      else toast(`Tercatat: ${fmt(amount)} ${p.servingUnit} ${p.name}.`, '', { aksi: { label: 'Lihat Harian', fn: () => go('daily') }, durasi: 3500 });
     } });
   });
   sheetBackdrop.addEventListener('click', e => { if (e.target === sheetBackdrop) closeSheet(); });
   document.addEventListener('keydown', e => {
     if (!state.sheet) return;
     if (e.key === 'Escape') { e.preventDefault(); closeSheet(); return; }
-    if (state.sheet.kind !== 'log' || e.key !== 'Tab') return;
+    if (e.key !== 'Tab') return;
     const kontrol = Array.from(sheet.querySelectorAll('button:not(:disabled), input:not(:disabled), select:not(:disabled)'))
       .filter(el => el.tabIndex >= 0 && el.getClientRects().length);
     const awal = kontrol[0], akhir = kontrol.at(-1), aktif = document.activeElement;

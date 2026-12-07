@@ -24,11 +24,10 @@
   const FOCUS_KEYS = ['sugar', 'sodium', 'satFat', 'carbs'];
 
   /* Acuan konteks harian untuk dewasa. Bukan target personal.
-     Sumber: Permenkes No. 30 Tahun 2013, Pasal 4 ayat (2): gula > 50 g,
-     natrium > 2000 mg, lemak total > 67 g per orang per hari dikaitkan dengan risiko PTM. */
+     Sumber: Pedoman Gizi Seimbang, Permenkes 41/2014, Lampiran hlm. 36, pesan 5. */
   const DAILY_REFERENCE = {
-    sugar: { value: 50, unit: 'g', source: 'Permenkes 30/2013' },
-    sodium: { value: 2000, unit: 'mg', source: 'Permenkes 30/2013' }
+    sugar: { value: 50, unit: 'g', source: 'Permenkes 41/2014' },
+    sodium: { value: 2000, unit: 'mg', source: 'Permenkes 41/2014' }
   };
 
   function isNum(v) { return v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v)); }

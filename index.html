@@ -6,34 +6,58 @@
   <meta name="theme-color" content="#1c4939" />
   <meta name="description" content="PilahGizi membantu memahami informasi gizi produk kemasan berdasarkan porsi yang benar-benar dikonsumsi." />
   <title>PilahGizi — Pahami sebelum memilih</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
+  <svg class="ikon-defs" aria-hidden="true" width="0" height="0">
+    <symbol id="ikon-scan" viewBox="0 0 24 24"><path d="M3 8V4h4m10 0h4v4m0 8v4h-4m-10 0H3v-4m4-4h10"/></symbol>
+    <symbol id="ikon-catalog" viewBox="0 0 24 24"><path d="M4 5h6v6H4zm10 0h6v6h-6zM4 15h6v5H4zm10 0h6v5h-6z"/></symbol>
+    <symbol id="ikon-compare" viewBox="0 0 24 24"><path d="M3 7h17m-4-4 4 4-4 4m5 6H4m4-4-4 4 4 4"/></symbol>
+    <symbol id="ikon-basket" viewBox="0 0 24 24"><path d="M3 9h18l-2 11H5L3 9zm4 0 3-6m7 6-3-6m-5 9v4m6-4v4"/></symbol>
+    <symbol id="ikon-daily" viewBox="0 0 24 24"><path d="M6 3v4m12-4v4M3 9h18M3 5h18v16H3zm5 10 2 2 5-5"/></symbol>
+    <symbol id="ikon-moon" viewBox="0 0 24 24"><path d="M20 15a8.5 8.5 0 0 1-11-11A8.5 8.5 0 1 0 20 15Z"/></symbol>
+    <symbol id="ikon-sun" viewBox="0 0 24 24"><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2m-2 5a5 5 0 1 1-10 0 5 5 0 0 1 10 0Z"/></symbol>
+    <symbol id="ikon-settings" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16M8 4v4m8 2v4m-5 2v4"/></symbol>
+    <symbol id="ikon-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="ikon-back" viewBox="0 0 24 24"><path d="m10 5-7 7 7 7M3 12h18"/></symbol>
+    <symbol id="ikon-next" viewBox="0 0 24 24"><path d="m14 5 7 7-7 7m7-7H3"/></symbol>
+    <symbol id="ikon-left" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+    <symbol id="ikon-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="ikon-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="ikon-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="ikon-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="ikon-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+    <symbol id="ikon-search" viewBox="0 0 24 24"><path d="M16 16l5 5m-3-10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z"/></symbol>
+    <symbol id="ikon-person" viewBox="0 0 24 24"><path d="M15 8a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM4 21v-1a8 8 0 0 1 16 0v1"/></symbol>
+    <symbol id="ikon-shield" viewBox="0 0 24 24"><path d="M12 3 4 6v5c0 5 4 8 8 10 4-2 8-5 8-10V6l-8-3zm-3 9 2 2 4-4"/></symbol>
+    <symbol id="ikon-downfile" viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M4 15v5h16v-5"/></symbol>
+    <symbol id="ikon-upfile" viewBox="0 0 24 24"><path d="M12 15V3m-4 4 4-4 4 4M4 15v5h16v-5"/></symbol>
+    <symbol id="ikon-flag" viewBox="0 0 24 24"><path d="M12 3 2 21h20L12 3zm0 6v5m0 3v.1"/></symbol>
+    <symbol id="ikon-scale" viewBox="0 0 24 24"><path d="M12 4v16m-7 0h14M5 7h14M5 7l-3 8h6L5 7zm14 0-3 8h6l-3-8z"/></symbol>
+  </svg>
   <header class="topbar">
     <a class="brand" href="#" data-go="scan" aria-label="PilahGizi, kembali ke Scan">
       <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M25.8 5.1C17.5 4.7 9.2 7.3 6 13.1c-2.1 3.8-.6 8.4 3.3 9.8 4.1 1.5 8.6-.8 11.1-4.4 2.6-3.6 4-8.3 5.4-13.4Z"/><path d="M5.1 27c3.6-7.5 8.6-12.5 16.8-17.2"/></svg></span>
       <span class="brand-name">Pilah<span>Gizi</span></span>
     </a>
     <nav class="tabs" aria-label="Navigasi utama">
-      <button class="tab" data-go="scan"><span class="tab-ico" aria-hidden="true">◎</span><span>Scan</span></button>
-      <button class="tab" data-go="catalog"><span class="tab-ico" aria-hidden="true">▤</span><span>Katalog</span></button>
-      <button class="tab" data-go="compare"><span class="tab-ico" aria-hidden="true">⇄</span><span>Bandingkan</span></button>
-      <button class="tab" data-go="basket"><span class="tab-ico" aria-hidden="true">▣</span><span>Keranjang</span><span class="tab-count" id="basket-count" hidden>0</span></button>
-      <button class="tab" data-go="daily"><span class="tab-ico" aria-hidden="true">◷</span><span>Harian</span></button>
+      <button class="tab" data-go="scan"><svg class="ikon tab-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#ikon-scan"/></svg><span>Scan</span></button>
+      <button class="tab" data-go="catalog"><svg class="ikon tab-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#ikon-catalog"/></svg><span>Katalog</span></button>
+      <button class="tab" data-go="compare"><svg class="ikon tab-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#ikon-compare"/></svg><span>Bandingkan</span></button>
+      <button class="tab" data-go="basket"><svg class="ikon tab-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#ikon-basket"/></svg><span>Keranjang</span><span class="tab-count" id="basket-count" hidden>0</span></button>
+      <button class="tab" data-go="daily"><svg class="ikon tab-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#ikon-daily"/></svg><span>Harian</span></button>
     </nav>
     <div class="topbar-right">
-      <button class="icon-btn" id="theme-toggle" aria-label="Ganti tema" title="Ganti tema">☾</button>
-      <button class="icon-btn" data-go="settings" aria-label="Pengaturan" title="Pengaturan">⚙</button>
+      <button class="btn ghost profil-nav" id="profil-nav" data-go="masuk">Masuk</button>
+      <button class="icon-btn" id="theme-toggle" aria-label="Ganti tema" title="Ganti tema"><svg class="ikon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ikon-moon"/></svg></button>
+      <button class="icon-btn" data-go="settings" aria-label="Pengaturan" title="Pengaturan"><svg class="ikon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ikon-settings"/></svg></button>
     </div>
   </header>
 
   <main id="page" class="page" aria-live="polite"></main>
 
   <footer class="footer">
-    <span>PilahGizi v0.5.2 · prototipe</span>
+    <span>PilahGizi v0.6.0 · prototipe</span>
     <span>Katalog bawaan bersumber dari label kemasan · Informasi edukatif, bukan diagnosis</span>
   </footer>
 
@@ -58,6 +82,10 @@
   <script src="consistency-check.js"></script>
   <script src="recognition.js"></script>
   <script src="vision.js"></script>
+  <script src="profil.js"></script>
+  <script src="acuan-gizi.js"></script>
+  <script src="ringkasan-harian.js"></script>
+  <script src="paket.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

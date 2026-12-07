@@ -6,6 +6,8 @@ Katalog bawaan berisi **8 produk dari label kemasan fisik**, difoto pada 7 Desem
 
 **Pemula? Mulai dari [`PANDUAN.md`](PANDUAN.md)**: coba di laptop, online di Vercel, dan daftarkan foto referensi.
 
+**Baru di v0.6:** profil perangkat opsional, riwayat berat, Harian dengan acuan kelompok dan grafik, serta contoh paket Plus dan distribusi institusi. Scan, hitungan per porsi, dan semua peringatan label tetap gratis. Tidak ada akun cloud, pembayaran sungguhan, iklan jaringan, atau sinkronisasi.
+
 ## Menjalankan
 
 ```bash
@@ -19,7 +21,10 @@ Buka `http://localhost:8000`. Pakai `serve.py`, bukan `python -m http.server`, k
 
 1. Buka **Scan** dan pilih **Ambil atau unggah foto**. Tanpa galeri referensi, pilih produk secara manual: cari **ABC** di bawah panel foto, pilih Minuman Buah Mangga 250 ml, lalu konfirmasi.
 2. Di Produk, ubah **1 sajian** ke **1 kemasan**: gula berubah dari **18 g per 200 ml** menjadi **estimasi 22,5 g per 250 ml**. Buka tabel gizi label dan **Sumber data** untuk melihat basis angkanya.
-3. Catat konsumsi dan buka **Harian**. Bandingkan kemudian dengan **Buavita Mangga**; centang hanya berlaku pada basis **Per 100 ml**.
+3. Catat konsumsi dan buka **Harian**. Jika ingin mencoba acuan kelompok, pilih **Masuk → Buat profil**, lalu buat satu catatan konsumsi di profil itu; catatan tamu tetap terpisah. Bandingkan dengan **Buavita Mangga**; centang hanya berlaku pada basis **Per 100 ml**.
+4. Opsional: dari menu profil buka **Lihat paket → Coba Plus demo → Aktifkan Plus demo** untuk mencoba empat produk, tren 30 hari, dan ekspor CSV. Tutup simulasi untuk kembali ke Gratis. Kode institusi contoh: `KAMPUS-DEMO`.
+
+**Data versi lama:** v0.6 membaca `pilahgizi_v3` sekali untuk ruang Tamu dan menyimpan perubahan berikutnya hanya di `pilahgizi_v4`. Beralih kembali ke versi lama membuka salinan v3 asli, bukan perubahan yang dibuat di v0.6. Ekspor cadangan v0.6 terlebih dahulu jika akan berganti versi/browser; berkas JSON tidak terenkripsi.
 
 Daftarkan foto referensi di **Mode Peneliti** untuk mengaktifkan saran identitas produk di perangkat ini. Pengguna tetap perlu mengonfirmasi. Akurasi pada foto produk fisik belum diukur; aplikasi tidak menebak nilai gizi.
 
