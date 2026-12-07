@@ -1,5 +1,10 @@
 # Changelog
 
+## Akun opsional, Profil, dan Mode Demo
+- Masuk dan daftar lewat email Supabase, termasuk konfirmasi email, pengaturan ulang kata sandi, dan keluar. Scan dan Katalog tetap tersedia untuk tamu.
+- Profil opsional untuk tinggi, berat terkini, aktivitas, kelompok AKG dewasa dan bahan yang dihindari. Pilih **Isi nanti** atau buka lagi dari **Profil**. Nilai profil tidak mengubah hitungan gizi.
+- Mode Demo memakai data contoh di memori. Mode Peneliti memeriksa peran profil; foto tetap diproses di perangkat.
+
 ## Pembaruan galeri pengenal
 - Galeri bawaan diperbarui menjadi 177 referensi untuk delapan produk. Hasil validasi tetap berasal dari satu sesi; konfirmasi identitas tetap wajib.
 - Nama yang ditampilkan memuat merek, termasuk di kandidat Scan, konfirmasi, pencarian, catatan, dan gambar perbandingan. ID dan transkripsi label tidak berubah.

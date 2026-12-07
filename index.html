@@ -25,12 +25,15 @@
       <button class="tab" data-go="daily"><span class="tab-ico" aria-hidden="true">◷</span><span>Harian</span></button>
     </nav>
     <div class="topbar-right">
+      <button class="akun-nav" id="akun-nav" data-go="masuk">Masuk</button>
       <button class="icon-btn" id="theme-toggle" aria-label="Ganti tema" title="Ganti tema">☾</button>
       <button class="icon-btn" data-go="settings" aria-label="Pengaturan" title="Pengaturan">⚙</button>
     </div>
   </header>
 
   <main id="page" class="page" aria-live="polite"></main>
+
+  <dialog class="akun-dialog" id="profil-dialog" aria-labelledby="profil-dialog-title"></dialog>
 
   <footer class="footer">
     <span>PilahGizi v0.5.2 · prototipe</span>
@@ -58,6 +61,10 @@
   <script src="consistency-check.js"></script>
   <script src="recognition.js"></script>
   <script src="vision.js"></script>
+  <script src="vendor/supabase/supabase.js"></script>
+  <script src="supabase-config.js"></script>
+  <script src="akun.js"></script>
+  <script src="akun-ui.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
