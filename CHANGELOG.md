@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.7.0 — Lorong Toko
+- Putaran 4: Pilihan serupa memakai klasifikasi bawaan berdasarkan ID atau jenis opsional dari form katalog, bukan kata dalam nama. Kartu muncul setelah angka porsi hanya bila ada pembanding sejenis. Bandingkan dari Produk membuka Scan kedua dengan konfirmasi. Tentang & Metodologi menjelaskan sumber, formula, privasi, dan batasan.
+- Putaran 3: setelah identitas dikonfirmasi di Scan, angka Pilihan serupa tampil di awal Produk. Galeri kosong menawarkan panduan delapan produk dengan progres foto; Bagikan produk membawa produk dan porsi pada tautan. Skrip lokal dimuat paralel tanpa memblokir parser; uji browser menambah audit axe.
+- Putaran 2: filter kemasan multi-sajian, ulasan lima tebakan, dan pemilih nutrien Tren Harian. Kuis membandingkan sendok teh dan memakai sumber yang terbaca; demo menampilkan empat catatan hari ini dan tur bertahap. Tampilan status offline, Kilas Mingguan, pilihan porsi, dan notifikasi diperjelas.
+- Produk menjelaskan beda sajian dan isi kemasan, mempratinjau porsi terhadap catatan dan acuan GGL, membandingkan angka serupa, serta menonjolkan peringatan tercetak.
+- Katalog membuka Tebak Gula dan edukasi Nutri-Level tanpa menghitung nilai produk. Harian menambah Kilas Mingguan dan tonggak yang bisa disembunyikan.
+- Katalog dan halaman inti tersedia offline setelah cache disiapkan. Pengaturan menambah mode teks besar; pencarian cepat mencakup produk, halaman, dan kamus.
+- Demo Reviewer memakai profil data contoh terpisah. Kartu bahan dan Kilas Mingguan dapat dibagikan sebagai PNG; Plus demo menambah cetak Harian.
+
 ## v0.6.0 — profil perangkat dan Harian
 - Sambutan di atas Scan saat pertama berkunjung, ikon SVG, dan satu notifikasi per halaman. Ringkasan profil, pilihan bahan, kartu Paket dan cincin Harian diperjelas; IMT hanya angka, bukan interpretasi. Harga tahunan adalah ilustrasi simulasi.
 - Cara mulai dalam tiga langkah tanpa menggeser foto dari posisi pertama di Scan. Profil opsional dengan nama panggilan, tinggi, dan riwayat berat; mode tamu tetap bisa membaca label dan mencatat.

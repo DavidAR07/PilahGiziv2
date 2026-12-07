@@ -12,11 +12,19 @@
   const UX = window.PGUx;
   const SKEMA = window.PGCatalogSchema, PEMECAH = window.PGIngredientParser, KAMUS = window.PGKamus, KONSIST = window.PGConsistency;
   const META = N.NUTRIENTS;
-  const VERSION = '0.6.0';
+  const VERSION = '0.7.0';
+  const UJI_RILIS = Object.freeze({ unit: 241, browser: 63, audit: 68 });
   const P = window.PGProfil, A = window.PGAcuan, H = window.PGHarian, PK = window.PGPaket;
+  const L = window.PGLorong;
   const storageApp = { getItem: key => localStorage.getItem(key), setItem: (key, raw) => localStorage.setItem(key, raw) };
   let penyimpanan, profilAktif = '', jejak = {};
   let institusiTamu = '', hariTren = 7, hariBerat = 30, lanjutPaket = false;
+  let nutrienTren = '';
+  const opsiTren = [...new Set(['sugar', 'sodium', 'energy', 'fat', ...N.FOCUS_KEYS])];
+  let fokusLorong = null;
+  let rondeGula = [], nomorGula = 0, tebakanGula = [], skorTerbaik = 0;
+  let offline = 'menyiapkan', tawaranInstal;
+  let asalDemo = '', langkahDemo = 0;
   const ruangAktif = () => profilAktif ? penyimpanan.data.profil[profilAktif] : penyimpanan.data.tamu;
   /* Katalog contoh label asli (Mode Peneliti): disimpan TERPISAH dari katalog utama, tidak pernah ikut
      keranjang, catatan, bandingkan, alternatif, atau galeri. */
@@ -49,9 +57,9 @@
 
   const state = {
     page: 'scan', products: [], katalogV2: {}, contoh: null, belanja: [], keranjangLama: null, consumption: [], focus: 'sugar', theme: 'light',
-    scan: { fileUrl: null, fileName: '', quality: null, query: '', selectedId: '' },
+    scan: drafScan(), scanBandingkan: drafScan(),
     productId: '', portion: { mode: 'package', custom: '' },
-    catalog: { q: '', cat: 'Semua' },
+    catalog: { q: '', cat: 'Semua', multiSajian: false },
     compare: { a: '', b: '', basis: '100', dari: '' },
     dailyDate: todayLocal(), belanjaDate: todayLocal(), sheet: null, riwayat: [],
     /* Varian tampilan (v0.5.1): disiapkan untuk uji A/B Mode Uji Pengguna (v0.8). gula: 'gram' (bawaan) | 'gram+sendok'. */
@@ -212,7 +220,7 @@
         state.consumption = catatanSah(s.consumption);
         state.focus = legacy ? focusFromLegacyProfile(s.profile) : N.FOCUS_KEYS.includes(s.focus) ? s.focus : 'sugar';
         state.theme = s.theme === 'dark' ? 'dark' : 'light';
-        state.varian = { gula: SDT.varianSah(s.varian_tampilan?.gula) };
+        state.varian = { gula: SDT.varianSah(s.varian_tampilan?.gula), teksBesar: s.varian_tampilan?.teksBesar === true };
         pindahBelanja = muatBelanja(s);
         migrated = legacy;
       } else state.products = copy(produkBawaan);
@@ -239,7 +247,7 @@
       tabelBuavita.sajian_per_kemasan = null;
     }
     try { lengkapiKatalogV2(catatanV2); } catch { state.katalogV2 = catatanV2; }
-    applyTheme(state.theme); persist();
+    applyTheme(state.theme); terapkanTeksBesar(); persist();
     if (migrated) toast('Data versi lama dipindahkan. Profil kondisi kesehatan tidak lagi disimpan; fokus nutrien dipertahankan.');
     if (pindahBelanja) toast(`Keranjang lama dipindahkan ke catatan belanja hari ini (${pindahBelanja} entri, tanggal beli tidak diketahui).`);
   }
@@ -297,20 +305,47 @@
     const b = document.getElementById('theme-toggle'); b.innerHTML = ikon(state.theme === 'dark' ? 'sun' : 'moon');
     document.querySelector('meta[name="theme-color"]').content = state.theme === 'dark' ? '#111914' : '#1c4939';
   }
+  function terapkanTeksBesar() {
+    document.documentElement.dataset.teksBesar = state.varian.teksBesar ? 'ya' : 'tidak';
+  }
+  function tandaOffline() {
+    const label = { siap: 'Siap offline', menyiapkan: 'Menyiapkan akses offline', gagal: 'Belum siap offline' }[offline];
+    return `${ikon(offline === 'siap' ? 'check' : offline === 'gagal' ? 'flag' : 'downfile')}${label}`;
+  }
+  function statusOffline(status) {
+    offline = status;
+    for (const id of ['status-offline', 'status-offline-pengaturan']) {
+      const el = document.getElementById(id);
+      if (el) el.innerHTML = tandaOffline();
+    }
+  }
+  function periksaOffline() {
+    const worker = navigator.serviceWorker.controller;
+    if (!worker) return;
+    statusOffline('menyiapkan');
+    const saluran = new MessageChannel();
+    const timeout = setTimeout(() => { saluran.port1.close(); if (worker === navigator.serviceWorker.controller) statusOffline('gagal'); }, 5000);
+    saluran.port1.onmessage = e => {
+      clearTimeout(timeout); saluran.port1.close();
+      if (worker === navigator.serviceWorker.controller) statusOffline(e.data === true ? 'siap' : 'gagal');
+    };
+    worker.postMessage('periksa-offline', [saluran.port2]);
+  }
 
   /* ---------- navigasi (v0.5.2) ----------
      Logika murni ada di navigasi.js. Setiap entri history.state menyimpan halaman + keadaan yang dipulihkan saat
      Kembali (porsi, pasangan Bandingkan, posisi gulir, bagian lipat yang terbuka). Keadaan Scan (foto, kandidat,
      kata kunci) dan kata kunci Katalog tetap di memori sehingga tidak hilang saat berpindah halaman.
      Lembar (sheet) yang terbuka punya entri sendiri: tombol back browser menutup lembar, bukan pindah halaman. */
-  const TABS = { scan: 'scan', product: 'scan', catalog: 'catalog', compare: 'compare', basket: 'basket', daily: 'daily', settings: 'settings', research: 'settings' };
+  const TABS = { scan: 'scan', product: 'scan', catalog: 'catalog', compare: 'compare', basket: 'basket', daily: 'daily', settings: 'settings', research: 'settings', 'tebak-gula': 'catalog', 'nutri-level': 'catalog', 'scan-bandingkan': 'compare', metodologi: 'settings' };
   let navIdx = 0;               // idx entri riwayat saat ini (0 = entri pertama di situs ini)
   let tabProduk = 'catalog';    // tab yang menyala di halaman produk = tab asal (Scan/Katalog/…); link langsung → Katalog
+  let produkDikonfirmasi = false;
   let lembarDiRiwayat = false;  // lembar terbuka punya entri riwayat sendiri
   let abaikanPop = 0;           // popstate yang dipicu history.back() milik aplikasi sendiri (menutup lembar)
   let setelahPop = null;        // dijalankan setelah popstate tersebut tiba
   function lokasiKini() {
-    return { page: state.page, productId: state.page === 'product' ? state.productId : undefined, dari: state.page === 'compare' ? state.compare.dari || undefined : undefined };
+    return { page: state.page, productId: state.page === 'product' ? state.productId : undefined, dari: state.page === 'compare' ? state.compare.dari || undefined : state.page === 'scan-bandingkan' ? state.scanBandingkan.dari : undefined };
   }
   function scrollKini() { return Math.max(0, Math.round(window.scrollY || window.pageYOffset || 0)); }
   function lipatKini() { return [...page.querySelectorAll('details')].map(d => !!d.open); }
@@ -318,8 +353,9 @@
     const lipat = lipatKini();
     return NAV.entri(lokasiKini(), navIdx, {
       portion: state.page === 'product' ? copy(state.portion) : undefined,
-      compare: state.page === 'compare' ? { a: state.compare.a, b: state.compare.b, c: state.compare.c, d: state.compare.d, basis: state.compare.basis } : undefined,
+      compare: state.page === 'compare' ? { ...state.compare } : undefined,
       tab: state.page === 'product' ? tabProduk : undefined,
+      dikonfirmasi: state.page === 'product' && produkDikonfirmasi ? true : undefined,
       scroll: scrollKini(), lipat: lipat.some(Boolean) ? lipat : undefined, ...tambahan
     });
   }
@@ -330,19 +366,25 @@
   function go(pageName, opts = {}) {
     if (state.sheet) closeSheet({ tanpaRiwayat: true });
     const sebelum = lokasiKini();
-    const tujuan = { page: pageName, productId: pageName === 'product' ? opts.productId || state.productId : undefined, dari: pageName === 'compare' ? opts.dari || undefined : undefined };
+    const tujuan = { page: pageName, productId: pageName === 'product' ? opts.productId || state.productId : undefined, dari: ['compare', 'scan-bandingkan'].includes(pageName) ? opts.dari || undefined : undefined };
     const sama = NAV.samaLokasi(sebelum, tujuan);
     if (!sama) bersihkanToast();
     // Simpan keadaan halaman lama (porsi, gulir, …) SEBELUM state diubah ke halaman tujuan.
     if (!opts.replace && !sama) simpanEntriKini();
     if (opts.productId) { state.productId = opts.productId; state.portion = { mode: 'package', custom: '' }; }
-    if (pageName === 'compare') state.compare.dari = opts.dari || '';
+    if (pageName === 'compare') {
+      state.compare.dari = opts.dari || '';
+      state.compare.nutrien = N.FOCUS_KEYS.includes(opts.nutrien) ? opts.nutrien : '';
+    }
+    if (pageName === 'scan-bandingkan') siapkanScanBandingkan(tujuan.dari);
     if (pageName === 'product' && sebelum.page !== 'product') tabProduk = TABS[sebelum.page] && sebelum.page !== 'research' ? TABS[sebelum.page] : 'catalog';
+    produkDikonfirmasi = pageName === 'product' && opts.dikonfirmasi === true;
     state.page = pageName;
     if (!opts.replace && sama) { render(); window.scrollTo({ top: 0 }); return; }
     try {
-      if (opts.replace) history.replaceState(NAV.entri(tujuan, navIdx), '', NAV.hashDari(tujuan));
-      else { navIdx += 1; history.pushState(NAV.entri(tujuan, navIdx), '', NAV.hashDari(tujuan)); }
+      const tambahan = pageName === 'compare' ? { compare: { ...state.compare } } : produkDikonfirmasi ? { dikonfirmasi: true, tab: tabProduk } : {};
+      if (opts.replace) history.replaceState(NAV.entri(tujuan, navIdx, tambahan), '', NAV.hashDari(tujuan));
+      else { navIdx += 1; history.pushState(NAV.entri(tujuan, navIdx, tambahan), '', NAV.hashDari(tujuan)); }
     } catch { /* riwayat tidak tersedia; tetap tampilkan halaman */ }
     render(); window.scrollTo({ top: 0 });
   }
@@ -357,8 +399,14 @@
   }
   function readHash() {
     const lok = NAV.bacaHash(location.hash);
-    if (lok.page === 'product' && byIdSemua(lok.productId)) { state.page = 'product'; if (state.productId !== lok.productId) { state.productId = lok.productId; state.portion = { mode: 'package', custom: '' }; } }
-    else { state.page = lok.page === 'product' ? 'scan' : lok.page; if (state.page === 'compare') state.compare.dari = ''; }
+    produkDikonfirmasi = false;
+    if (lok.page === 'product' && byIdSemua(lok.productId)) {
+      const produkBaru = state.productId !== lok.productId;
+      state.page = 'product'; state.productId = lok.productId;
+      if (lok.portion || produkBaru) state.portion = lok.portion || { mode: 'package', custom: '' };
+    }
+    else if (lok.page === 'scan-bandingkan' && byId(lok.dari)) { siapkanScanBandingkan(lok.dari); state.page = lok.page; }
+    else { state.page = ['product', 'scan-bandingkan'].includes(lok.page) ? 'scan' : lok.page; if (state.page === 'compare') { state.compare.dari = ''; state.compare.nutrien = ''; } }
   }
   function pulihkanTampilan(st) {
     const lipat = Array.isArray(st.lipat) ? st.lipat : null;
@@ -371,17 +419,20 @@
   /** Terapkan entri riwayat (back/forward, atau muat ulang). Entri tanpa state (hash diketik manual) → baca hash. */
   function terapkanEntri(st) {
     if (!NAV.samaLokasi(lokasiKini(), NAV.sah(st) ? NAV.lokasiDari(st) : NAV.bacaHash(location.hash))) bersihkanToast();
-    if (NAV.sah(st) && (st.page !== 'product' || byIdSemua(st.productId))) {
+    if (NAV.sah(st) && (st.page !== 'product' || byIdSemua(st.productId)) && (st.page !== 'scan-bandingkan' || byId(st.dari))) {
       navIdx = st.idx;
       state.page = st.page;
+      if (st.page === 'scan-bandingkan') siapkanScanBandingkan(st.dari);
       if (st.page === 'product') {
         state.productId = st.productId;
         const m = st.portion && ['serving', 'half', 'package', 'custom'].includes(st.portion.mode) ? st.portion.mode : 'package';
         state.portion = { mode: m, custom: st.portion && typeof st.portion.custom === 'string' ? st.portion.custom : '' };
         if (typeof st.tab === 'string' && st.tab) tabProduk = st.tab;
+        produkDikonfirmasi = st.dikonfirmasi === true;
       }
       if (st.page === 'compare') {
         state.compare.dari = st.dari || '';
+        state.compare.nutrien = N.FOCUS_KEYS.includes(st.compare?.nutrien) ? st.compare.nutrien : '';
         if (st.compare) { for (const k of ['a', 'b', 'c', 'd']) if (byId(st.compare[k])) state.compare[k] = st.compare[k]; if (['package', 'serving', '100'].includes(st.compare.basis)) state.compare.basis = st.compare.basis; }
       }
       if (st.lembar) { try { history.replaceState({ ...st, lembar: undefined }, ''); } catch { /* abaikan */ } }
@@ -390,7 +441,7 @@
     }
     readHash();
     navIdx += 1;
-    try { history.replaceState(NAV.entri(lokasiKini(), navIdx), ''); } catch { /* abaikan */ }
+    try { history.replaceState(NAV.entri(lokasiKini(), navIdx, { portion: state.page === 'product' ? copy(state.portion) : undefined }), ''); } catch { /* abaikan */ }
     render(); window.scrollTo({ top: 0 });
   }
   window.addEventListener('popstate', e => {
@@ -415,12 +466,12 @@
       if (kini) t.setAttribute('aria-current', 'page');
       else t.removeAttribute('aria-current');
     });
-    const views = { scan: renderScan, product: renderProduct, catalog: renderCatalog, compare: renderCompare, basket: renderBasket, daily: renderDaily, settings: renderSettings, research: renderResearch, masuk: renderMasuk, profil: renderProfil, paket: renderPaket, gabung: renderGabung, privasi: renderPrivasi };
+    const views = { scan: renderScan, product: renderProduct, catalog: renderCatalog, compare: renderCompare, basket: renderBasket, daily: renderDaily, settings: renderSettings, research: renderResearch, masuk: renderMasuk, profil: renderProfil, paket: renderPaket, gabung: renderGabung, privasi: renderPrivasi, 'tebak-gula': renderTebakGula, 'nutri-level': renderNutriLevel, 'scan-bandingkan': renderScan, metodologi: renderMetodologi };
     // Kolom teks yang sedang diketik tetap fokus (dan kursornya tetap) setelah render ulang, mis. saat hasil model tiba.
     const a = document.activeElement;
     const fokus = a && a.id && typeof a.tagName === 'string' && /^(INPUT|TEXTAREA)$/.test(a.tagName) && page.contains(a) ? { id: a.id, s: a.selectionStart, e: a.selectionEnd } : null;
     const pemberitahuan = penyimpanan.memori ? '<p class="card" role="status">Penyimpanan diblokir. Perubahan hanya tersedia sampai halaman dimuat ulang atau ditutup.</p>' : '';
-    page.innerHTML = pemberitahuan + backMarkup() + (views[state.page] || renderScan)() + sponsorMarkup();
+    page.innerHTML = pemberitahuan + backMarkup() + (ruangAktif().demoReviewer ? demoMarkup() : '') + (views[state.page] || renderScan)() + sponsorMarkup();
     const tombolProfil = document.getElementById('profil-nav');
     tombolProfil.textContent = profilAktif ? P.inisial(ruangAktif().nama) : 'Masuk';
     tombolProfil.setAttribute('aria-label', profilAktif ? `Pilih profil; aktif: ${ruangAktif().nama}` : 'Masuk');
@@ -428,7 +479,7 @@
       const b = document.getElementById(fokus.id);
       if (b && b !== a && b.focus) { b.focus({ preventScroll: true }); try { if (fokus.s !== null && fokus.s !== undefined) b.setSelectionRange(fokus.s, fokus.e); } catch { /* jenis input tanpa seleksi */ } }
     }
-    document.title = `${{ scan: 'Scan', product: byIdSemua(state.productId)?.name || 'Produk', catalog: 'Katalog', compare: 'Bandingkan', basket: 'Keranjang', daily: 'Harian', settings: 'Pengaturan', research: 'Mode peneliti', masuk: 'Masuk', profil: 'Profil', paket: 'Paket', gabung: 'Gabung institusi', privasi: 'Privasi' }[state.page]} — PilahGizi`;
+    document.title = `${{ scan: 'Scan', product: byIdSemua(state.productId)?.name || 'Produk', catalog: 'Katalog', compare: 'Bandingkan', basket: 'Keranjang', daily: 'Harian', settings: 'Pengaturan', research: 'Mode peneliti', masuk: 'Masuk', profil: 'Profil', paket: 'Paket', gabung: 'Gabung institusi', privasi: 'Privasi', 'tebak-gula': 'Tebak Gula', 'nutri-level': 'Kenali Nutri-Level', 'scan-bandingkan': 'Foto produk kedua', metodologi: 'Tentang & Metodologi' }[state.page]} — PilahGizi`;
   }
   function head(title, sub = '', action = '') {
     return `<div class="head"><div><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div>${action}</div>`;
@@ -456,6 +507,7 @@
     bersihkanToast();
     kosongkanScan(true);
     hariTren = 7;
+    nutrienTren = '';
     hariBerat = 30;
     muatRiwayat();
     simpanSesi();
@@ -469,7 +521,46 @@
       <small>${ikon('shield')} Profil tidak tersinkron. Orang lain yang memakai browser ini dapat melihatnya.</small></section>
       <section class="card profil-panel"><h2>Profil tersimpan</h2>${daftar ? `<div class="pg-profile-grid">${daftar}</div>` : empty('person', 'Belum ada profil', 'Buat satu profil untuk menyimpan catatan konsumsi, berat, dan preferensimu.')}
       ${profilAktif ? '<button class="text-btn" data-act="profil-edit">Edit profil aktif</button>' : ''}</section>
-      <section class="card profil-links"><button class="btn ghost" data-go="paket">Lihat paket</button><button class="btn ghost" data-go="privasi">Privasi dan data</button></section>`;
+      <section class="card profil-links"><button class="btn ghost" data-go="paket">Lihat paket</button><button class="btn ghost" data-go="privasi">Privasi dan data</button><button class="btn ghost" data-act="demo-mulai">Mode Demo Reviewer</button></section>`;
+  }
+  const demoTahap = [
+    ['Buka label ABC Mangga', 'Lihat bagaimana 18 g per sajian menjadi estimasi untuk satu kemasan.'],
+    ['Lihat Kilas Mingguan', 'Kenali perbedaan antara gula tercatat dan data yang tidak tersedia.'],
+    ['Coba Tebak Gula', 'Tebak gula dari lima kemasan, lalu lihat basis dan sumber angkanya.']
+  ];
+  function demoMarkup() {
+    const tahap = demoTahap[langkahDemo];
+    return `<aside class="card lorong-demo"><span class="pg-kicker">TUR 3 LANGKAH</span><h2>Demo Reviewer · data contoh</h2>
+      <ol class="demo-stepper" aria-label="Kemajuan tur">${['Baca label', 'Lihat catatan', 'Main kuis'].map((nama, i) => `<li ${i === langkahDemo ? 'aria-current="step"' : ''}><span>${i < langkahDemo ? ikon('check') : i + 1}</span>${nama}${i < langkahDemo ? '<small>Selesai</small>' : ''}</li>`).join('')}</ol>
+      ${tahap ? `<p>${tahap[1]}</p><button class="btn primary" data-act="demo-lanjut">${tahap[0]}</button>` : '<p>Tur selesai. Kamu masih memakai profil data contoh.</p>'}
+      <button class="btn ghost" data-act="demo-reset">Reset dan keluar dari demo</button></aside>`;
+  }
+  function mulaiDemo() {
+    const data = penyimpanan.data;
+    const bentuk = Object.entries(data.profil).find(([, p]) => p.demoReviewer === true);
+    if (bentuk?.[0] === profilAktif) { langkahDemo = 0; return render(); }
+    const id = bentuk?.[0] || idProfil();
+    const contoh = { ...P.ruang(), nama: 'Demo Reviewer', demoReviewer: true, kelompokAkg: '0-1',
+      consumption: L.mingguDemo(produkBawaan.map(p => snapshotGizi(p, katalogBawaan[p.id])),
+        [-6, -5, -4, -3, -2, 0].map(n => shiftDate(todayLocal(), n))) };
+    if (!bentuk) {
+      const berikut = { ...data, profil: { ...data.profil, [id]: contoh } };
+      if (!tulisData(berikut)) return;
+      penyimpanan.data = berikut;
+    }
+    asalDemo = profilAktif; langkahDemo = 0; pindahProfil(id, false); go('daily');
+  }
+  function resetDemo() {
+    const data = penyimpanan.data, id = profilAktif;
+    if (!data.profil[id]?.demoReviewer) return;
+    const profil = { ...data.profil }; delete profil[id];
+    const berikut = { ...data, profil };
+    if (!tulisData(berikut)) return;
+    penyimpanan.data = berikut;
+    delete jejak[id];
+    try { const semua = P.bacaObjek(localStorage, P.RIWAYAT); delete semua[id]; localStorage.setItem(P.RIWAYAT, JSON.stringify(semua)); } catch { /* mode memori */ }
+    pindahProfil(Object.hasOwn(profil, asalDemo) ? asalDemo : '', false);
+    go('masuk');
   }
   let buatProfil = false, tanggalBeratEdit = '';
   function renderProfil() {
@@ -495,7 +586,7 @@
         <small class="muted">Pisahkan bahan lain dengan koma. Selalu periksa label kemasan, meski tidak ada tanda.</small>
         ${!p.nama ? '<label>Berat awal (kg), opsional<input class="input" name="awal" inputmode="decimal"></label>' : ''}
         <button class="btn primary">Simpan profil</button>
-      </form>${p.nama ? '<button class="text-btn danger" data-act="hapus-profil">Hapus profil</button>' : ''}
+      </form>${p.nama ? '<button class="btn ghost" data-act="hindari-bagikan">Bagikan kartu bahan yang kuhindari</button><button class="text-btn danger" data-act="hapus-profil">Hapus profil</button>' : ''}
       </section><section class="card profil-panel"><h2>Riwayat berat badan</h2>
       ${p.nama ? `${terbaru ? `<p class="pg-jumbo">${fmt(terbaru.kg)} <small>kg</small></p><p class="muted">Terakhir dicatat ${esc(terbaru.tanggal)}</p>` : '<p class="muted">Belum ada pengukuran.</p>'}
         <div class="row">${[7, 30].map(h => `<button class="btn ghost" data-act="tren-berat" data-id="${h}" aria-pressed="${hariBerat === h}">${h} hari</button>`).join('')}</div>
@@ -570,7 +661,24 @@
   const R = window.PGRecognition;
   const GALLERY_KEY = 'pilahgizi_gallery_local_v1';
   state.gallery = { shipped: null, local: null, useLocal: true, shippedNote: '' };
-  state.vision = { status: 'idle', message: '', result: null, timing: null };
+  function visiKosong() { return { status: 'idle', message: '', result: null, timing: null }; }
+  function drafScan(dari = '') {
+    return { dari, fileUrl: null, fileName: '', quality: null, query: '', selectedId: '', manualPick: false, vision: visiKosong() };
+  }
+  function scanAktif() { return state.page === 'scan-bandingkan' ? state.scanBandingkan : state.scan; }
+  function sedangScan(s) { return ['scan', 'scan-bandingkan'].includes(state.page) && scanAktif() === s; }
+  function siapkanScanBandingkan(id, baru = false) {
+    if (!baru && state.scanBandingkan.dari === id) return;
+    if (state.scanBandingkan.fileUrl) URL.revokeObjectURL(state.scanBandingkan.fileUrl);
+    state.scanBandingkan.fileUrl = null;
+    state.scanBandingkan = drafScan(id);
+  }
+  function kandidatScan(p, s = scanAktif()) {
+    if (!p) return false;
+    if (!s.dari) return true;
+    const asal = byId(s.dari);
+    return !!asal && p.id !== asal.id && unit(p) === unit(asal);
+  }
   state.research = { productId: '', unitId: 'kemasan-1', sessionId: todayLocal(), busy: false, progress: '', cv: null, suggestion: null, lastTiming: null };
 
   function loadLocalGallery() {
@@ -609,30 +717,31 @@
   }
   async function runRecognition(file) {
     const ag = activeGallery(); if (!ag || !window.PGVision) return;
-    const token = state.scan.fileUrl;
+    const s = scanAktif(), token = s.fileUrl;
     // Status/progres hanya mengganti kotak ML (#ml-area), bukan seluruh halaman: kolom pencarian tidak terganggu.
-    const setMsg = (msg, progres = null) => { if (state.scan.fileUrl !== token) return; state.vision.message = msg; state.vision.progres = progres; if (state.page === 'scan') perbaruiMl(); };
-    state.vision = { status: 'loading', message: 'Menyiapkan…', progres: null, result: null, timing: null };
-    if (state.page === 'scan') render();
+    const setMsg = (msg, progres = null) => { if (s.fileUrl !== token) return; s.vision.message = msg; s.vision.progres = progres; if (sedangScan(s)) perbaruiMl(); };
+    s.vision = { status: 'loading', message: 'Menyiapkan…', progres: null, result: null, timing: null };
+    if (sedangScan(s)) render();
     try {
       await PGVision.load(setMsg);
-      state.vision.status = 'running'; setMsg('Mengenali kemasan…');
+      if (s.fileUrl !== token) return;
+      s.vision.status = 'running'; setMsg('Mengenali kemasan…');
       const { vector, timing } = await PGVision.embed(file, { thumbSize: 0 });
-      if (state.scan.fileUrl !== token) return;
+      if (s.fileUrl !== token) return;
       const refs = ag.g.references.filter(r => byId(r.productId));
       const ranked = R.scoreProducts(vector, refs);
       const decision = R.decide(ranked, ag.g.thresholds);
       let needSize = false;
       if (decision.accepted) needSize = groupSiblings(byId(decision.top[0].productId)).length > 1;
       // Pilihan manual pengguna selalu menang atas hasil model.
-      if (!state.scan.manualPick) state.scan.selectedId = decision.accepted && !needSize ? decision.top[0].productId : '';
-      state.vision = { status: 'done', message: '', result: { decision, refs, source: ag.source, needSize }, timing };
+      if (!s.manualPick) s.selectedId = decision.accepted && !needSize && kandidatScan(byId(decision.top[0].productId), s) ? decision.top[0].productId : '';
+      s.vision = { status: 'done', message: '', result: { decision, refs, source: ag.source, needSize }, timing };
       state.research.lastTiming = timing;
     } catch (err) {
-      if (state.scan.fileUrl !== token) return;
-      state.vision = { status: 'error', message: err?.message || 'Model gagal dijalankan.', result: null, timing: null };
+      if (s.fileUrl !== token) return;
+      s.vision = { status: 'error', message: err?.message || 'Model gagal dijalankan.', result: null, timing: null };
     }
-    if (state.page === 'scan') { render(); if (state.vision.status === 'done') gulirKeKandidat(); }
+    if (sedangScan(s)) { render(); if (s.vision.status === 'done') gulirKeKandidat(); }
   }
   function perbaruiMl() {
     const el = document.getElementById('ml-area');
@@ -651,7 +760,7 @@
   /* ---------- SCAN ---------- */
   function matches(p, q) { return `${p.brand} ${p.name} ${p.variant} ${p.packageSize} ${p.packageUnit}`.toLowerCase().includes(q.toLowerCase().trim()); }
   function pickRow(p, extra = '', thumb = '') {
-    const on = state.scan.selectedId === p.id;
+    const on = scanAktif().selectedId === p.id;
     return `<button type="button" class="pick ${on ? 'on' : ''}" data-pick="${esc(p.id)}" aria-pressed="${on}">
       ${thumb ? `<img class="pick-thumb" src="${thumb}" alt="">` : '<span class="pick-dot" aria-hidden="true"></span>'}<span class="pick-main"><strong>${esc(fullName(p))}</strong><small>${esc(p.brand)} · ${fmt(p.packageSize, 0)} ${esc(unit(p))}</small>${extra}${preferensiMarkup(p)}</span></button>`;
   }
@@ -668,14 +777,16 @@
       ${hasil.map(([judul, daftar]) => `<small>${judul}: ${esc(daftar.join(', '))}</small>`).join('')}<small>Periksa label kemasan.</small></span>`;
   }
   function candidatesMarkup() {
-    const list = state.products.filter(p => matches(p, state.scan.query));
+    const s = scanAktif();
+    const list = state.products.filter(p => kandidatScan(p, s) && matches(p, s.query));
+    if (!list.length && s.dari) return empty('search', 'Tidak ada kandidat', 'Pilih produk berbeda dengan satuan yang sama. Coba ganti kata kunci.');
     if (!list.length) return empty('search', 'Produk tidak ditemukan', 'Coba kata kunci lain, atau tambahkan produknya ke katalog.', `<button type="button" class="btn primary" data-act="tambah-produk">${IKON_TAMBAH} Tambah produk ke katalog</button>`);
     return list.map(p => pickRow(p)).join('');
   }
   function mlMarkup() {
-    const v = state.vision, ag = activeGallery();
+    const s = scanAktif(), v = s.vision, ag = activeGallery();
     if (!ag) return `<div class="ml-box idle">Pengenalan otomatis belum aktif karena galeri foto referensi masih kosong. Pilih produk secara manual.</div>`;
-    if (!state.scan.fileUrl) return `<div class="ml-box idle">Foto kemasan untuk mengisi kandidat otomatis, atau langsung pilih di bawah.</div>`;
+    if (!s.fileUrl) return `<div class="ml-box idle">Foto kemasan untuk mengisi kandidat otomatis, atau langsung pilih di bawah.</div>`;
     if (v.status === 'loading' || v.status === 'running') {
       const pr = v.progres, pc = pr ? UX.persen(pr.diterima, pr.total) : 0;
       const bar = pr ? `<div class="unduh" role="progressbar" aria-label="Unduhan model pengenal" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pc}"><div class="unduh-bar"><i style="width:${pc}%"></i></div><small>${esc(UX.teksProgres(pr.diterima, pr.total))}</small></div>` : '';
@@ -685,35 +796,37 @@
     if (v.status !== 'done' || !v.result) return '';
     const { decision, refs, needSize } = v.result;
     const top = decision.top.map(c => ({ c, p: byId(c.productId) })).filter(x => x.p);
+    if (decision.accepted && !kandidatScan(top[0]?.p, s)) return '<p class="ml-box warn">Hasil foto bukan pasangan untuk Produk A. Cocokkan kemasan kedua atau pilih manual.</p>';
     let banner;
     if (decision.accepted && needSize) banner = `<div class="ml-box ok"><b>Paling mirip: ${esc(top[0].p.name)}.</b> Produk ini punya beberapa ukuran yang tampak sama. Pilih ukuran sesuai kemasanmu.</div>`;
     else if (decision.accepted) banner = `<div class="ml-box ok"><b>Paling mirip: ${esc(fullName(top[0].p))}.</b> Pastikan merek, varian, dan ukuran sama dengan kemasanmu, lalu konfirmasi.</div>`;
     else if (decision.reason === 'ambiguous') banner = `<div class="ml-box warn">Foto ini mirip dengan lebih dari satu produk. Pilih yang sesuai dengan kemasanmu.</div>`;
     else banner = `<div class="ml-box warn">Foto ini kurang mirip dengan produk di galeri. Mungkin produknya belum terdaftar. Coba foto ulang (terang, kemasan memenuhi bingkai) atau pilih manual.</div>`;
     const rows = needSize
-      ? groupSiblings(top[0].p).map(p => pickRow(p, '<span class="tag">pilih ukuran</span>')).join('')
-      : top.map(({ c, p }) => pickRow(p, `<span class="sim"><span class="sim-bar"><i style="width:${Math.max(0, Math.min(100, c.score * 100))}%"></i></span>kemiripan ${fmt(c.score, 2)}</span>`, refs[c.refIndex]?.thumb || '')).join('');
+      ? groupSiblings(top[0].p).filter(p => kandidatScan(p, s)).map(p => pickRow(p, '<span class="tag">pilih ukuran</span>')).join('')
+      : top.filter(({ p }) => kandidatScan(p, s)).map(({ c, p }) => pickRow(p, `<span class="sim"><span class="sim-bar"><i style="width:${Math.max(0, Math.min(100, c.score * 100))}%"></i></span>kemiripan ${fmt(c.score, 2)}</span>`, refs[c.refIndex]?.thumb || '')).join('');
     return `${banner}<div class="pick-list ml-list">${rows}</div><p class="hint">Kemiripan bukan peluang kebenaran. Gambar kecil = foto referensi yang paling mirip.</p>`;
   }
   function qualityChips() {
-    const q = state.scan.quality; if (!q) return '';
+    const q = scanAktif().quality; if (!q) return '';
     const light = q.mean < 60 ? ['warn', 'Terlalu gelap'] : q.mean > 215 ? ['warn', 'Terlalu terang'] : ['ok', 'Cahaya cukup'];
     const sharp = q.sharp < 40 ? ['warn', 'Mungkin buram'] : ['ok', 'Cukup tajam'];
     const tip = light[0] === 'warn' || sharp[0] === 'warn' ? '<small class="muted">Pertimbangkan foto ulang. Pemeriksaan ini hanya perkiraan otomatis.</small>' : '';
     return `<div class="chips"><span class="chip ${light[0]}">${light[1]}</span><span class="chip ${sharp[0]}">${sharp[1]}</span></div>${tip}`;
   }
   function renderScan() {
-    const s = state.scan, ag = activeGallery();
+    const s = scanAktif(), ag = activeGallery(), asal = byId(s.dari);
     const photo = s.fileUrl
       ? `<div class="photo"><img src="${s.fileUrl}" alt="Foto kemasan yang diunggah"><div class="photo-meta"><span>${esc(s.fileName)}</span>${qualityChips()}<div class="row"><button class="btn sm ghost" data-act="choose-photo">Foto ulang</button><button class="btn sm ghost" data-act="clear-photo">Hapus</button></div></div></div>`
       : `<button type="button" class="drop" id="drop" data-act="choose-photo"><span class="drop-ico">${IKON_TAMBAH}</span><strong>Ambil atau unggah foto</strong><small>Bagian depan, satu produk, memenuhi bingkai, terang</small></button>`;
-    const sel = byId(s.selectedId);
-    const hasMl = state.vision.status === 'done' && state.vision.result;
-    return `${onboardingMarkup() || head('Kenali produkmu', 'Foto kemasan, periksa kandidatnya, lalu lihat berapa gizi yang benar-benar kamu konsumsi.')}
+    const dipilih = byId(s.selectedId), sel = kandidatScan(dipilih, s) ? dipilih : null;
+    const hasMl = s.vision.status === 'done' && s.vision.result;
+    return `${asal ? head('Foto produk kedua', `Produk A: ${esc(fullName(asal))} · pilih produk B dengan satuan ${esc(unit(asal))}.`) : onboardingMarkup() || head('Kenali produkmu', 'Foto kemasan, periksa kandidatnya, lalu lihat berapa gizi yang benar-benar kamu konsumsi.')}
       <div class="grid-2">
         <section class="card pg-scan-card"><div class="step"><span>1</span>Foto kemasan</div>
           <input id="photo-input" type="file" accept="image/png,image/jpeg,image/webp" capture="environment" hidden>${photo}
-          <p class="hint">${ag ? 'Foto dikenali langsung di perangkatmu dan tidak dikirim ke mana pun.' : 'Foto tidak dikirim ke mana pun.'}</p></section>
+          <p class="hint">${ag ? 'Foto dikenali langsung di perangkatmu dan tidak dikirim ke mana pun.' : 'Foto tidak dikirim ke mana pun.'}</p>
+          ${!ag ? `<div class="scan-setup"><p>Galeri referensi belum aktif. Kamu tetap bisa memilih produk secara manual.</p><button class="btn ghost" data-act="wizard-referensi">${ikon('scan')} Aktifkan saran otomatis</button></div>` : ''}</section>
         <section class="card" id="kandidat"><label class="step" for="scan-search"><span aria-hidden="true">2</span>Produk apa ini?</label>
           <div id="ml-area">${mlMarkup()}</div>
           ${hasMl ? '<div class="sub-head">Atau cari manual</div>' : ''}
@@ -721,7 +834,7 @@
           <div class="pick-list" id="pick-list">${candidatesMarkup()}</div>
           <button class="btn primary block konfirmasi-scan" data-act="confirm-scan" ${sel ? '' : 'disabled'}>${sel ? `Ya, ini ${esc(sel.name)} ${fmt(sel.packageSize, 0)} ${esc(unit(sel))} ` : 'Pilih produk dulu'}${sel ? ikon('next') : ''}</button>
           <p class="hint">Cocokkan merek, varian, <b>dan ukuran</b> dengan kemasan di tanganmu.</p></section>
-      </div>${riwayatMarkup()}`;
+      </div>${asal ? '' : riwayatMarkup()}`;
   }
   function riwayatMarkup() {
     const daftar = RW.yangAda(state.riwayat, id => !!byId(id));
@@ -740,7 +853,7 @@
       <div class="row"><button class="btn primary" data-act="mulai-foto">${ikon('scan')} Mulai foto produk</button><button class="btn ghost" data-act="profil-baru">Buat profil</button></div>
       <small class="pg-privacy">${ikon('shield')} Foto tidak dikirim. Profil tidak wajib.</small></section>`;
   }
-  function analyzePhoto(url) {
+  function analyzePhoto(s, url) {
     const img = new Image();
     img.onload = () => {
       try {
@@ -758,7 +871,7 @@
           lsum += l; lsq += l * l; n++;
         }
         const mean = sum / (w * h), lm = lsum / n;
-        if (state.scan.fileUrl === url) { state.scan.quality = { mean, sharp: lsq / n - lm * lm }; if (state.page === 'scan') render(); }
+        if (s.fileUrl === url) { s.quality = { mean, sharp: lsq / n - lm * lm }; if (sedangScan(s)) render(); }
       } catch { /* abaikan; pemeriksaan bersifat opsional */ }
     };
     img.src = url;
@@ -769,16 +882,17 @@
     state.scan.fileUrl = null; state.scan.fileName = ''; state.scan.quality = null;
     state.scan.selectedId = ''; state.scan.manualPick = false;
     if (jugaKataKunci) state.scan.query = '';
-    state.vision = { status: 'idle', message: '', result: null, timing: null };
+    state.scan.vision = visiKosong();
   }
   function handlePhoto(file) {
     if (!file) return;
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) return toast('Format foto harus JPG, PNG, atau WEBP.', 'error');
     if (file.size > 10 * 1024 * 1024) return toast('Ukuran foto maksimal 10 MB.', 'error');
-    if (state.scan.fileUrl) URL.revokeObjectURL(state.scan.fileUrl);
-    state.scan.fileUrl = URL.createObjectURL(file); state.scan.fileName = file.name; state.scan.quality = null;
-    state.scan.selectedId = ''; state.scan.manualPick = false; state.vision = { status: 'idle', message: '', result: null, timing: null };
-    render(); analyzePhoto(state.scan.fileUrl); runRecognition(file);
+    const s = scanAktif();
+    if (s.fileUrl) URL.revokeObjectURL(s.fileUrl);
+    s.fileUrl = URL.createObjectURL(file); s.fileName = file.name; s.quality = null;
+    s.selectedId = ''; s.manualPick = false; s.vision = visiKosong();
+    render(); analyzePhoto(s, s.fileUrl); runRecognition(file);
   }
 
   /* ---------- PRODUK ---------- */
@@ -800,6 +914,51 @@
     const k = state.focus, sv = N.perServing(p, k), pk = N.perPackage(p, k), n = N.servingsInPackage(p);
     if (sv === null || pk === null || n === null || Math.abs(n - 1) < 0.05) return '';
     return `<div class="insight"><strong>Perhatikan:</strong> label menulis <b>${val(sv, k)}</b> ${META[k].label.toLowerCase()} per sajian (${fmt(p.servingSize)} ${esc(p.servingUnit)}). Satu kemasan berisi <b>${fmt(n)} sajian</b>, jadi totalnya <b>${val(pk, k)}</b>.</div>`;
+  }
+  const rujukanGGL = 'https://jdih.kemkes.go.id/storage/documents/pdfs/2014permenkes041.pdf';
+  function basisKemasanJelas(p) {
+    return N.validSizes(p) && M.keTampilanV04(v2Of(p.id) || {}).tabelDipakai?.kondisi !== 'setelah_disajikan';
+  }
+  function bedaSajianKemasan(p) {
+    return basisKemasanJelas(p) ? L.bedaSajian(p) : null;
+  }
+  function pratinjauGGL(p, jumlah) {
+    const bisaDihitung = jumlah > 0 && basisKemasanJelas(p);
+    const nilai = L.pratinjau({ ...p, nutrients: { ...p.nutrients, ...nutrienTambahan(p) } }, bisaDihitung ? jumlah : null,
+      state.consumption.filter(e => e.date === todayLocal()));
+    const baris = nilai.map(({ key, acuan, tercatat, tambahan, selisih }) => {
+      const satuan = N.DAILY_REFERENCE[key].unit, label = key === 'fat' ? 'Lemak total' : META[key].label;
+      const sdt = key === 'sugar' && tambahan !== null ? ` · ${esc(SDT.hitung(tambahan)?.teks || '')}` : '';
+      return `<div class="lorong-angka"><strong>${label}</strong><span>Catatan: ${tercatat === null ? 'tidak lengkap' : `${fmt(tercatat)} ${satuan}`}</span>
+        <span>Porsi: ${tambahan === null ? bisaDihitung ? 'tidak tercantum sebagai angka pasti' : 'tidak dapat dihitung' : `+${fmt(tambahan)} ${satuan}${sdt}`}</span>
+        <b>${selisih === null ? 'Selisih belum diketahui' : selisih === 0 ? 'Setara acuan' : `${fmt(Math.abs(selisih))} ${satuan} di ${selisih < 0 ? 'atas' : 'bawah'} acuan`}</b><small>Acuan: ${fmt(acuan)} ${satuan}</small></div>`;
+    }).join('');
+    return `<section class="lorong-porsi" aria-labelledby="lorong-porsi-judul"><span class="pg-kicker">PRATINJAU PORSI</span><h3 id="lorong-porsi-judul">Masih muat hari ini?</h3>
+      <div class="lorong-grid">${baris}</div><p class="hint">Berdasarkan porsi ini dan catatan hari ini saja. Bukan jatah pribadi. ${esc(SDT.ASUMSI)}. <a href="${rujukanGGL}">Acuan GGL Kemenkes</a>.</p></section>`;
+  }
+  function pitaSajian(p) {
+    if (N.validSizes(p) && !basisKemasanJelas(p)) return '<section class="card lorong-sajian"><span class="pg-kicker">BACA BASIS LABEL</span><h2>Takaran setelah disajikan</h2><p>Ekuivalen sajian per kemasan tidak dapat dihitung dari isi bersih. Tabel gizi memakai takaran setelah disajikan, bukan isi kemasan sebelum disajikan.</p></section>';
+    const data = bedaSajianKemasan(p);
+    if (!data) return '';
+    const angka = data.key ? `<strong>${META[data.key].label} per kemasan ≈ ${val(data.nilai, data.key)}</strong><p class="muted">${val(data.perSajian, data.key)} × (${fmt(p.packageSize)} ${esc(unit(p))} ÷ ${fmt(p.servingSize)} ${esc(unit(p))})</p>` : '';
+    return `<section class="card lorong-sajian"><span class="pg-kicker">BACA BASIS LABEL</span><h2>Satu kemasan ≠ satu sajian</h2>
+      <p>Takaran label ${fmt(p.servingSize)} ${esc(unit(p))} · Isi bersih ${fmt(p.packageSize)} ${esc(unit(p))} (≈ ${fmt(data.faktor, 2)} sajian).</p>${angka}
+      ${N.servingsMismatch(p) ? `<p class="hint">Tercetak ${fmt(p.servingsPerPackage)} sajian per kemasan. Estimasi memakai isi bersih, bukan angka sajian tercetak.</p>` : ''}</section>`;
+  }
+  function pilihanLorong(p) {
+    const kondisi = c => M.keTampilanV04(v2Of(c.id) || {}).tabelDipakai?.kondisi;
+    const opsi = [['sugar', 'Gula total'], ['sodium', 'Natrium']].map(([key, label]) => [key, label, L.pilihan(p, state.products, key, kondisi)])
+      .filter(([, , daftar]) => daftar.length);
+    if (!opsi.length) return '';
+    const [k, , daftar] = opsi.find(([key]) => key === (fokusLorong || state.focus)) || opsi[0];
+    const ukuran = `per 100 ${esc(unit(p))}`;
+    const baris = daftar.slice(0, 3).map(({ p: c, beda }) => `<div class="alt"><div class="alt-main"><strong>${esc(fullName(c))}</strong>
+      <span>${val(beda.a, k)} ${ikon('next')} <b>${val(beda.b, k)}</b> ${ukuran}</span></div>
+      <div class="row"><button class="btn sm ghost" data-act="compare-pair" data-a="${esc(p.id)}" data-b="${esc(c.id)}" data-nutrien="${k}">Bandingkan</button><button class="btn sm ghost" data-act="open-product" data-id="${esc(c.id)}">Lihat</button></div></div>`).join('');
+    return `<section class="card lorong-pilihan"><span class="pg-kicker">${produkDikonfirmasi ? 'SETELAH KONFIRMASI · ' : ''}ANGKA PADA BASIS SAMA</span><h2>Pilihan serupa</h2>
+      ${seg('lorong-nutrien', opsi.map(([key, label]) => [key, label]), k)}
+      ${baris}
+      <p class="hint">Lebih rendah hanya untuk nutrien yang dipilih, bukan penilaian produk secara keseluruhan.</p></section>`;
   }
   function altMarkup(p) {
     const k = state.focus;
@@ -993,6 +1152,8 @@
         ${basisLabel ? `<p class="muted">${esc(basisLabel)}${kondisiLabel}${jumlahLabel && !beda ? ` · ${jumlahLabel} per kemasan` : ''}</p>` : ''}
         ${beda ? `<p class="hint warn-text">Label: ${jumlahLabel} · Ekuivalen hitungan: ${fmt(N.servingsInPackage(p), 2)}</p>` : ''}</div></section>
       ${preferensiMarkup(p)}
+      ${peringatanTeratas(label)}
+      ${p.contoh ? '' : pitaSajian(p)}
 
       <section class="card focus-card">
         <div class="focus-top"><label>Berapa yang kamu konsumsi?</label>
@@ -1009,12 +1170,15 @@
         </div>
         <div class="focus-switch"><span>Sorot:</span>${seg('focus', N.FOCUS_KEYS.map(key => [key, key === 'carbs' ? 'Karbo' : META[key].label.replace(' total', '')]), k)}</div>
         <div class="tiles" data-porsi="tiles">${tiles}</div>
-        <div data-porsi="insight">${state.portion.mode !== 'serving' ? servingInsight(p) : ''}</div>
+        <div data-porsi="insight">${state.portion.mode !== 'serving' && (p.contoh || !L.bedaSajian(p)) ? servingInsight(p) : ''}</div>
+        ${!p.contoh && produkDikonfirmasi ? pilihanLorong(p) : ''}
+        ${p.contoh ? '' : `<div data-porsi="ggl">${pratinjauGGL(p, amount)}</div>`}
         ${p.contoh ? '<p class="hint warn-text">Produk contoh dari web (belum diverifikasi): tidak bisa dicatat, dimasukkan keranjang, atau dibandingkan.</p>' : `<div class="row actions">
           <button class="btn primary" data-act="log" data-id="${esc(p.id)}">Catat yang kumakan</button>
           <button class="btn ghost" data-act="add-basket" data-id="${esc(p.id)}">${IKON_TAMBAH} Keranjang</button>
-          <button class="btn ghost" data-act="compare-from" data-id="${esc(p.id)}">${ikon('compare')} Bandingkan</button>
+          <button class="btn ghost" data-act="compare-from" data-id="${esc(p.id)}">${ikon('compare')} Bandingkan dengan produk lain</button>
           <button class="btn ghost" data-act="scan-lain">${ikon('scan')} Scan produk lain</button>
+          <button class="btn ghost" data-act="bagikan-produk">${ikon('upfile')} Bagikan produk</button>
         </div>`}
         ${p.contoh ? `<div class="row actions"><button class="btn ghost" data-act="scan-lain">${ikon('scan')} Scan produk lain</button></div>` : ''}
         <p class="hint">Rujukan edukasi dewasa (Permenkes 41/2014): gula total 50 g, natrium 2.000 mg, lemak total 67 g per hari. Bukan target pribadi.</p>
@@ -1022,7 +1186,7 @@
 
       <div data-porsi="gula">${gulaBoxMarkup(p, amount)}</div>
 
-      ${p.contoh ? `<details class="card fold" open><summary>Tabel gizi seperti tercatat di sumber${ikon('down')}</summary>${tabelV2Markup(v2Of(p.id))}</details>` : altMarkup(p)}
+      ${p.contoh ? `<details class="card fold" open><summary>Tabel gizi seperti tercatat di sumber${ikon('down')}</summary>${tabelV2Markup(v2Of(p.id))}</details>` : (produkDikonfirmasi ? '' : pilihanLorong(p)) + (!['sugar', 'sodium'].includes(k) ? altMarkup(p) : '')}
 
       <details class="card fold"><summary>Tabel gizi lengkap${ikon('down')}</summary>
         <div class="table-wrap"><table class="table"><thead><tr><th>Nutrien</th><th>Per sajian<br><small>${fmt(p.servingSize)} ${esc(p.servingUnit)}</small></th><th>Per kemasan<br><small>${fmt(p.packageSize, 0)} ${esc(u)}</small></th><th>Per 100 ${esc(u)}</th></tr></thead><tbody>${table}</tbody></table></div>
@@ -1039,6 +1203,10 @@
         ${rekaman?.nomor_bpom ? `<p>BPOM ${esc(rekaman.nomor_bpom)}</p>` : ''}${rekaman?.barcode ? `<p>Barcode: ${esc(rekaman.barcode)}</p>` : ''}
         ${catatanKualitasMarkup(rekaman)}</details>`;
   }
+  function peringatanTeratas(label) {
+    const teks = L.peringatan(label);
+    return teks.length ? `<section class="card lorong-sajian lorong-peringatan"><h2>Peringatan tercetak pada kemasan</h2><ul>${teks.map(t => `<li>${esc(t)}</li>`).join('')}</ul></section>` : '';
+  }
 
   /** Ganti isi elemen ber-[data-porsi] dengan versi terbaru tanpa merender ulang seluruh halaman. */
   function perbaruiBagianPorsi() {
@@ -1054,18 +1222,84 @@
   function catalogList() {
     let items = state.products.filter(p => matches(p, state.catalog.q));
     if (state.catalog.cat !== 'Semua') items = items.filter(p => p.category === state.catalog.cat);
+    if (state.catalog.multiSajian) items = items.filter(bedaSajianKemasan);
     const k = state.focus;
     if (!state.products.length) return empty('catalog', 'Katalog kosong', 'Tambahkan produk dari label kemasan.', `<button type="button" class="btn primary" data-act="tambah-produk">${IKON_TAMBAH} Tambah produk</button>`);
-    if (!items.length) return empty('search', 'Tidak ada hasil', 'Tidak ada produk yang cocok dengan kata kunci atau kategori ini.', '<button type="button" class="btn primary" data-act="katalog-reset">Tampilkan semua produk</button>');
+    if (!items.length) return empty('search', 'Tidak ada hasil', 'Tidak ada produk yang cocok dengan pencarian dan filter ini.', '<button type="button" class="btn primary" data-act="katalog-reset">Tampilkan semua produk</button>');
     return `<div class="list">${items.map(p => `<button type="button" class="list-row" data-act="open-product" data-id="${esc(p.id)}">
-      <span class="list-main"><strong>${esc(fullName(p))}</strong><small>${esc(p.brand)} · ${fmt(p.packageSize, 0)} ${esc(unit(p))}${p.status === 'verified' ? '' : p.status === 'imported' ? ' · Data impor · belum diperiksa' : p.status === 'demo' ? ' · simulasi' : ' · belum diverifikasi'}</small></span>
+      <span class="list-main"><strong>${esc(fullName(p))}</strong><small>${esc(p.brand)} · ${fmt(p.packageSize, 0)} ${esc(unit(p))}${p.status === 'verified' ? '' : p.status === 'imported' ? ' · Data impor · belum diperiksa' : p.status === 'demo' ? ' · simulasi' : ' · belum diverifikasi'}</small>${bedaSajianKemasan(p) ? '<small class="pita-rak">Lebih dari 1 sajian per kemasan</small>' : ''}</span>
       <span class="list-val"><b>${val(N.perPackage(p, k), k)}</b><small>${META[k].label.toLowerCase()}/kemasan</small></span></button>`).join('')}</div>`;
   }
   function renderCatalog() {
     return `${head('Katalog', `${state.products.length} produk. Angka di kanan = ${META[state.focus].label.toLowerCase()} untuk satu kemasan penuh.`)}
-      <div class="toolbar"><input class="input" id="catalog-search" type="search" placeholder="Cari produk…" value="${esc(state.catalog.q)}">
+      <div class="row lorong-tautan"><button class="btn ghost" data-go="tebak-gula">Main Tebak Gula</button><button class="btn ghost" data-go="nutri-level">Kenali Nutri-Level</button></div>
+      <label class="catalog-label" for="catalog-search">Cari produk</label><div class="toolbar"><input class="input" id="catalog-search" type="search" placeholder="Nama, merek, atau varian" value="${esc(state.catalog.q)}">
       ${seg('cat', [['Semua', 'Semua'], ['Minuman', 'Minuman'], ['Makanan', 'Makanan']], state.catalog.cat)}</div>
+      <label class="check catalog-sajian"><input type="checkbox" id="catalog-multi" ${state.catalog.multiSajian ? 'checked' : ''}> Hanya kemasan dengan lebih dari 1 sajian</label>
       <div id="catalog-list">${catalogList()}</div>`;
+  }
+
+  function renderMetodologi() {
+    const tanggal = katalogBawaan[produkBawaan[0].id].versi_label.diamati;
+    const difoto = new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(tanggal));
+    return `<article class="metodologi">
+      <header class="card metode-buka"><div><h1>Tentang &amp; Metodologi</h1><p>PilahGizi membantu membaca label kemasan sesuai porsi yang dikonsumsi. Angka berasal dari label, bukan dari tebakan AI.</p></div>
+        <div class="metode-sumber"><strong>${produkBawaan.length} label fisik</strong><span>Foto diambil ${difoto}</span><span>Transkripsi katalog bawaan</span></div></header>
+      <section class="card"><h2>Dari mana angkanya?</h2><p>Label kemasan ditranskripsi ke katalog. Teks, takaran, dan satuan asli bisa diperiksa di <strong>Tabel gizi seperti tercetak di label</strong> dan <strong>Sumber data</strong> di halaman Produk. Contoh dari web dan data impor ditandai terpisah.</p></section>
+      <section class="card"><h2>Cara menghitung porsi</h2><p><code>nutrition.js</code> menghitung dari nilai dan takaran pada tabel yang dipakai. Untuk basis per sajian: <strong>nilai label × (jumlah dikonsumsi ÷ takaran label)</strong>. Contoh ABC Mangga: 18 g per 200 ml × (250 ÷ 200) ≈ <strong>22,5 g per kemasan</strong>.</p>
+        <p>Basis per 100 memakai satuan yang sama (g dengan g, ml dengan ml). Takaran setelah disajikan tidak disamakan dengan isi konsentrat. Saran hanya memakai angka per 100 dari jenis yang sebanding dan basis sebagaimana dijual. Nilai tidak tercantum tetap <code>null</code> (ditampilkan sebagai “—”), bukan 0. Nilai bertanda &lt; tidak dipakai sebagai angka pasti.</p></section>
+      <section class="card"><h2>AI mengenali kemasan, bukan kandungannya</h2><p>MobileNetV3-Small mengubah foto bagian depan kemasan menjadi vektor untuk dicocokkan dengan galeri referensi. Hasilnya hanya kandidat identitas yang harus dikonfirmasi. AI tidak membaca angka gizi, menghitung porsi, atau menentukan Nutri-Level. Tanpa galeri aktif, pilih produk secara manual.</p>
+        <p>Foto diproses di perangkat, tidak diunggah. Catatan, profil, dan galeri lokal disimpan di browser; ekspor atau pembagian data hanya dilakukan bila kamu memilihnya.</p></section>
+      <section class="card"><h2>Verifikasi dan batasan</h2><p>Hasil pengujian rilis ini, bukan pengukuran langsung di perangkatmu:</p>
+        <dl class="metode-uji"><div><dt>Uji unit</dt><dd>${UJI_RILIS.unit}</dd></div><div><dt>Cek browser</dt><dd>${UJI_RILIS.browser}</dd></div><div><dt>Kombinasi audit axe</dt><dd>${UJI_RILIS.audit}</dd></div></dl>
+        <p>Katalog belum mencakup semua produk atau perubahan formula. Cocokkan label dengan kemasan di tanganmu. Uji dengan data sintetis bukan bukti akurasi pengenalan pada foto kemasan fisik. Informasi ini untuk edukasi, bukan diagnosis atau saran gizi pribadi.</p></section>
+      <section class="card lorong-sumber"><h2>Rujukan regulasi</h2><ul>
+        <li><a href="${A.SUMBER}">Permenkes 28/2019</a> — angka kecukupan gizi menurut kelompok, bukan target pribadi.</li>
+        <li><a href="${rujukanGGL}">Permenkes 41/2014</a> — Pedoman Gizi Seimbang dan acuan edukasi gula, natrium, serta lemak.</li>
+        <li><a href="#nutri-level" data-go="nutri-level">BPOM: Kenali Nutri-Level</a> — PilahGizi hanya menampilkan tingkat yang tercetak, tidak menetapkan tingkat sendiri.</li></ul></section>
+    </article>`;
+  }
+  function renderNutriLevel() {
+    return `${head('Kenali Nutri-Level', 'Cara membaca label depan kemasan, bukan cara memberi nilai sendiri.')}
+      <section class="card"><h2>A, B, C, atau D?</h2><ul class="lorong-level" aria-label="Tingkat pada label">${[['A','Hijau tua'],['B','Hijau muda'],['C','Kuning'],['D','Merah']].map(([huruf, warna]) => `<li><b>${huruf}</b><span>${warna}</span></li>`).join('')}</ul>
+      <p>PerBPOM 10/2026 menerapkan Nutri-Level pada minuman siap konsumsi, minuman bubuk, dan konsentrat cair atau padat. Kriterianya mencakup gula, natrium, dan lemak total per 100 ml siap konsumsi serta penggunaan pemanis. Huruf bukan penilaian seluruh komposisi produk.</p>
+      <p><strong>PilahGizi tidak menghitung Nutri-Level.</strong> Jika tidak tercetak atau belum ditranskripsi, periksa kemasan; ketiadaan huruf tidak berarti produk berada di level tertentu.</p></section>
+      <section class="card lorong-sumber"><h2>Sumber BPOM</h2><ul>
+      <li><a href="https://www.pom.go.id/siaran-pers/nutri-level-hadir-di-indonesia-permudah-konsumen-pilih-pangan-lebih-sehat">Penjelasan PerBPOM 10/2026</a> — informasi aturan yang terbit.</li>
+      <li><a href="https://www.pom.go.id/siaran-pers/dukung-upaya-pemerintah-batasi-konsumsi-gula-garam-dan-lemak-kepala-bpom-setujui-kebijakan-pencantuman-nutri-level">Siaran pers persiapan kebijakan</a> — konteks sebelumnya, bukan teks aturan.</li>
+      </ul></section>`;
+  }
+  function skorGula() {
+    return tebakanGula.filter((v, i) => tebakanDekat(v, rondeGula[i].gram)).length;
+  }
+  function tebakanDekat(tebakan, gram) {
+    return Math.abs(tebakan - gram / SDT.GRAM_PER_SDT) <= 0.5;
+  }
+  function barisSendok(judul, gram, teks) {
+    const r = SDT.hitung(gram);
+    const gambar = IKON_SDT.repeat(r.penuh) + (r.setengah ? IKON_SDT_SETENGAH : '') + (r.lebih ? '…' : '');
+    return `<div><strong>${judul}</strong><p>${esc(teks ?? r.teks)}</p><span class="sdt-ikon" aria-hidden="true">${gambar}</span></div>`;
+  }
+  function renderTebakGula() {
+    const awal = head('Tebak Gula', 'Lima kemasan, lima tebakan. Satu poin jika selisihnya paling banyak ½ sendok teh.');
+    const r = rondeGula[nomorGula];
+    const terbaik = Math.max(skorTerbaik, Number(penyimpanan.data.perangkat.skorGula) || 0);
+    if (!r) {
+      const rampung = rondeGula.length > 0;
+      return `${awal}<section class="card lorong-kuis">${rampung ? `<div class="lorong-stage"><div><span class="pg-kicker">HASIL KUIS</span><h2>${skorGula()} dari 5 tebakan mendekati</h2></div>${ikon('cup')}</div>` : '<h2>Berapa sendok teh dalam satu kemasan?</h2>'}
+        <p>Skor terbaik di perangkat ini: ${terbaik}/5 · ${esc(SDT.ASUMSI)}</p>
+        <div class="row"><button class="btn primary" data-act="kuis-mulai">${rampung ? 'Main lagi' : 'Mulai kuis'}</button>${rampung ? `<button class="btn ghost" data-act="kuis-bagikan">${ikon('downfile')} Bagikan PNG</button>` : ''}</div>
+        ${rampung ? `<details class="lorong-ulasan"><summary>Tinjau lima tebakan</summary><ol>${rondeGula.map(({ p, gram }, i) => `<li><a href="${NAV.hashDari({ page: 'product', productId: p.id })}">${esc(fullName(p))}</a><span>${fmt(tebakanGula[i])} sdt (tebakan) · ${val(gram, 'sugar')} per kemasan · ${tebakanDekat(tebakanGula[i], gram) ? 'Mendekati' : 'Di luar toleransi'}</span></li>`).join('')}</ol></details>` : ''}</section>`;
+    }
+    const { p, gram } = r, jawaban = tebakanGula[nomorGula], sudah = jawaban !== undefined;
+    return `${awal}<section class="card lorong-kuis"><div class="lorong-stage"><div><p class="muted">Ronde ${nomorGula + 1} dari 5</p><progress value="${nomorGula + (sudah ? 1 : 0)}" max="5" aria-label="Ronde dijawab"></progress><h2>${esc(fullName(p))}</h2></div>${ikon('spoon')}</div>
+      <p>Isi bersih ${fmt(p.packageSize)} ${esc(unit(p))} · ${esc(SDT.ASUMSI)}</p>
+      ${sudah ? `<div class="lorong-hasil"><strong>${val(gram, 'sugar')} gula per kemasan · ${esc(SDT.hitung(gram).teks)}</strong>
+      <div class="lorong-sendok">${barisSendok('Tebakanmu', Math.min(jawaban, 21) * SDT.GRAM_PER_SDT, `${fmt(jawaban)} sdt`)}${barisSendok('Dari label', gram)}</div>
+      <p>${tebakanDekat(jawaban, gram) ? 'Mendekati · 1 poin.' : 'Di luar toleransi ½ sdt.'} Basis: ${val(N.perServing(p, 'sugar'), 'sugar')} per ${fmt(p.servingSize)} ${esc(p.servingUnit)}; dihitung untuk ${fmt(p.packageSize)} ${esc(unit(p))}.</p>
+      <p class="hint">Sumber: ${esc(L.sumberKuis(v2Of(p.id)))}</p><a href="${NAV.hashDari({ page: 'product', productId: p.id })}">Lihat produk</a></div>
+      <button class="btn primary" data-act="kuis-lanjut">${nomorGula === 4 ? 'Lihat skor' : 'Ronde berikutnya'}</button>` :
+      `<form id="tebak-form" class="pg-form"><label>Perkiraan gula (sdt)<input class="input" type="number" min="0" step="0.5" inputmode="decimal" name="tebak" aria-describedby="tebak-petunjuk" required></label><small id="tebak-petunjuk">Isi 0 atau kelipatan ½ sdt, misalnya 2,5.</small><button class="btn primary">Lihat jawaban</button></form>`}</section>`;
   }
 
   /* ---------- BANDINGKAN ---------- */
@@ -1075,14 +1309,15 @@
     const a = byId(c.a), b = byId(c.b);
     if (a && (!b || b.id === a.id || unit(b) !== unit(a))) c.b = (N.comparableProducts(a, state.products)[0] || state.products.find(p => p.id !== a.id && unit(p) === unit(a)))?.id || '';
   }
+  function fokusBandingkan() { return state.compare.nutrien || state.focus; }
   function renderCompare() {
     ensureCompare();
-    const a = byId(state.compare.a), b = byId(state.compare.b), basis = state.compare.basis, k = state.focus;
+    const a = byId(state.compare.a), b = byId(state.compare.b), basis = state.compare.basis, k = fokusBandingkan();
     const opt = (p, sel) => `<option value="${esc(p.id)}" ${p.id === sel ? 'selected' : ''}>${esc(fullName(p))} · ${fmt(p.packageSize, 0)} ${esc(unit(p))}</option>`;
     const selA = `<select class="input" id="compare-a" aria-label="Produk A">${state.products.map(p => opt(p, a?.id)).join('')}</select>`;
     const partners = a ? state.products.filter(p => p.id !== a.id && unit(p) === unit(a)) : [];
     const selB = `<select class="input" id="compare-b" aria-label="Produk B" ${partners.length ? '' : 'disabled'}>${partners.length ? partners.map(p => opt(p, b?.id)).join('') : '<option>Tidak ada produk dengan satuan sama</option>'}</select>`;
-    const tukar = a && b ? `<button type="button" class="btn ghost tukar" data-act="compare-swap" aria-label="Tukar produk A dan B" title="Tukar A dan B">${ikon('compare')} <span>Tukar A dan B</span></button>` : '<span class="vs">vs</span>';
+    const tukar = a && b ? `<button type="button" class="btn ghost tukar" data-act="compare-swap">${ikon('compare')} <span>Tukar A dan B</span></button>` : '<span class="vs">vs</span>';
     const pickers = `<div class="vs-pick"><div><label for="compare-a">Produk A</label>${selA}</div>${tukar}<div><label for="compare-b">Produk B</label>${selB}</div></div>`;
     if (!a || !b) return `${head('Bandingkan', 'Dua produk dengan satuan yang sama (g dengan g, ml dengan ml).')}<section class="card">${pickers}${empty('compare', 'Belum bisa dibandingkan', 'Pilih produk A yang punya pasangan dengan satuan sama, atau tambahkan produk seukuran ke katalog.', '<button type="button" class="btn primary" data-go="catalog">Buka katalog</button>')}</section>`;
     const u = unit(a);
@@ -1189,12 +1424,27 @@
     tataGambar(ctx, isi, true);
     return c;
   }
+  async function bagikanProduk() {
+    const p = byId(state.productId);
+    if (!p) return;
+    const mode = state.portion.mode, jumlah = portionAmount(p);
+    if (mode === 'custom' && jumlah === null) return toast('Isi jumlah porsi dulu.', 'error');
+    const url = new URL(location.pathname, location.origin);
+    url.hash = NAV.hashDari({ page: 'product', productId: p.id, portion: { mode, custom: mode === 'custom' ? String(jumlah) : '' } });
+    const data = { title: fullName(p), url: url.href };
+    if (navigator.share) {
+      try { await navigator.share(data); return; }
+      catch (err) { if (err.name === 'AbortError') return; }
+    }
+    try { await navigator.clipboard.writeText(data.url); toast('Tautan produk disalin.'); }
+    catch { toast('Tautan tidak bisa disalin di browser ini.', 'error'); }
+  }
   async function bagikanGambar() {
     const a = byId(state.compare.a), b = byId(state.compare.b);
     if (!a || !b || !window.PGBagikan) return toast('Pilih dua produk dulu.', 'error');
     try {
       const tanggal = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date());
-      const isi = PGBagikan.isiPerbandingan(a, b, state.focus, N, (v, k) => val(v, k), tanggal);
+      const isi = PGBagikan.isiPerbandingan(a, b, fokusBandingkan(), N, (v, k) => val(v, k), tanggal);
       try { await document.fonts?.ready; } catch { /* abaikan */ }
       const kanvas = gambarPerbandingan(isi);
       const blob = await new Promise((res, rej) => kanvas.toBlob(x => (x ? res(x) : rej(new Error('Gambar gagal dibuat.'))), 'image/png'));
@@ -1209,6 +1459,31 @@
       setTimeout(() => URL.revokeObjectURL(url), 1500);
       toast('Gambar diunduh.');
     } catch (err) { toast(`Gambar tidak bisa dibuat: ${err.message}`, 'error'); }
+  }
+  async function bagikanKartu(judul, baris, nama) {
+    try {
+      const c = document.createElement('canvas'), ctx = c.getContext('2d');
+      c.width = PGBagikan.LEBAR;
+      const lebar = c.width - 144;
+      ctx.font = FONT(500, 35);
+      const teks = baris.flatMap(t => PGBagikan.bungkus(t, lebar, s => ctx.measureText(s).width));
+      c.height = 256 + teks.length * 52;
+      ctx.fillStyle = '#f5f7f3'; ctx.fillRect(0, 0, c.width, c.height);
+      ctx.fillStyle = '#1c4939'; ctx.font = FONT(800, 54); ctx.fillText(judul, 72, 100, lebar);
+      ctx.fillStyle = '#22322a'; ctx.font = FONT(500, 35);
+      teks.forEach((t, i) => ctx.fillText(t, 72, 182 + i * 52, lebar));
+      ctx.fillStyle = '#526257'; ctx.font = FONT(600, 28); ctx.fillText('PilahGizi', 72, c.height - 42);
+      const blob = await new Promise((res, rej) => c.toBlob(x => x ? res(x) : rej(new Error('Gambar kosong.')), 'image/png'));
+      const file = typeof File === 'function' ? new File([blob], nama, { type: 'image/png' }) : null;
+      if (file && navigator.canShare?.({ files: [file] })) {
+        try { await navigator.share({ files: [file], title: judul }); return; }
+        catch (err) { if (err?.name === 'AbortError') return; }
+      }
+      const url = URL.createObjectURL(blob), el = document.createElement('a');
+      el.href = url; el.download = nama; document.body.appendChild(el); el.click(); el.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      toast('Gambar diunduh.');
+    } catch { toast('Gambar tidak bisa dibuat.', 'error'); }
   }
 
   /* ---------- KERANJANG = catatan belanja per tanggal (v0.5.1) ---------- */
@@ -1262,8 +1537,54 @@
     return `${head('Catatan harian', 'Yang benar-benar kamu makan atau minum. Terpisah dari keranjang.', `<button class="btn primary" data-act="log">${IKON_TAMBAH} Catat</button>`)}
       <div class="date-nav"><button class="icon-btn" data-act="day" data-d="-1" aria-label="Hari sebelumnya">${ikon('left')}</button><input type="date" id="daily-date" value="${esc(d)}" aria-label="Pilih tanggal"><span>${esc(longDate(d))}</span><button class="icon-btn" data-act="day" data-d="1" aria-label="Hari berikutnya">${ikon('right')}</button><button type="button" class="btn ghost sm hari-ini" data-act="day-today" ${d === todayLocal() ? 'disabled' : ''}>Hari ini</button></div>
       ${dashboardMarkup(entries)}
+      ${kilasMarkup()}
+      ${hakAkses().plus ? '<section class="card"><h2>Laporan tanggal terpilih</h2><p>Tanpa nama, tinggi, berat, atau profil. Periksa pratinjau sebelum dibagikan.</p><button class="btn ghost" data-act="harian-cetak">Cetak / Simpan PDF</button></section>' : ''}
       <section class="card"><div class="tiles">${N.KEYS.map(tile).join('')}</div><p class="hint">Bilah gula dan natrium menggunakan rujukan edukasi dewasa (Pedoman Gizi Seimbang, Permenkes 41/2014). Bukan target pribadi.</p></section>
       <section class="card"><h3>${entries.length} catatan</h3>${list}</section>`;
+  }
+  function cetakHarian() {
+    if (!hakAkses().plus) return;
+    const semua = state.consumption.filter(e => e.date === state.dailyDate);
+    const laporan = document.createElement('section'); laporan.id = 'laporan-cetak';
+    laporan.innerHTML = `<h1>PilahGizi · Catatan harian</h1><p>${esc(longDate(state.dailyDate))} · ${semua.length} catatan</p>
+      <p>${ruangAktif().demoReviewer ? 'Data contoh. ' : ''}Ringkasan catatan, bukan rekam medis atau total asupan sebenarnya.</p>
+      ${semua.length ? `<table class="table"><thead><tr><th scope="col">Produk dan porsi</th><th scope="col">Energi</th><th scope="col">Gula total</th><th scope="col">Natrium</th></tr></thead><tbody>
+      ${semua.map(e => `<tr><th scope="row">${esc(e.productName)} · ${fmt(e.amount)} ${esc(e.unit)}</th>${['energy','sugar','sodium'].map(k => `<td>${val(e.nutrients?.[k], k)}</td>`).join('')}</tr>`).join('')}</tbody></table><p>— berarti angka tidak diketahui, bukan nol.</p>` : '<p>Belum ada catatan pada tanggal ini.</p>'}`;
+    document.getElementById(laporan.id)?.remove();
+    document.body.appendChild(laporan);
+    try { window.print(); } finally { laporan.remove(); }
+  }
+  function bukaCariCepat() {
+    if (state.sheet) return;
+    state.sheet = { kind: 'cari-cepat', pemicu: document.activeElement };
+    sheet.innerHTML = `<div class="sheet-head"><h2 id="sheet-title">Cari cepat</h2><button class="icon-btn" data-close aria-label="Tutup">${ikon('close')}</button></div>
+      <label for="cari-cepat-input">Produk, halaman, atau bahan</label><input class="input" type="search" id="cari-cepat-input" autocomplete="off"><div id="hasil-cari-cepat" class="lorong-cari"></div>`;
+    hasilCariCepat(''); bukaLembar(); document.getElementById('cari-cepat-input')?.focus();
+  }
+  function hasilCariCepat(kata) {
+    const halaman = [['scan','Scan'],['catalog','Katalog'],['compare','Bandingkan'],['basket','Keranjang'],['daily','Harian'],['settings','Pengaturan'],['tebak-gula','Tebak Gula'],['nutri-level','Kenali Nutri-Level'],['metodologi','Tentang & Metodologi'],['masuk','Masuk'],['profil','Profil'],['paket','Paket']]
+      .map(([id, nama]) => ({ id, nama, jenis: 'Halaman' }));
+    const produk = state.products.map(p => ({ id: p.id, nama: fullName(p), cari: `${p.brand} ${fullName(p)}`, jenis: 'Produk' }));
+    const bahan = KAMUS.ENTRI.filter(x => !x.penghalang).map(e => ({ id: e.id, nama: e.nama_baku, cari: [e.nama_baku, ...e.frasa].join(' '), jenis: 'Kamus', penjelasan: e.penjelasan }));
+    const hasil = document.getElementById('hasil-cari-cepat');
+    if (!hasil) return;
+    const daftar = (kata.trim() ? [produk, halaman, bahan] : [halaman]).flatMap(k => L.cari(k, kata).slice(0, 5));
+    hasil.innerHTML = daftar.map(x => x.jenis === 'Kamus' ? `<details><summary>${esc(x.nama)} <small>Kamus</small></summary><p>${esc(x.penjelasan)} <small>Belum ditinjau ahli.</small></p></details>` :
+      `<button class="btn ghost" data-cari-jenis="${x.jenis}" data-cari-id="${esc(x.id)}">${esc(x.nama)} <small>${x.jenis}</small></button>`).join('') || '<p>Tidak ada hasil. Coba istilah lain.</p>';
+  }
+  function kilasMingguan() {
+    const akhir = todayLocal(), awal = shiftDate(akhir, -6), r = L.rekap(state.consumption, awal, akhir);
+    return { tanggal: `${longDate(awal)} – ${longDate(akhir)}`, r,
+      gula: r.gula === null ? 'Belum ada angka gula' : `${fmt(r.gula)} g gula tercatat · ${SDT.hitung(r.gula).teks}`,
+      populer: r.teratas.length ? `${r.teratas.length > 1 ? 'Seri: ' : ''}${r.teratas.slice(0, 2).map(x => x.nama).join(', ')}${r.teratas.length > 2 ? ` + ${r.teratas.length - 2} produk lain` : ''}` : 'Belum ada produk',
+      tidakLengkap: r.tidakDiketahui ? `${r.tidakDiketahui} catatan belum punya angka gula` : '' };
+  }
+  function kilasMarkup() {
+    const k = kilasMingguan();
+    return `<section class="card lorong-kilas"><div class="row between"><div><h2>Kilas Mingguan</h2><p class="muted">${esc(k.tanggal)}</p></div>
+      <button class="btn ghost" data-act="kilas-bagikan" ${k.r.hari ? '' : 'disabled'}>Bagikan PNG</button></div>
+      <div class="lorong-grid"><div class="lorong-angka"><strong>${esc(k.gula)}</strong>${k.tidakLengkap ? `<span>${esc(k.tidakLengkap)}</span>` : ''}</div><div class="lorong-angka"><strong>${k.r.hari} dari 7 hari</strong><span>memiliki catatan</span></div><div class="lorong-angka"><strong>${esc(k.populer)}</strong><span>paling sering dicatat</span></div></div>
+      <p class="hint">Hanya catatan yang tersedia. Hari tanpa catatan tidak dianggap nol konsumsi.</p></section>`;
   }
   function grafik(data, judul, satuan) {
     const values = data.map(e => e.nilai).filter(Number.isFinite);
@@ -1275,25 +1596,29 @@
       ${values.length >= 2 ? `<svg viewBox="0 0 360 110" preserveAspectRatio="none" aria-hidden="true"><path class="pg-gridline" d="M12 20h336M12 58h336M12 96h336"/>
       ${pts.map((p, i) => p && i && pts[i-1] ? `<path d="M${pts[i-1].join(' ')}L${p.join(' ')}"/>` : '').join('')}
       ${pts.map(p => p ? `<path class="pg-point" d="M${p.join(' ')}h0"/>` : '').join('')}</svg>
-      <p class="pg-axis"><span>${esc(data[0].tanggal)}</span><span>${esc(data.at(-1).tanggal)}</span></p>` : `<p class="pg-trend-empty">${ikon('daily')} ${values.length ? 'Baru ada satu tanggal dengan angka. Tambahkan catatan di tanggal lain untuk melihat tren.' : 'Belum ada angka pada rentang ini. Tren muncul setelah ada angka pada dua tanggal.'}</p>`}
+      <p class="pg-axis"><span>${esc(data[0].tanggal)}</span><span>${esc(data.at(-1).tanggal)}</span></p>${pts.includes(null) ? `<p class="hint">${data.at(-1).nilai === null ? `${esc(longDate(data.at(-1).tanggal))}: ${data.at(-1).ada ? 'ada catatan, tetapi tanpa angka' : 'belum ada catatan'}. ` : ''}Garis tidak menyambung melewati tanggal tanpa angka. Rinciannya ada di data grafik.</p>` : ''}` : `<p class="pg-trend-empty">${ikon('daily')} ${values.length ? 'Baru ada satu tanggal dengan angka. Tambahkan catatan di tanggal lain untuk melihat tren.' : 'Belum ada angka pada rentang ini. Tren muncul setelah ada angka pada dua tanggal.'}</p>`}
       ${data.length ? `<details><summary>Lihat data grafik</summary><table class="table"><thead><tr><th scope="col">Tanggal</th><th scope="col">Nilai</th></tr></thead><tbody>
       ${data.map(e => `<tr><th scope="row">${esc(e.tanggal)}</th><td>${e.nilai === null ? (e.ada ? 'Data tidak lengkap' : 'Belum dicatat') : `${fmt(e.nilai)} ${esc(satuan)}${e.lengkap ? '' : ' (subtotal)'}`}</td></tr>`).join('')}</tbody></table></details>` : ''}</figure>`;
   }
   function dashboardMarkup(entries) {
     const r = ruangAktif(), grup = A.cari(r.kelompokAkg), akses = hakAkses();
-    const rangkaian = H.beruntun(state.consumption, todayLocal()), hari = Math.min(hariTren, akses.hari);
+    const hari = Math.min(hariTren, akses.hari), hariDicatat = new Set(state.consumption.map(e => e.date)).size;
     const unitAcuan = key => key === 'energy' ? 'kkal' : 'g';
-    return `<section class="pg-dashboard"><div class="row between"><div><h2>Yang kamu catat</h2><p>${profilAktif ? esc(r.nama) : 'Mode tamu'} · ${rangkaian} hari berturut-turut mencatat</p></div>
+    const k = nutrienTren || state.focus;
+    const meta = key => META[key] || { label: A.NUTRIEN[key], unit: unitAcuan(key) };
+    return `<section class="pg-dashboard"><div class="row between"><div><h2>Yang kamu catat</h2><p>${profilAktif ? esc(r.nama) : 'Mode tamu'}</p></div>
       ${grup ? '' : `<button class="btn ghost" data-go="${profilAktif ? 'profil' : 'masuk'}">Atur acuan</button>`}</div>
       ${grup ? `<p>Acuan kelompok: ${esc(grup.label)} · <a href="${A.SUMBER}">Permenkes 28/2019</a></p><div class="pg-rings">
       ${Object.entries(grup.nilai).map(([key, nilai]) => {
         const t = H.rekap(entries, key), persen = t.lengkap ? 100 * t.nilai / nilai : null;
         return `<div class="pg-ring ${key === 'energy' ? 'pg-ring-main' : ''}"><div class="pg-ring-dial"><svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="17" /><circle class="pg-ring-fill" cx="22" cy="22" r="17" pathLength="100" stroke-dasharray="${Math.min(100, persen ?? 0)} 100" transform="rotate(-90 22 22)" /></svg><span>${persen === null ? '—' : fmt(persen, 0) + '%'}</span></div><div><b>${A.NUTRIEN[key]}</b><span>${t.nilai === null ? (entries.length ? 'Data tidak lengkap' : 'Belum dicatat') : `${fmt(t.nilai)} / ${fmt(nilai)} ${unitAcuan(key)}${persen === null ? ' (subtotal)' : ''}`}</span></div></div>`;
       }).join('')}</div>` : '<p>Pilih acuan kelompok dari profil jika ingin melihat perbandingan. Gula dan natrium tetap tersedia di bawah.</p>'}
-      <p class="hint">Ini ringkasan yang kamu catat, bukan kecukupan pangan atau sasaran pribadi.</p></section>
+      <p class="hint">Ini ringkasan yang kamu catat, bukan kecukupan pangan atau sasaran pribadi.</p>
+      ${hariDicatat >= 7 && !r.sembunyikanTonggak ? '<p class="lorong-tonggak">Tonggak: sudah mencatat pada 7 hari berbeda. Hari-harinya tidak perlu berurutan.</p>' : ''}</section>
       <section class="card profil-panel"><div class="row between"><h2>Tren catatan</h2><div class="row"><button class="btn ghost" data-act="tren" data-id="7" aria-pressed="${hari === 7}">7 hari</button>
       ${akses.plus ? `<button class="btn ghost" data-act="tren" data-id="30" aria-pressed="${hari === 30}">30 hari</button>` : '<button class="btn ghost" data-go="paket">30 hari dengan Plus</button>'}</div></div>
-      ${grafik(H.tren(state.consumption, state.dailyDate, hari, state.focus), META[state.focus].label, META[state.focus].unit)}
+      <label class="tren-nutrien">Nutrien pada grafik<select class="input" id="tren-nutrien">${opsiTren.map(key => `<option value="${key}" ${key === k ? 'selected' : ''}>${meta(key).label}</option>`).join('')}</select></label>
+      ${grafik(H.tren(state.consumption, state.dailyDate, hari, k), meta(k).label, meta(k).unit)}
       ${akses.laporan ? '<button class="btn ghost" data-act="laporan">Ekspor laporan CSV</button>' : ''}</section>`;
   }
 
@@ -1472,6 +1797,15 @@
     const orphan = [...new Set(g.references.map(r => r.productId))].filter(id => !byId(id));
     const t = rs.lastTiming, sh = state.gallery.shipped;
     return `${head('Mode peneliti', 'Kelola foto referensi, ukur kinerja pengenalan, dan ekspor galeri untuk dirilis. Semua diproses di perangkat ini.')}
+      <section class="card wizard-referensi" aria-labelledby="wizard-judul">
+        <span class="pg-kicker">SARAN OTOMATIS · GALERI LOKAL</span><h2 id="wizard-judul" tabindex="-1">Siapkan foto referensi</h2>
+        <p>Pilih produk, cocokkan varian dan ukurannya, lalu tambah foto di bagian pendaftaran. Mulai dengan 5 foto dari sudut dan cahaya berbeda. Ini bukan target validasi model.</p>
+        <div class="wizard-produk">${produkBawaan.map(p => {
+          const jumlah = sum[p.id]?.count || 0;
+          return `<button class="btn ghost" data-act="wizard-pilih" data-id="${esc(p.id)}" ${!byId(p.id) || rs.busy ? 'disabled' : ''}><span>${esc(fullName(p))} · ${fmt(p.packageSize)} ${esc(unit(p))}</span><strong>${jumlah}/5 foto</strong></button>`;
+        }).join('')}</div>
+        <p class="hint">Untuk dipakai di Scan, centang “Pakai galeri lokal” di bagian Status. Foto referensi tidak dikirim.</p>
+      </section>
       ${contohMarkup()}
       <section class="card"><h3>Varian tampilan (uji A/B, v0.8)</h3>
         <p class="muted">Tampilan gula di perangkat ini. Nanti dipakai Mode Uji Pengguna untuk membandingkan dua kelompok.</p>
@@ -1491,12 +1825,14 @@
           <label>ID sesi foto<input class="input" id="r-session" value="${esc(rs.sessionId)}"></label>
         </div>
         <input type="file" id="enroll-input" accept="image/jpeg,image/png,image/webp" multiple hidden>
+        <input type="file" id="enroll-camera" accept="image/*" capture="environment" hidden>
         <input type="file" id="unknown-input" accept="image/jpeg,image/png,image/webp" multiple hidden>
-        <div class="row"><button class="btn primary" data-act="g-enroll" ${rs.busy ? 'disabled' : ''}>${IKON_TAMBAH} Tambah foto produk ini</button>
+        <div class="row"><button class="btn primary" data-act="g-camera" ${rs.busy ? 'disabled' : ''}>${ikon('scan')} Ambil foto referensi</button>
+          <button class="btn ghost" data-act="g-enroll" ${rs.busy ? 'disabled' : ''}>${IKON_TAMBAH} Tambah foto produk ini</button>
           <button class="btn ghost" data-act="g-unknown" ${rs.busy ? 'disabled' : ''}>${IKON_TAMBAH} Foto produk di luar katalog (${g.unknowns.length})</button>
           ${g.unknowns.length ? '<button class="text-btn danger" data-act="g-clear-unknown">Hapus foto luar katalog</button>' : ''}</div>
         ${rs.progress ? `<div class="ml-box busy"><span class="spinner" aria-hidden="true"></span>${esc(rs.progress)}</div>` : ''}
-        <div class="table-wrap"><table class="table gtable"><thead><tr><th>Produk</th><th>Foto</th><th>Kemasan</th><th>Sesi</th><th>Contoh</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Ringkasan foto referensi"><table class="table gtable"><thead><tr><th>Produk</th><th>Foto</th><th>Kemasan</th><th>Sesi</th><th>Contoh</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
         ${orphan.length ? `<p class="hint warn-text">Ada foto untuk produk yang tidak ada di katalog: ${esc(orphan.join(', '))}. Foto ini diabaikan saat scan.</p>` : ''}
         <p class="hint">Target awal per produk: ≥ 20 foto dari ≥ 3 kemasan fisik. Foto disimpan sebagai vektor + gambar kecil 96 px, bukan foto asli.</p></section>
 
@@ -1573,6 +1909,16 @@
   /* ---------- PENGATURAN & KELOLA KATALOG ---------- */
   function renderSettings() {
     return `${head('Pengaturan')}
+      <section class="card"><h2>Coba dengan data contoh</h2><p class="muted">Mode Reviewer menyiapkan catatan terpisah dan tur singkat tanpa mengubah profil asli.</p><button class="btn ghost" data-act="demo-mulai">Mode Demo Reviewer</button></section>
+      <section class="card"><h2>Akses dan offline</h2>
+        <label class="check"><input type="checkbox" data-teks-besar ${state.varian.teksBesar ? 'checked' : ''}> Mode teks besar</label>
+        <label class="check"><input type="checkbox" data-tonggak ${ruangAktif().sembunyikanTonggak ? '' : 'checked'}> Tampilkan tonggak pencatatan</label>
+        <p><strong id="status-offline-pengaturan" class="status-offline">${tandaOffline()}</strong></p>
+        <p class="hint">Katalog dan halaman utama tersedia setelah disiapkan. Pengunduhan pertama model foto dan tautan sumber eksternal tetap perlu internet.</p>
+        <button class="btn ghost" data-act="instal-app" ${tawaranInstal ? '' : 'hidden'}>Pasang PilahGizi</button>
+        <p class="hint">Jika tombol tidak muncul, coba opsi pasang atau tambahkan ke layar utama dari menu browser.</p>
+        <button class="btn ghost" data-go="nutri-level">Kenali Nutri-Level</button>
+      </section>
       <section class="card"><h3>Nutrien yang disorot</h3><p class="muted">Dipakai di semua halaman untuk angka utama dan pencarian alternatif. Bisa diganti kapan saja.</p>
         ${seg('focus', N.FOCUS_KEYS.map(key => [key, META[key].label]), state.focus)}</section>
       <section class="card"><h3>Gula dalam sendok teh <span class="badge sim">fitur penelitian</span></h3>
@@ -1586,7 +1932,8 @@
         <p class="hint">Impor menerima array produk, objek dengan <code>products</code>, atau file backup PilahGizi. Impor mengganti katalog yang ada.</p></section>
       <section class="card"><div class="row"><button class="btn ghost" data-go="masuk">Kelola profil</button><button class="btn ghost" data-go="paket">Lihat paket</button><button class="btn ghost" data-go="privasi">Privasi dan data</button></div></section>
       <section class="card"><h3>Tentang angka acuan</h3><p class="muted">Rujukan edukasi dari Pedoman Gizi Seimbang (Permenkes 41/2014): gula total 50 g, natrium 2.000 mg, lemak total 67 g per hari. Bukan target pribadi. Gula total pada label mencakup gula alami.</p>
-        <p class="muted">Nutri-Level hanya ditampilkan bila tercetak di label (PerBPOM 10/2026). PilahGizi tidak menghitung Nutri-Level sendiri.</p></section>`;
+        <p class="muted">Nutri-Level hanya ditampilkan bila tercetak di label (PerBPOM 10/2026). PilahGizi tidak menghitung Nutri-Level sendiri.</p>
+        <a class="btn ghost metode-tautan" href="#metodologi" data-go="metodologi">Tentang &amp; Metodologi</a></section>`;
   }
   /* ---------- FORM KATALOG v2 (v0.5.0) ----------
      Teks label disimpan persis (lapis 1). Komposisi dipecah otomatis menjadi usulan lapis 2 dan ditandai
@@ -1602,6 +1949,7 @@
           <label>Merek<input class="input" id="f-brand" required></label><label>Nama produk<input class="input" id="f-name" required></label>
           <label>Varian (kosongkan bila tidak disebut)<input class="input" id="f-variant" placeholder="Original, rasa…"></label>
           <label>Kategori<select class="input" id="f-category"><option>Minuman</option><option>Makanan</option></select></label>
+          <label>Jenis produk untuk Pilihan serupa (opsional)<select class="input" id="f-subkategori"><option value="">Tidak ditentukan</option>${Object.entries(L.JENIS).map(([kategori, jenis]) => `<optgroup label="${kategori}">${Object.entries(jenis).map(([id, nama]) => `<option value="${id}">${nama}</option>`).join('')}</optgroup>`).join('')}</select></label>
           <label>Isi bersih<input class="input" id="f-package-size" inputmode="decimal" placeholder="350"></label>
           <label>Satuan isi<select class="input" id="f-unit"><option value="ml">ml</option><option value="g">g</option></select></label>
           <label>Bahasa label<select class="input" id="f-bahasa"><option value="id">Indonesia</option><option value="en">Inggris</option></select></label>
@@ -1629,7 +1977,7 @@
           <div class="full"><button class="btn primary" type="submit">Simpan produk</button></div>
         </form></details>`;
   }
-  /** Rakit catatan skema v2 dari form. Mengembalikan { rekaman, masalah[], pemecah }. */
+  /** Rakit catatan skema v2 dan jenis pembanding opsional dari form. */
   function rakitDariForm() {
     const g = id => document.getElementById(id)?.value ?? '';
     const cek = id => !!document.getElementById(id)?.checked;
@@ -1669,7 +2017,10 @@
       versi_label: { kode: `form-${hari}`, diamati: hari, catatan: null },
       catatan_kualitas: []
     };
-    return { rekaman, masalah, pemecah };
+    const jenis = g('f-subkategori');
+    const subkategori = L.subkategoriSah(rekaman.kategori, jenis);
+    if (jenis && !subkategori) masalah.push('Jenis untuk Pilihan serupa harus sesuai dengan kategori.');
+    return { rekaman, masalah, pemecah, subkategori };
   }
   function pohonMarkup(arr) {
     return `<ol class="tree">${arr.map(n => `<li><span class="tree-name">${esc(n.tercetak)}</span> <small class="chip">${esc(JENIS_LABEL[n.jenis] || n.jenis)}</small>${n.persen ? ` <small>${n.persen.kualifier === '>=' ? '≥ ' : ''}${fmt(n.persen.nilai, 3)}%</small>` : ''}${n.ins ? ` <small>INS ${esc(n.ins)}</small>` : ''}${n.kadar ? ` <small>kadar ${esc(n.kadar.tercetak)}</small>` : ''}${n.keterangan_tercetak ? ` <small class="muted">keterangan: ${esc(n.keterangan_tercetak)}</small>` : ''}${n.isi ? pohonMarkup(n.isi) : ''}</li>`).join('')}</ol>`;
@@ -1716,12 +2067,13 @@
   function saveProduct() {
     if (!SKEMA || !M) return toast('Modul katalog belum termuat.', 'error');
     if (!document.getElementById('f-confirm')?.checked) return toast('Centang pernyataan status "belum diverifikasi" dulu.', 'error');
-    const { rekaman, masalah } = rakitDariForm();
+    const { rekaman, masalah, subkategori } = rakitDariForm();
     rekaman.id = `user-${Date.now()}`;
     const r = SKEMA.validateProduct(rekaman);
     const el = document.getElementById('form-preview'); if (el) el.innerHTML = pratinjauMarkup();
     if (masalah.length || r.galat.length) return toast(`Belum bisa disimpan: ${masalah.length + r.galat.length} galat. Lihat bagian Pemeriksaan data.`, 'error');
     const tampilan = M.keTampilanV04(rekaman).produk;
+    if (subkategori) tampilan.subkategori = subkategori;
     state.katalogV2[rekaman.id] = rekaman;
     state.products.unshift(tampilan); persist();
     toast(N.servingsMismatch(tampilan) ? 'Tersimpan (belum diverifikasi). Jumlah sajian tidak cocok dengan isi ÷ takaran.' : 'Produk tersimpan (belum diverifikasi).');
@@ -1748,7 +2100,8 @@
       const v = Number(raw); if (!Number.isFinite(v) || v < 0) fail(`nilai ${k} harus ≥ 0 atau null.`); nutrients[k] = v;
     }
     const nl = ['A', 'B', 'C', 'D'].includes(p.nutriLevel) ? p.nutriLevel : null;
-    return { id: p.id.trim(), brand: p.brand.trim(), name: p.name.trim(), variant: p.variant.trim(), category: p.category, packageSize: p.packageSize == null ? null : Number(p.packageSize), packageUnit: p.packageUnit ?? null, servingSize: p.servingSize == null ? null : Number(p.servingSize), servingUnit: p.servingUnit ?? null, servingsPerPackage: p.servingsPerPackage == null ? null : Number(p.servingsPerPackage), nutrients, ingredients: typeof p.ingredients === 'string' ? p.ingredients : '', nutriLevel: nl, sourceNote: typeof p.sourceNote === 'string' ? p.sourceNote : 'Sumber belum dicatat.', status: 'imported', ...(typeof p.visualGroup === 'string' && p.visualGroup ? { visualGroup: p.visualGroup } : {}) };
+    const subkategori = L.subkategoriSah(p.category, p.subkategori);
+    return { id: p.id.trim(), brand: p.brand.trim(), name: p.name.trim(), variant: p.variant.trim(), category: p.category, packageSize: p.packageSize == null ? null : Number(p.packageSize), packageUnit: p.packageUnit ?? null, servingSize: p.servingSize == null ? null : Number(p.servingSize), servingUnit: p.servingUnit ?? null, servingsPerPackage: p.servingsPerPackage == null ? null : Number(p.servingsPerPackage), nutrients, ingredients: typeof p.ingredients === 'string' ? p.ingredients : '', nutriLevel: nl, sourceNote: typeof p.sourceNote === 'string' ? p.sourceNote : 'Sumber belum dicatat.', status: 'imported', subkategori, ...(typeof p.visualGroup === 'string' && p.visualGroup ? { visualGroup: p.visualGroup } : {}) };
   }
   function catatanSah(daftar) {
     return Array.isArray(daftar) ? daftar.filter(e => e && P.tanggalSah(e.date) && e.nutrients &&
@@ -1806,7 +2159,8 @@
     finally { document.getElementById('import-input').value = ''; }
   }
   function exportData() {
-    const data = { application: 'PilahGizi Web', version: VERSION, exportedAt: new Date().toISOString(), products: state.products, skema_katalog: 2, katalog_v2: state.katalogV2, skema_belanja: 1, belanja: state.belanja, ...(state.keranjangLama ? { keranjang_lama: state.keranjangLama } : {}), consumption: state.consumption, focus: state.focus };
+    const products = state.products.map(p => ({ ...p, subkategori: L.subkategori(p) }));
+    const data = { application: 'PilahGizi Web', version: VERSION, exportedAt: new Date().toISOString(), products, skema_katalog: 2, katalog_v2: state.katalogV2, skema_belanja: 1, belanja: state.belanja, ...(state.keranjangLama ? { keranjang_lama: state.keranjangLama } : {}), consumption: state.consumption, focus: state.focus };
     if (profilAktif) {
       const { nama, tinggiCm, kelompokAkg, preferensi, kategoriHindari, aktivitas, berat } = ruangAktif();
       Object.assign(data, { profilLokal: { nama, tinggiCm, kelompokAkg, preferensi, kategoriHindari, aktivitas, berat } });
@@ -1816,13 +2170,16 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000); toast('Backup JSON dibuat.');
   }
   function idProfil() { return crypto.randomUUID?.() || Array.from(crypto.getRandomValues(new Uint32Array(4)), n => n.toString(16)).join('-'); }
-  function nutrienTambahan(p) {
-    const tabel = v2Of(p.id) ? M.keTampilanV04(v2Of(p.id)).tabelDipakai : null;
+  function nutrienTambahan(p, rekaman = v2Of(p.id)) {
+    const tabel = rekaman ? M.keTampilanV04(rekaman).tabelDipakai : null;
     return Object.fromEntries(['fat', 'fiber'].map(key => {
       const n = tabel?.nilai?.[key];
       return [key, n?.kualifier === '=' && n.satuan === 'g' && Number.isFinite(n.nilai) &&
         tabel.takaran_saji?.nilai === p.servingSize && tabel.takaran_saji?.satuan === p.servingUnit ? n.nilai : null];
     }));
+  }
+  function snapshotGizi(p, rekaman) {
+    return { ...p, nutrients: { ...p.nutrients, ...nutrienTambahan(p, rekaman) } };
   }
 
   /** Ganti satu entri belanja lewat fungsi murni; hasil null = perubahan ditolak. */
@@ -1840,19 +2197,73 @@
     const segEl = e.target.closest('[data-seg]');
     if (segEl && page.contains(segEl)) {
       const v = segEl.dataset.value, name = segEl.dataset.seg;
-      if (name === 'focus') { state.focus = v; persist(); }
+      if (name === 'focus') {
+        if (state.page === 'compare' && state.compare.nutrien) {
+          state.compare.nutrien = v;
+          simpanEntriKini();
+        }
+        else { state.focus = v; persist(); }
+      }
       else if (name === 'portion') state.portion.mode = v;
       else if (name === 'cat') state.catalog.cat = v;
       else if (name === 'basis') state.compare.basis = v;
+      else if (name === 'lorong-nutrien') fokusLorong = v;
       else if (name === 'varian-gula') { state.varian.gula = SDT.varianSah(v); persist(); }
       render();
       if (name === 'portion' && v === 'custom') document.getElementById('custom-amount')?.focus();
       return;
     }
     const pickEl = e.target.closest('[data-pick]');
-    if (pickEl) { state.scan.selectedId = pickEl.dataset.pick; state.scan.manualPick = true; return render(); }
+    if (pickEl && kandidatScan(byId(pickEl.dataset.pick))) {
+      const s = scanAktif(); s.selectedId = pickEl.dataset.pick; s.manualPick = true;
+      return render();
+    }
     const el = e.target.closest('[data-act]'); if (!el || !page.contains(el)) return;
     const act = el.dataset.act, id = el.dataset.id;
+    if (act === 'wizard-referensi') { go('research'); return document.getElementById('wizard-judul')?.focus(); }
+    if (act === 'wizard-pilih' && byId(id) && !state.research.busy) {
+      state.research.productId = id;
+      render();
+      return document.getElementById('r-product')?.focus();
+    }
+    if (act === 'bagikan-produk') return bagikanProduk();
+    if (act === 'demo-mulai') return mulaiDemo();
+    if (act === 'harian-cetak') return cetakHarian();
+    if (act === 'demo-reset') return resetDemo();
+    if (act === 'demo-lanjut') {
+      const tahap = langkahDemo++;
+      if (tahap === 0 && byId('abc-minuman-buah-mangga-250ml')) return go('product', { productId: 'abc-minuman-buah-mangga-250ml' });
+      return go(tahap === 0 ? 'catalog' : tahap === 1 ? 'daily' : 'tebak-gula');
+    }
+    if (act === 'hindari-bagikan') {
+      const r = ruangAktif();
+      const bahan = [...(r.kategoriHindari || []).map(k => P.BAHAN[k]).filter(Boolean), ...String(r.preferensi || '').split(',').map(t => t.trim()).filter(Boolean)];
+      if (!bahan.length) return toast('Belum ada bahan yang disimpan untuk kartu ini.', 'error');
+      return bagikanKartu('Bahan yang kuhindari', [...new Set(bahan), 'Selalu periksa komposisi dan pernyataan alergen pada kemasan.'], 'pilahgizi-kartu-bahan.png');
+    }
+    if (act === 'instal-app' && tawaranInstal) {
+      const prompt = tawaranInstal; tawaranInstal = undefined; el.hidden = true;
+      return prompt.prompt().catch(() => toast('Pemasangan belum tersedia dari browser ini.', 'error'));
+    }
+    if (act === 'kuis-mulai') {
+      const pilihan = L.kuis(state.products);
+      if (!pilihan.length) return toast('Dibutuhkan lima produk terverifikasi dengan angka gula per kemasan.', 'error');
+      rondeGula = pilihan; nomorGula = 0; tebakanGula = []; render();
+      return document.querySelector('#tebak-form input')?.focus();
+    }
+    if (act === 'kuis-lanjut') {
+      nomorGula++;
+      if (nomorGula === 5) {
+        skorTerbaik = Math.max(skorTerbaik, skorGula(), Number(penyimpanan.data.perangkat.skorGula) || 0);
+        penyimpanan.data.perangkat.skorGula = skorTerbaik; persist();
+      }
+      render(); return (document.querySelector('#tebak-form input') || document.querySelector('[data-act="kuis-mulai"]'))?.focus();
+    }
+    if (act === 'kuis-bagikan') return bagikanKartu('Tebak Gula', [`${skorGula()} dari 5 tebakan mendekati.`, 'Toleransi ½ sendok teh.', SDT.ASUMSI], 'pilahgizi-tebak-gula.png');
+    if (act === 'kilas-bagikan') {
+      const k = kilasMingguan();
+      return bagikanKartu('Kilas Mingguan', [k.tanggal, k.gula, `${k.r.hari} hari dengan catatan`, k.tidakLengkap, `Paling sering dicatat: ${k.populer}`, 'Ringkasan catatan, bukan total asupan sebenarnya.'].filter(Boolean), 'pilahgizi-kilas-mingguan.png');
+    }
     if (act === 'tutup-intro' || act === 'mulai-foto') {
       penyimpanan.data.perangkat.onboardingSelesai = true; persist(); render(); document.getElementById('drop')?.focus();
       if (act === 'mulai-foto') document.getElementById('photo-input')?.click();
@@ -1896,8 +2307,19 @@
       renderSheet(); bukaLembar(); sheet.querySelector('input,button')?.focus();
     }
     else if (act === 'choose-photo') document.getElementById('photo-input')?.click();
-    else if (act === 'clear-photo') { if (state.scan.fileUrl) URL.revokeObjectURL(state.scan.fileUrl); state.scan.fileUrl = null; state.scan.fileName = ''; state.scan.quality = null; state.vision = { status: 'idle', message: '', result: null, timing: null }; render(); }
-    else if (act === 'confirm-scan' && byId(state.scan.selectedId)) { catatRiwayat(state.scan.selectedId, 'scan'); go('product', { productId: state.scan.selectedId }); }
+    else if (act === 'clear-photo') {
+      const s = scanAktif();
+      if (s.fileUrl) URL.revokeObjectURL(s.fileUrl);
+      s.fileUrl = null; s.fileName = ''; s.quality = null; s.vision = visiKosong(); render();
+    }
+    else if (act === 'confirm-scan') {
+      const s = scanAktif(), p = byId(s.selectedId);
+      if (!kandidatScan(p, s)) return;
+      catatRiwayat(p.id, 'scan');
+      if (!s.dari) return go('product', { productId: p.id, dikonfirmasi: true });
+      Object.assign(state.compare, { a: s.dari, b: p.id, c: '', d: '', basis: '100' });
+      go('compare', { dari: s.dari });
+    }
     else if (act === 'open-product') { if (state.page === 'catalog') catatRiwayat(id, 'katalog'); go('product', { productId: id }); }
     else if (act === 'riwayat-buka') { catatRiwayat(id, 'scan'); go('product', { productId: id }); }
     else if (act === 'riwayat-hapus') konfirmasi({ judul: 'Hapus riwayat?', teks: 'Daftar "Terakhir dilihat" di perangkat ini akan dikosongkan. Katalog dan catatan tidak berubah.', ya: 'Hapus riwayat', bahaya: true })
@@ -1918,22 +2340,23 @@
     else if (act === 'beli-day') { state.belanjaDate = shiftDate(state.belanjaDate, Number(el.dataset.d)); render(); }
     else if (act === 'beli-today') { state.belanjaDate = todayLocal(); render(); }
     else if (act === 'day-today') { state.dailyDate = todayLocal(); render(); }
-    else if (act === 'katalog-reset') { state.catalog = { q: '', cat: 'Semua' }; render(); }
+    else if (act === 'katalog-reset') { state.catalog = { q: '', cat: 'Semua', multiSajian: false }; render(); document.getElementById('catalog-search')?.focus(); }
     else if (act === 'tambah-produk') {
       go('settings');
       const f = document.getElementById('form-katalog');
       if (f) { f.open = true; f.scrollIntoView?.({ block: 'start' }); document.getElementById('f-brand')?.focus({ preventScroll: true }); }
     }
     else if (act === 'log') openLogSheet(id, el);
-    else if (act === 'compare-from') { state.compare.a = id; state.compare.b = ''; go('compare', { dari: id }); }
+    else if (act === 'compare-from' && byId(id)) { siapkanScanBandingkan(id, true); go('scan-bandingkan', { dari: id }); }
     else if (act === 'compare-swap') {
       const c = state.compare, a = byId(c.a), b = byId(c.b);
       if (a && b && unit(a) === unit(b)) { [c.a, c.b] = [c.b, c.a]; render(); }
     }
-    else if (act === 'compare-pair') { state.compare.a = el.dataset.a; state.compare.b = el.dataset.b; go('compare', { dari: state.page === 'product' ? state.productId : '' }); }
+    else if (act === 'compare-pair') { state.compare.a = el.dataset.a; state.compare.b = el.dataset.b; go('compare', { dari: state.page === 'product' ? state.productId : '', nutrien: el.dataset.nutrien }); }
     else if (act === 'day') { state.dailyDate = shiftDate(state.dailyDate, Number(el.dataset.d)); render(); }
     else if (act === 'del-entry') hapusDenganUrungkan('consumption', id, 'Catatan dihapus.');
     else if (act === 'g-enroll') document.getElementById('enroll-input').click();
+    else if (act === 'g-camera') document.getElementById('enroll-camera').click();
     else if (act === 'g-unknown') document.getElementById('unknown-input').click();
     else if (act === 'g-eval') runEval();
     else if (act === 'g-apply') applySuggestion();
@@ -1967,7 +2390,7 @@
   });
   page.addEventListener('input', e => {
     const t = e.target;
-    if (t.id === 'scan-search') { state.scan.query = t.value; document.getElementById('pick-list').innerHTML = candidatesMarkup(); }
+    if (t.id === 'scan-search') { scanAktif().query = t.value; document.getElementById('pick-list').innerHTML = candidatesMarkup(); }
     else if (t.id === 'r-unit') state.research.unitId = t.value;
     else if (t.id === 'r-session') state.research.sessionId = t.value;
     else if (t.id === 'catalog-search') { state.catalog.q = t.value; document.getElementById('catalog-list').innerHTML = catalogList(); }
@@ -1981,11 +2404,25 @@
   page.addEventListener('change', e => {
     const t = e.target;
     if (t.id === 'photo-input') { handlePhoto(t.files?.[0]); t.value = ''; }
-    else if (t.id === 'enroll-input') { enrollFiles(t.files, 'ref'); t.value = ''; }
+    else if (t.id === 'enroll-input' || t.id === 'enroll-camera') { enrollFiles(t.files, 'ref'); t.value = ''; }
     else if (t.id === 'unknown-input') { enrollFiles(t.files, 'unknown'); t.value = ''; }
     else if (t.id === 'gallery-import') importGallery(t.files?.[0]);
     else if (t.id === 'r-product') state.research.productId = t.value;
+    else if (t.id === 'catalog-multi') {
+      state.catalog.multiSajian = t.checked;
+      document.getElementById('catalog-list').innerHTML = catalogList();
+    }
+    else if (t.id === 'tren-nutrien') { nutrienTren = t.value; render(); document.getElementById(t.id)?.focus(); }
     else if (t.dataset && 'sendok' in t.dataset) { state.varian.gula = t.checked ? 'gram+sendok' : 'gram'; persist(); render(); }
+    else if (t.dataset && 'teksBesar' in t.dataset) {
+      state.varian.teksBesar = t.checked;
+      if (!persist()) { state.varian.teksBesar = !t.checked; t.checked = !t.checked; }
+      terapkanTeksBesar();
+    }
+    else if (t.dataset && 'tonggak' in t.dataset) {
+      ruangAktif().sembunyikanTonggak = !t.checked;
+      if (!persist()) { t.checked = !t.checked; ruangAktif().sembunyikanTonggak = !t.checked; }
+    }
     else if (t.id === 'g-uselocal') { state.gallery.useLocal = t.checked; saveLocalGallery(); render(); }
     else if (t.id === 'compare-a') { state.compare.a = t.value; state.compare.b = ''; state.compare.c = ''; state.compare.d = ''; render(); }
     else if (t.id === 'compare-b') { state.compare.b = t.value; render(); }
@@ -1996,7 +2433,13 @@
     else if (t.closest && t.closest('#product-form')) jadwalPratinjau();
   });
   page.addEventListener('submit', e => {
-    if (e.target.id === 'product-form') { e.preventDefault(); saveProduct(); }
+    if (e.target.id === 'tebak-form') {
+      e.preventDefault();
+      const nilai = e.target.elements.tebak.valueAsNumber;
+      if (!Number.isFinite(nilai) || nilai < 0 || !rondeGula[nomorGula]) return;
+      tebakanGula[nomorGula] = nilai; render(); page.querySelector('[data-act="kuis-lanjut"]')?.focus();
+    }
+    else if (e.target.id === 'product-form') { e.preventDefault(); saveProduct(); }
     else if (e.target.id === 'institusi-form') {
       e.preventDefault();
       if (!PK.kode(e.target.elements.kode.value)) return toast('Kode tidak dikenali. Coba KAMPUS-DEMO.', 'error');
@@ -2039,6 +2482,11 @@
   }));
 
   sheet.addEventListener('click', e => {
+    const hasil = e.target.closest('[data-cari-id]');
+    if (hasil && state.sheet?.kind === 'cari-cepat') {
+      const id = hasil.dataset.cariId;
+      return closeSheet({ lalu: () => hasil.dataset.cariJenis === 'Produk' ? go('product', { productId: id }) : go(id) });
+    }
     if (e.target.closest('[data-plus-aktif]') && state.sheet?.kind === 'qris') {
       if (!profilAktif) { lanjutPaket = true; return closeSheet({ lalu: () => go('masuk') }); }
       setSimulasi('plus', true);
@@ -2082,6 +2530,7 @@
     if (e.target.id === 'log-product') { const p = byId(e.target.value); state.sheet.productId = p.id; state.sheet.amount = Number(p.servingSize); state.sheet.date = document.getElementById('log-date').value || state.sheet.date; renderSheet(); }
   });
   sheet.addEventListener('input', e => {
+    if (e.target.id === 'cari-cepat-input') return hasilCariCepat(e.target.value);
     if (e.target.id === 'log-amount') {
       state.sheet.amount = num(e.target.value) || 0;
       const p = produkSheet(), k = state.focus;
@@ -2103,27 +2552,35 @@
     const p = produkSheet(), beli = state.sheet.sumber === 'keranjang' ? belanjaSheet() : null;
     const amount = num(document.getElementById('log-amount').value), date = document.getElementById('log-date').value;
     if (!(amount > 0)) return toast('Isi jumlah yang dikonsumsi.', 'error');
-    const snapshot = !p || beli ? p : { ...p, nutrients: { ...p.nutrients, ...nutrienTambahan(p) } };
+    const snapshot = !p || beli ? p : snapshotGizi(p);
     const entry = N.makeConsumptionEntry(snapshot, amount, date);
     if (!entry) return toast('Tidak dapat menghitung: periksa satuan dan tanggal.', 'error');
     // Catatan konsumsi tetap terpisah dengan snapshot sendiri; belanjaId hanya referensi.
     if (beli) entry.belanjaId = beli.id;
-    for (const key of ['fat', 'fiber']) entry.nutrients[key] = N.forAmount(snapshot, key, amount);
     state.consumption.push(entry);
     if (!persist()) { state.consumption.pop(); return; }
     state.dailyDate = date;
     // Tetap di halaman yang sedang dibuka; Harian bisa dibuka dari tombol di notifikasi.
     closeSheet({ lalu: () => {
       if (state.page === 'daily') { render(); toast(`Tercatat: ${fmt(amount)} ${p.servingUnit} ${p.name}.`); }
-      else toast(`Tercatat: ${fmt(amount)} ${p.servingUnit} ${p.name}.`, '', { aksi: { label: 'Lihat Harian', fn: () => go('daily') }, durasi: 3500 });
+      else {
+        if (state.page === 'product' && date === todayLocal()) perbaruiBagianPorsi();
+        toast(`Tercatat: ${fmt(amount)} ${p.servingUnit} ${p.name}.`, '', { aksi: { label: 'Lihat Harian', fn: () => go('daily') }, durasi: 3500 });
+      }
     } });
   });
   sheetBackdrop.addEventListener('click', e => { if (e.target === sheetBackdrop) closeSheet(); });
   document.addEventListener('keydown', e => {
-    if (!state.sheet) return;
+    if (!state.sheet) {
+      const mengetik = e.target?.closest?.('input,textarea,select,[contenteditable]');
+      if (!e.isComposing && ((e.key === '/' && !mengetik && !e.ctrlKey && !e.metaKey && !e.altKey) || (e.key.toLowerCase() === 'k' && (e.ctrlKey || e.metaKey)))) {
+        e.preventDefault(); bukaCariCepat();
+      }
+      return;
+    }
     if (e.key === 'Escape') { e.preventDefault(); closeSheet(); return; }
     if (e.key !== 'Tab') return;
-    const kontrol = Array.from(sheet.querySelectorAll('button:not(:disabled), input:not(:disabled), select:not(:disabled)'))
+    const kontrol = Array.from(sheet.querySelectorAll('button:not(:disabled), input:not(:disabled), select:not(:disabled), summary, a[href]'))
       .filter(el => el.tabIndex >= 0 && el.getClientRects().length);
     const awal = kontrol[0], akhir = kontrol.at(-1), aktif = document.activeElement;
     if (!sheet.contains(aktif) || (e.shiftKey ? aktif === awal : aktif === akhir)) {
@@ -2132,18 +2589,29 @@
     }
   });
   document.getElementById('theme-toggle').addEventListener('click', () => { applyTheme(state.theme === 'dark' ? 'light' : 'dark'); persist(); });
+  document.getElementById('cari-cepat').addEventListener('click', bukaCariCepat);
   document.getElementById('import-input').addEventListener('change', e => importFile(e.target.files?.[0]));
 
   load(); muatRiwayat(); muatContohTersimpan(); loadLocalGallery();
-  loadShippedGallery().then(() => { if (['scan', 'research', 'settings'].includes(state.page)) render(); });
+  loadShippedGallery().then(() => { if (['scan', 'scan-bandingkan', 'research', 'settings'].includes(state.page)) render(); });
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname))) {
-    navigator.serviceWorker.register('sw.js').catch(() => { /* opsional */ });
-  }
+    navigator.serviceWorker.addEventListener('controllerchange', periksaOffline);
+    navigator.serviceWorker.register('sw.js').catch(() => statusOffline('gagal'));
+    periksaOffline();
+  } else statusOffline('gagal');
+  window.addEventListener('beforeinstallprompt', e => {
+    e.preventDefault(); tawaranInstal = e;
+    const b = page.querySelector('[data-act="instal-app"]'); if (b) b.hidden = false;
+  });
+  window.addEventListener('appinstalled', () => {
+    tawaranInstal = undefined;
+    const b = page.querySelector('[data-act="instal-app"]'); if (b) b.hidden = true;
+  });
   /* Riwayat awal: muat ulang → pulihkan entri; link langsung (mis. #compare, #product/…) → isi rantai induk
      (Scan → Katalog → Produk) agar Kembali pertama tetap di dalam situs. */
   try { if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; } catch { /* abaikan */ }
   readHash();
-  const rencana = NAV.rencanaAwal(history.state, lokasiKini());
+  const rencana = NAV.rencanaAwal(history.state, { ...lokasiKini(), portion: NAV.bacaHash(location.hash).portion });
   if (rencana.pulihkan) terapkanEntri(rencana.pulihkan);
   else {
     try {

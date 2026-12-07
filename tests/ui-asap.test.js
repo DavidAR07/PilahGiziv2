@@ -12,7 +12,7 @@ const { webcrypto } = require('node:crypto');
 const M = require('../catalog-migrate.js');
 
 const ROOT = path.join(__dirname, '..');
-const BERKAS = ['nutrition.js', 'navigasi.js', 'ux-bantu.js', 'riwayat.js', 'belanja.js', 'bagikan.js', 'gula-sendok.js', 'catalog-schema.js', 'catalog-migrate.js', 'katalog-bawaan.js', 'ingredient-parser.js', 'ingredient-dictionary.js', 'consistency-check.js', 'recognition.js', 'vision.js', 'profil.js', 'acuan-gizi.js', 'ringkasan-harian.js', 'paket.js', 'app.js'];
+const BERKAS = ['nutrition.js', 'navigasi.js', 'ux-bantu.js', 'riwayat.js', 'belanja.js', 'bagikan.js', 'gula-sendok.js', 'catalog-schema.js', 'catalog-migrate.js', 'katalog-bawaan.js', 'ingredient-parser.js', 'ingredient-dictionary.js', 'consistency-check.js', 'recognition.js', 'vision.js', 'profil.js', 'acuan-gizi.js', 'ringkasan-harian.js', 'paket.js', 'lorong.js', 'app.js'];
 const fixtureV04 = require('./fixtures/katalog-v04-fiktif.json').products;
 const galeriBawaan = require('../models/gallery.json');
 
@@ -53,8 +53,9 @@ function bootApp(simpananAwal = { products: fixtureV04.map(p => ({ ...p, id: p.i
   const pindah = hash => { ctx.location.hash = hash; for (const f of ctx._win.popstate || []) f(); return els.page.innerHTML; };
   els.page.contains = () => true;
   const aksi = (act, id) => { for (const f of document._doc.click || []) f({ target: { closest: sel => (sel === '[data-act]' ? { dataset: { act, id } } : null) }, preventDefault() {} }); };
+  const pilihKandidat = id => { for (const f of document._doc.click || []) f({ target: { closest: sel => (sel === '[data-pick]' ? { dataset: { pick: id } } : null) }, preventDefault() {} }); };
   const simpanan = () => { const s = JSON.parse(store.get('pilahgizi_v4')); return { ...s.katalog, ...s.perangkat, ...s.tamu }; };
-  return { ctx, els, store, document, pindah, aksi, simpanan };
+  return { ctx, els, store, document, pindah, aksi, pilihKandidat, simpanan };
 }
 const teksSaja = html => html.replace(/<[^>]+>/g, ' ').replace(/&lt;/g, '<').replace(/\s+/g, ' ').trim();
 const tunggu = ms => new Promise(r => setTimeout(r, ms));
@@ -140,6 +141,57 @@ test('cadangan profil memulihkan produk dari form tanpa isi bersih', async () =>
   assert.deepEqual(profil.consumption, consumption);
 });
 
+test('jenis pembanding opsional dari form disimpan di luar transkripsi dan ikut dipulihkan', async () => {
+  const asal = bootApp(null);
+  const html = asal.pindah('#settings');
+  assert.match(html, /id="f-subkategori"><option value="">Tidak ditentukan/);
+  for (const [key, value] of Object.entries({
+    'f-brand': 'FIKTIF', 'f-name': 'Susu UHT Rasa Kopi', 'f-variant': 'Kopi', 'f-category': 'Minuman',
+    'f-unit': 'ml', 'f-package-size': '125', 'f-serving-size': '125', 'f-servings': '1', 'f-sugar': '30',
+    'f-kondisi': 'sebagaimana_dijual', 'f-subkategori': 'susu'
+  })) asal.document.getElementById(key).value = value;
+  asal.document.getElementById('f-confirm').checked = true;
+  for (const f of asal.els.page.listeners.submit) f({ target: { id: 'product-form' }, preventDefault() {} });
+  const { products, katalog_v2 } = asal.simpanan();
+  const produk = products[0];
+  assert.equal(produk.subkategori, 'susu');
+  assert.equal(Object.hasOwn(katalog_v2[produk.id], 'subkategori'), false);
+  assert.match(asal.pindah(`#product/${produk.id}`), /class="card lorong-pilihan"/);
+  const tujuan = bootApp(null);
+  tujuan.els['import-input'].listeners.change[0]({ target: { files: [{ text: async () => JSON.stringify({ products, katalog_v2 }) }] } });
+  await tunggu(0);
+  await jawabKonfirmasi(tujuan);
+  assert.equal(tujuan.simpanan().products[0].subkategori, 'susu');
+  const tanpaJenis = bootApp({ products: [{ ...produk, subkategori: undefined }, ...products.slice(1)], katalog_v2 });
+  assert.doesNotMatch(tanpaJenis.pindah(`#product/${produk.id}`), /class="card lorong-pilihan"/);
+});
+
+test('ekspor dan impor katalog bawaan mempertahankan Pilihan serupa Buavita dan ABC', async () => {
+  const asal = bootApp(null);
+  const buavita = 'buavita-mangga-245ml', abc = 'abc-minuman-buah-mangga-250ml';
+  const pasangan = new RegExp(`data-a="${buavita}" data-b="${abc}" data-nutrien="sodium"`);
+  assert.match(asal.pindah(`#product/${buavita}`), pasangan);
+  let cadangan;
+  asal.ctx.Blob = class {
+    constructor([json]) { cadangan = JSON.parse(json); }
+  };
+  asal.ctx.URL = class extends URL {
+    static createObjectURL() { return 'blob:cadangan-uji'; }
+    static revokeObjectURL() {}
+  };
+  asal.aksi('export');
+  const idJenisAsing = 'diamond-milk-cokelat-125ml';
+  cadangan.products.find(p => p.id === idJenisAsing).subkategori = 'jenis-tidak-dikenal';
+  const tujuan = bootApp(null);
+  tujuan.els['import-input'].listeners.change[0]({ target: { files: [{ text: async () => JSON.stringify(cadangan) }] } });
+  await tunggu(0);
+  await jawabKonfirmasi(tujuan);
+  assert.equal(tujuan.simpanan().products.find(p => p.id === buavita).status, 'imported');
+  assert.equal(tujuan.simpanan().products.find(p => p.id === idJenisAsing).subkategori, null);
+  assert.ok(pasangan.test(tujuan.pindah(`#product/${buavita}`)), 'setelah impor, Buavita masih menawarkan ABC untuk natrium');
+  for (const id of [buavita, abc]) assert.equal(cadangan.products.find(p => p.id === id).subkategori, 'minuman-buah');
+});
+
 test('impor Tamu dari profil menyimpan katalog dan catatan dalam satu penulisan', async () => {
   const app = bootApp(null);
   const awal = JSON.parse(app.store.get('pilahgizi_v4'));
@@ -179,7 +231,7 @@ test('impor Tamu dari profil menyimpan katalog dan catatan dalam satu penulisan'
 test('instalasi baru memuat delapan label fisik v2 dan proyeksi v0.4 untuk perhitungan', () => {
   const app = bootApp(null);
   const s = app.simpanan();
-  assert.equal(s.version, '0.6.0');
+  assert.equal(s.version, '0.7.0');
   assert.equal(s.skema_katalog, 2);
   assert.equal(s.products.length, 8);
   assert.equal(Object.keys(s.katalog_v2).length, s.products.length);
@@ -217,6 +269,22 @@ test('Produk menampilkan kondisi dan selisih dari tabel yang dipakai untuk hitun
   const html = teksSaja(app.pindah(`#product/${lama.id}`));
   assert.match(html, /Isi bersih: 250 ml Takaran label: 200 ml · setelah disajikan Label: 1 sajian · Ekuivalen hitungan: 1,25/);
   assert.equal(app.ctx.PGNutrition.perPackage(produk, 'sugar'), 20);
+});
+
+test('konsentrat 250 ml dengan basis 100 ml setelah dilarutkan: GGL dan pita sajian tidak menyamakan keduanya', () => {
+  const lama = { ...fixtureV04[0], id: 'fixture-konsentrat', servingSize: 100, packageSize: 250, servingsPerPackage: 5 };
+  const v2 = M.migrasiProdukV04(lama, '2026-11-07');
+  Object.assign(v2.gizi[0], { kondisi: 'setelah_disajikan', penyajian_tercetak: 'Larutkan dengan air.' });
+  const { produk } = M.keTampilanV04(v2);
+  const app = bootApp({ products: [produk], katalog_v2: { [lama.id]: v2 } });
+  const html = app.pindah(`#product/${lama.id}`);
+  const pita = html.match(/class="card lorong-sajian"[\s\S]*?<\/section>/)[0];
+  const ggl = html.match(/class="lorong-porsi"[\s\S]*?<\/section>/)[0];
+  assert.match(pita, /Takaran setelah disajikan/);
+  assert.doesNotMatch(pita, /2,5 sajian|per kemasan ≈/);
+  assert.equal([...ggl.matchAll(/Porsi: tidak dapat dihitung/g)].length, 3);
+  assert.doesNotMatch(ggl, /[+]\d/);
+  assert.doesNotMatch(app.pindah('#catalog'), /class="pita-rak"/);
 });
 
 test('katalog demo lama diganti tanpa membuang produk pengguna, snapshot belanja, atau galeri lokal', async () => {
@@ -521,6 +589,9 @@ test('v0.5.2 navigasi: tombol Kembali di subhalaman saja; Bandingkan dari produk
   const produk = app.pindah('#product/fixture-teh-lemon');
   assert.match(produk, /data-act="scan-lain"/, 'tombol Scan produk lain');
   app.aksi('compare-from', 'fixture-teh-lemon');
+  assert.match(app.els.page.innerHTML, /Foto produk kedua/);
+  app.pilihKandidat('fixture-teh-hijau');
+  app.aksi('confirm-scan');
   assert.ok(adaKembali(app.els.page.innerHTML), 'Bandingkan dari produk punya Kembali');
   assert.match(app.els.page.innerHTML, /<option value="fixture-teh-lemon" selected>/, 'produk asal jadi A');
   // Tanpa riwayat di situs (state kosong) → Kembali ke induk = produk asal.
@@ -635,6 +706,8 @@ test('v0.5.2 B6/B7/B10: tukar A ↔ B, tombol "Hari ini", halaman kosong punya t
   const app = bootApp();
   app.pindah('#product/fixture-teh-lemon');
   app.aksi('compare-from', 'fixture-teh-lemon');
+  app.pilihKandidat('fixture-teh-hijau');
+  app.aksi('confirm-scan');
   const sel = (html, id) => (html.match(new RegExp(`id="${id}"[\\s\\S]*?</select>`)) || [''])[0].match(/<option value="([^"]+)" selected>/)[1];
   const b0 = sel(app.els.page.innerHTML, 'compare-b');
   assert.equal(sel(app.els.page.innerHTML, 'compare-a'), 'fixture-teh-lemon');

@@ -75,7 +75,14 @@ Deploy: push ke GitHub → Vercel men-deploy otomatis (paket Hobby, non-komersia
 - Teks UI singkat dan netral, minimal 13 px, ramah ponsel (tab bawah di ≤ 760 px).
 - Jangan commit foto mentah, foto pengguna, atau bobot `.pth`/`.pt` (lihat `.gitignore`). **Foto mentah disimpan di `data/raw/` dan tidak pernah di-commit**; foto peserta di `data/foto_pengguna/`, dataset di `data/dataset_*/`.
 
-## Status saat ini — v0.6.0
+## Status saat ini — v0.7.0
+- Putaran 4: Pilihan serupa tampil setelah angka porsi dan memakai klasifikasi eksplisit (ID bawaan atau jenis opsional dari form katalog), bukan data label. Bandingkan dari Produk memakai Scan kedua dengan konfirmasi. Tentang & Metodologi memuat sumber dan batasan serta snapshot 241 uji unit, 63 cek browser, dan 68 kombinasi audit axe.
+- Putaran 3: panduan referensi menampilkan progres delapan label fisik. Tautan Bagikan produk memuat ID dan porsi, bukan catatan pribadi. Axe hanya dependensi uji browser; CSP dan daftar izin deploy tidak berubah.
+- Putaran 2 menambah filter multi-sajian, ulasan akhir Tebak Gula, dan pemilih nutrien tren. Demo memakai empat catatan label untuk hari ini; pastikan indikator offline menunggu pemeriksaan cache.
+- Lorong Toko: basis sajian, pratinjau GGL, pilihan sebanding, Tebak Gula, Kilas Mingguan, dan halaman edukasi Nutri-Level. Logika murni di `lorong.js`; lihat `docs/RENCANA_v0.7.md`.
+- Shell bekerja offline setelah cache diverifikasi; model foto tidak diunduh otomatis. Teks besar, pencarian cepat, mode demo terpisah, kartu bahan, dan laporan cetak Plus tersedia tanpa backend.
+
+**Checkpoint v0.6:**
 - Sambutan pertama di atas Scan (tombol utama langsung membuka kamera/pemilih foto); setelah ditutup, foto kembali menjadi tindakan teratas. Profil menampilkan IMT numerik tanpa kategori kesehatan; harga tahunan hanya contoh simulasi.
 - Profil opsional per perangkat, Harian dengan AKG kelompok dan tren, riwayat berat, dan preferensi bahan berbasis label/kamus. Masuk lokal bukan autentikasi.
 - Simulasi Plus/Institusi dan sponsor non-pangan lokal; tidak ada transaksi, telemetri, atau pengiriman catatan. Peringatan label tetap gratis. Lihat `docs/RENCANA_v0.6.md`.

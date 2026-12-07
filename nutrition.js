@@ -27,7 +27,8 @@
      Sumber: Pedoman Gizi Seimbang, Permenkes 41/2014, Lampiran hlm. 36, pesan 5. */
   const DAILY_REFERENCE = {
     sugar: { value: 50, unit: 'g', source: 'Permenkes 41/2014' },
-    sodium: { value: 2000, unit: 'mg', source: 'Permenkes 41/2014' }
+    sodium: { value: 2000, unit: 'mg', source: 'Permenkes 41/2014' },
+    fat: { value: 67, unit: 'g', source: 'Permenkes 41/2014' }
   };
 
   function isNum(v) { return v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v)); }
@@ -121,7 +122,7 @@
     if (!p || !(Number(amount) > 0) || !/^\d{4}-\d{2}-\d{2}$/.test(String(date || ''))) return null;
     if (!validSizes(p)) return null;
     const nutrients = {};
-    for (const key of KEYS) nutrients[key] = forAmount(p, key, amount);
+    for (const key of [...KEYS, 'fat', 'fiber']) nutrients[key] = forAmount(p, key, amount);
     return {
       id: `cons-${now.getTime()}-${Math.random().toString(16).slice(2, 6)}`,
       productId: p.id, productName: `${p.name} · ${p.variant}`,

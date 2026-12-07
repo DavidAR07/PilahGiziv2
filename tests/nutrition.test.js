@@ -86,6 +86,13 @@ test('catatan konsumsi menyimpan snapshot yang tidak ikut berubah', () => {
   assert.equal(N.makeConsumptionEntry(p, 10, 'kemarin'), null);
 });
 
+test('catatan konsumsi menyertakan lemak total dan membedakan serat yang kosong', () => {
+  const p = P('demo-teh-lemon');
+  const e = N.makeConsumptionEntry({ ...p, nutrients: { ...p.nutrients, fat: 3, fiber: null } }, 350, '2026-11-06');
+  assert.equal(e.nutrients.fat, 6);
+  assert.equal(e.nutrients.fiber, null);
+});
+
 test('total harian: kosong → 0, ada null → null', () => {
   assert.equal(N.dailyTotals([]).sugar, 0);
   const a = N.makeConsumptionEntry(P('demo-teh-lemon'), 350, '2026-11-06');

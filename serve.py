@@ -26,7 +26,8 @@ import urllib.parse
 ROOT = os.path.dirname(os.path.abspath(__file__))
 TYPES = {".mjs": "text/javascript", ".js": "text/javascript", ".wasm": "application/wasm",
          ".onnx": "application/octet-stream", ".json": "application/json", ".css": "text/css",
-         ".html": "text/html; charset=utf-8", ".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml"}
+         ".html": "text/html; charset=utf-8", ".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml",
+         ".webmanifest": "application/manifest+json"}
 
 with open(os.path.join(ROOT, "vercel.json"), encoding="utf-8") as f:
     RULES = [(re.compile("^" + r["source"].replace("(.*)", ".*") + "$"), r["headers"]) for r in json.load(f)["headers"]]

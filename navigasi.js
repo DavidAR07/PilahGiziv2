@@ -14,30 +14,54 @@
   const VERSI = 1;
   /** Halaman yang punya tombol tab di navigasi utama. */
   const TAB_UTAMA = ['scan', 'catalog', 'compare', 'basket', 'daily'];
-  const HALAMAN = ['scan', 'catalog', 'compare', 'basket', 'daily', 'settings', 'product', 'research', 'masuk', 'profil', 'paket', 'gabung', 'privasi'];
+  const HALAMAN = ['scan', 'catalog', 'compare', 'basket', 'daily', 'settings', 'product', 'research', 'masuk', 'profil', 'paket', 'gabung', 'privasi', 'tebak-gula', 'nutri-level', 'scan-bandingkan', 'metodologi'];
 
   function teksAman(v) { return typeof v === 'string' ? v : ''; }
+  function porsiSah(mode, custom) {
+    if (['serving', 'half', 'package'].includes(mode)) return { mode, custom: '' };
+    const nilai = Number(custom);
+    if (mode === 'custom' && typeof custom === 'string' && /^\d+(?:\.\d+)?(?:e[+-]?\d+)?$/i.test(custom) && Number.isFinite(nilai) && nilai > 0) {
+      return { mode, custom: String(nilai) };
+    }
+  }
 
   /** '#product/abc' → { page: 'product', productId: 'abc' }. Hash tidak dikenal → Scan. */
   function bacaHash(hash) {
     const isi = teksAman(hash).replace(/^#/, '');
     const garis = isi.indexOf('/');
     const nama = garis < 0 ? isi : isi.slice(0, garis);
+    if (nama === 'scan-bandingkan') {
+      let dari = '';
+      try { if (garis >= 0) dari = decodeURIComponent(isi.slice(garis + 1)); } catch { /* kembali ke Scan */ }
+      return dari ? { page: nama, dari } : { page: 'scan' };
+    }
     if (nama === 'product') {
+      const sisa = garis < 0 ? '' : isi.slice(garis + 1);
+      const batas = sisa.indexOf('?porsi=');
       let id = '';
-      try { id = decodeURIComponent(garis < 0 ? '' : isi.slice(garis + 1)); } catch { id = ''; }
-      return id ? { page: 'product', productId: id } : { page: 'scan' };
+      try { id = decodeURIComponent(batas < 0 ? sisa : sisa.slice(0, batas)); } catch { id = ''; }
+      if (!id) return { page: 'scan' };
+      const lok = { page: 'product', productId: id };
+      if (batas >= 0) {
+        const [mode, custom] = sisa.slice(batas + 7).split(':');
+        const portion = porsiSah(mode, custom);
+        if (portion) lok.portion = portion;
+      }
+      return lok;
     }
     return { page: HALAMAN.includes(nama) ? nama : 'scan' };
   }
   function hashDari(lok) {
-    return lok.page === 'product' ? `#product/${encodeURIComponent(teksAman(lok.productId))}` : `#${lok.page}`;
+    if (lok.page === 'scan-bandingkan') return `#scan-bandingkan/${encodeURIComponent(teksAman(lok.dari))}`;
+    if (lok.page !== 'product') return `#${lok.page}`;
+    const p = porsiSah(lok.portion?.mode, lok.portion?.custom);
+    return `#product/${encodeURIComponent(teksAman(lok.productId))}${p ? `?porsi=${p.mode}${p.custom ? ':' + p.custom : ''}` : ''}`;
   }
   /** Lokasi yang sama (halaman, produk, asal Bandingkan)? */
   function samaLokasi(a, b) {
     if (!a || !b || a.page !== b.page) return false;
     if (a.page === 'product') return teksAman(a.productId) === teksAman(b.productId);
-    if (a.page === 'compare') return teksAman(a.dari) === teksAman(b.dari);
+    if (a.page === 'compare' || a.page === 'scan-bandingkan') return teksAman(a.dari) === teksAman(b.dari);
     return true;
   }
 
@@ -51,7 +75,9 @@
   function induk(lok) {
     if (!lok || lok.page === 'scan') return null;
     if (lok.page === 'product') return { page: 'catalog' };
-    if (lok.page === 'research') return { page: 'settings' };
+    if (lok.page === 'tebak-gula' || lok.page === 'nutri-level') return { page: 'catalog' };
+    if (lok.page === 'research' || lok.page === 'metodologi') return { page: 'settings' };
+    if (lok.page === 'scan-bandingkan' && lok.dari) return { page: 'product', productId: lok.dari };
     if (lok.page === 'profil') return { page: 'masuk' };
     if (lok.page === 'gabung') return { page: 'paket' };
     if (lok.page === 'compare' && lok.dari) return { page: 'product', productId: lok.dari };
@@ -69,13 +95,14 @@
   function entri(lok, idx, tambahan = {}) {
     const e = { pg: VERSI, idx: Number.isInteger(idx) && idx >= 0 ? idx : 0, page: lok.page };
     if (lok.page === 'product') e.productId = teksAman(lok.productId);
-    if (lok.page === 'compare' && lok.dari) e.dari = teksAman(lok.dari);
+    if (['compare', 'scan-bandingkan'].includes(lok.page) && lok.dari) e.dari = teksAman(lok.dari);
     for (const [k, v] of Object.entries(tambahan)) if (v !== undefined && v !== null && v !== false) e[k] = v;
     return e;
   }
   function sah(st) {
     return !!st && typeof st === 'object' && st.pg === VERSI && HALAMAN.includes(st.page) && Number.isInteger(st.idx) && st.idx >= 0
-      && (st.page !== 'product' || (typeof st.productId === 'string' && st.productId !== ''));
+      && (st.page !== 'product' || (typeof st.productId === 'string' && st.productId !== ''))
+      && (st.page !== 'scan-bandingkan' || !!teksAman(st.dari));
   }
   function lokasiDari(st) { return sah(st) ? { page: st.page, productId: st.productId, dari: st.dari } : null; }
 
@@ -96,7 +123,7 @@
       return { pulihkan: tanpa };
     }
     const rantai = rantaiInduk(lok);
-    return { isi: [...rantai.map((l, i) => entri(l, i)), entri(lok, rantai.length)] };
+    return { isi: [...rantai.map((l, i) => entri(l, i)), entri(lok, rantai.length, { portion: lok.portion })] };
   }
 
   return { VERSI, TAB_UTAMA, HALAMAN, bacaHash, hashDari, samaLokasi, adalahSubhalaman, induk, rantaiInduk, entri, sah, lokasiDari, tujuanKembali, rencanaAwal };

@@ -7,6 +7,28 @@
   <meta name="description" content="PilahGizi membantu memahami informasi gizi produk kemasan berdasarkan porsi yang benar-benar dikonsumsi." />
   <title>PilahGizi — Pahami sebelum memilih</title>
   <link rel="stylesheet" href="styles.css" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <script defer src="nutrition.js"></script>
+  <script defer src="navigasi.js"></script>
+  <script defer src="ux-bantu.js"></script>
+  <script defer src="riwayat.js"></script>
+  <script defer src="belanja.js"></script>
+  <script defer src="bagikan.js"></script>
+  <script defer src="gula-sendok.js"></script>
+  <script defer src="catalog-schema.js"></script>
+  <script defer src="catalog-migrate.js"></script>
+  <script defer src="katalog-bawaan.js"></script>
+  <script defer src="ingredient-parser.js"></script>
+  <script defer src="ingredient-dictionary.js"></script>
+  <script defer src="consistency-check.js"></script>
+  <script defer src="recognition.js"></script>
+  <script defer src="vision.js"></script>
+  <script defer src="profil.js"></script>
+  <script defer src="acuan-gizi.js"></script>
+  <script defer src="ringkasan-harian.js"></script>
+  <script defer src="paket.js"></script>
+  <script defer src="lorong.js"></script>
+  <script defer src="app.js"></script>
 </head>
 <body>
   <svg class="ikon-defs" aria-hidden="true" width="0" height="0">
@@ -34,6 +56,8 @@
     <symbol id="ikon-upfile" viewBox="0 0 24 24"><path d="M12 15V3m-4 4 4-4 4 4M4 15v5h16v-5"/></symbol>
     <symbol id="ikon-flag" viewBox="0 0 24 24"><path d="M12 3 2 21h20L12 3zm0 6v5m0 3v.1"/></symbol>
     <symbol id="ikon-scale" viewBox="0 0 24 24"><path d="M12 4v16m-7 0h14M5 7h14M5 7l-3 8h6L5 7zm14 0-3 8h6l-3-8z"/></symbol>
+    <symbol id="ikon-spoon" viewBox="0 0 24 24"><path d="M14 10c-3 3-6 1-5-2s5-7 8-4 0 6-3 6Zm-3 1L4 21"/></symbol>
+    <symbol id="ikon-cup" viewBox="0 0 24 24"><path d="M8 3h8v6a4 4 0 0 1-8 0V3Zm0 2H4v2a3 3 0 0 0 4 3m8-5h4v2a3 3 0 0 1-4 3m-4 3v7m-4 0h8"/></symbol>
   </svg>
   <header class="topbar">
     <a class="brand" href="#" data-go="scan" aria-label="PilahGizi, kembali ke Scan">
@@ -48,6 +72,7 @@
       <button class="tab" data-go="daily"><svg class="ikon tab-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#ikon-daily"/></svg><span>Harian</span></button>
     </nav>
     <div class="topbar-right">
+      <button class="icon-btn" id="cari-cepat" aria-label="Cari cepat" title="Cari cepat (Ctrl+K / ⌘K)"><svg class="ikon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ikon-search"/></svg></button>
       <button class="btn ghost profil-nav" id="profil-nav" data-go="masuk">Masuk</button>
       <button class="icon-btn" id="theme-toggle" aria-label="Ganti tema" title="Ganti tema"><svg class="ikon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ikon-moon"/></svg></button>
       <button class="icon-btn" data-go="settings" aria-label="Pengaturan" title="Pengaturan"><svg class="ikon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ikon-settings"/></svg></button>
@@ -57,8 +82,10 @@
   <main id="page" class="page" aria-live="polite"></main>
 
   <footer class="footer">
-    <span>PilahGizi v0.6.0 · prototipe</span>
+    <span>PilahGizi v0.7.0 · prototipe</span>
+    <span id="status-offline" class="status-offline" role="status" aria-atomic="true"><svg class="ikon" viewBox="0 0 24 24" aria-hidden="true"><use href="#ikon-downfile"/></svg>Menyiapkan akses offline</span>
     <span>Katalog bawaan bersumber dari label kemasan · Informasi edukatif, bukan diagnosis</span>
+    <a href="#metodologi" data-go="metodologi">Tentang &amp; Metodologi</a>
   </footer>
 
   <div class="toast-region" id="toast-region" aria-live="polite"></div>
@@ -67,25 +94,5 @@
   </div>
   <input id="import-input" type="file" accept="application/json,.json" hidden aria-label="Pilih file katalog JSON">
 
-  <script src="nutrition.js"></script>
-  <script src="navigasi.js"></script>
-  <script src="ux-bantu.js"></script>
-  <script src="riwayat.js"></script>
-  <script src="belanja.js"></script>
-  <script src="bagikan.js"></script>
-  <script src="gula-sendok.js"></script>
-  <script src="catalog-schema.js"></script>
-  <script src="catalog-migrate.js"></script>
-  <script src="katalog-bawaan.js"></script>
-  <script src="ingredient-parser.js"></script>
-  <script src="ingredient-dictionary.js"></script>
-  <script src="consistency-check.js"></script>
-  <script src="recognition.js"></script>
-  <script src="vision.js"></script>
-  <script src="profil.js"></script>
-  <script src="acuan-gizi.js"></script>
-  <script src="ringkasan-harian.js"></script>
-  <script src="paket.js"></script>
-  <script src="app.js"></script>
 </body>
 </html>

@@ -1,0 +1,14 @@
+{
+  "id": "./",
+  "name": "PilahGizi",
+  "short_name": "PilahGizi",
+  "lang": "id",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f5f7f3",
+  "theme_color": "#1c4939",
+  "icons": [
+    { "src": "ikon-pilahgizi.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
