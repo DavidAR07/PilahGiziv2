@@ -31,10 +31,8 @@ test('nol tercetak berbeda dari data kosong; rincian gula dan %AKG tersimpan ter
   assert.equal(diamond.nutrien_tambahan.find(row => row.nama_tercetak === 'Vitamin D').akg.nilai, 45);
 });
 
-test('galeri bawaan kosong dan tidak dapat menyarankan produk', () => {
+test('galeri bawaan memuat referensi yang kompatibel untuk setiap produk fisik', () => {
   const g = R.parseGallery(galeri, { productIds: katalog.produk.map(p => p.id) });
   assert.deepEqual(g.missingProducts, []);
-  assert.deepEqual(g.references, []);
-  assert.deepEqual(g.unknowns, []);
-  assert.deepEqual(R.decide(R.scoreProducts(new Float32Array(1024), g.references), g.thresholds), { accepted: false, reason: 'no_gallery', top: [] });
+  assert.deepEqual(Object.keys(R.gallerySummary(g)).sort(), katalog.produk.map(p => p.id).sort());
 });

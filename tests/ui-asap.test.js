@@ -111,7 +111,8 @@ test('katalog demo lama diganti tanpa membuang produk pengguna, snapshot belanja
   const yatim = JSON.stringify({ ...galeriBawaan, references: [{ productId: demo.id, v }], useLocal: true });
   const app2 = bootApp(null, { fetch, store: { pilahgizi_gallery_local_v1: yatim } });
   await tunggu(0);
-  assert.match(app2.pindah('#scan'), /Pilih produk secara manual/);
+  assert.match(app2.pindah('#research'), /Galeri yang dipakai scan: <b>bawaan/);
+  assert.match(app2.pindah('#scan'), /Foto kemasan untuk mengisi kandidat otomatis/);
   assert.match(app2.els.page.innerHTML, /data-pick="tictac-sapi-panggang-80g"/);
 });
 
