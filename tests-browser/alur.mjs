@@ -50,7 +50,7 @@ async function tiruSupabase(ctx, peneliti = false) {
       window.supabase = { createClient(url, key, { auth }) {
         if (auth.flowType !== 'pkce' || auth.detectSessionInUrl !== false) throw new Error('Pengembalian akun harus melalui PKCE');
         const user = { id: 'uji', email: 'nara@example.test' };
-        let sesi = peneliti ? { user } : null;
+        let sesi = peneliti || sessionStorage.getItem('uji-sesi') ? { user } : null;
         let pantau = () => {};
         const profil = { id: user.id, nickname: 'Nara', role: peneliti ? 'peneliti' : 'umum', onboarding_done: peneliti };
         const ok = data => ({ data });
@@ -67,7 +67,7 @@ async function tiruSupabase(ctx, peneliti = false) {
               const jenis = sessionStorage.getItem('uji-verifier');
               if (code !== 'kode-uji' || !jenis) return { error: { code: 'flow_state_not_found' } };
               sessionStorage.removeItem('uji-verifier');
-              sesi = { user }; pantau('SIGNED_IN', sesi);
+              sessionStorage.setItem('uji-sesi', '1'); sesi = { user }; pantau('SIGNED_IN', sesi);
               return ok({ session: sesi, redirectType: jenis === 'pemulihan' ? 'PASSWORD_RECOVERY' : null });
             },
             async signInWithPassword({ password }) {
@@ -77,7 +77,7 @@ async function tiruSupabase(ctx, peneliti = false) {
             async signUp() { sessionStorage.setItem('uji-verifier', 'daftar'); return ok({ session: null }); },
             async resetPasswordForEmail() { sessionStorage.setItem('uji-verifier', 'pemulihan'); return ok({}); },
             async updateUser() { return ok({ user }); },
-            async signOut() { sesi = null; pantau('SIGNED_OUT', null); return ok({}); }
+            async signOut() { sessionStorage.removeItem('uji-sesi'); sesi = null; pantau('SIGNED_OUT', null); return ok({}); }
           }
         };
       } };
@@ -166,9 +166,12 @@ try {
         await a.goto(URL0 + '?code=kode-uji');
         await a.getByRole('heading', { name: 'Buat kata sandi baru' }).waitFor();
         assert.equal(new URL(a.url()).search, '');
+        await a.reload();
+        await a.getByRole('button', { name: 'Simpan kata sandi' }).waitFor();
         await isi('#password', 'sandi-baru'); await isi('#confirm', 'sandi-baru');
         await a.getByRole('button', { name: 'Simpan kata sandi' }).click();
         await a.getByText(/Kata sandi diperbarui/).waitFor();
+        assert.equal(await a.evaluate(() => sessionStorage.getItem('pilahgizi_pemulihan_akun')), null);
         const dataAsli = await a.evaluate(() => JSON.stringify({ ...localStorage }));
         await a.getByRole('button', { name: 'Coba tanpa akun' }).click();
         await a.getByText('Data contoh', { exact: false }).first().waitFor();

@@ -1753,5 +1753,7 @@
     } catch { navIdx = 0; }
     render();
   }
-  akun.siap();
+  akun.siap().then(() => {
+    if (akun.pemulihan() && state.page !== 'sandi-baru') go('sandi-baru', { replace: true });
+  });
 })();

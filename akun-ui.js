@@ -9,6 +9,17 @@
     }
     let id = null, email = '', profil = null, loginMode = 'umum', sibuk = !!layanan, gagalProfil = false;
     let pesan = '', pesanError = false, pemulihan = false, nomor = 0, aktif = false, tundaProfil = null, autentikasi = false;
+    const KUNCI_PEMULIHAN = 'pilahgizi_pemulihan_akun';
+    const pemilikPemulihan = () => {
+      try { return sessionStorage.getItem(KUNCI_PEMULIHAN); } catch { return null; }
+    };
+    function setPemulihan(pemilik) {
+      pemulihan = !!pemilik;
+      try {
+        if (pemilik) sessionStorage.setItem(KUNCI_PEMULIHAN, pemilik);
+        else sessionStorage.removeItem(KUNCI_PEMULIHAN);
+      } catch { /* Tetap tersedia hingga laman dimuat ulang. */ }
+    }
     const dialog = document.getElementById('profil-dialog'), urlKembali = () => location.origin + location.pathname;
     const aksesPeneliti = () => !pemulihan && A.peneliti(profil, id);
     const kontrol = (id, label, type = 'text', attrs = '', prefix = '') =>
@@ -145,7 +156,7 @@
         if (kind === 'lupa') { form.reset(); return aturPesan('Jika email itu terdaftar, tautan akan dikirim. Periksa juga folder spam.', false, akar); }
         const keluar = await layanan.keluar();
         if (keluar.error) return aturPesan('Kata sandi diperbarui, tetapi sesi belum bisa ditutup. Coba lagi.', true, akar);
-        pemulihan = false; await pakaiSesi(null);
+        setPemulihan(null); await pakaiSesi(null);
         go('masuk'); aturPesan('Kata sandi diperbarui. Masuk dengan kata sandi baru.');
       } catch { aturPesan(A.pesanGalat(), true, akar); }
       finally {
@@ -204,7 +215,7 @@
     document.addEventListener('click', klik);
     document.getElementById('page').addEventListener('submit', kirim);
     layanan?.pantau((event, session) => {
-      if (event === 'SIGNED_OUT') pemulihan = false;
+      if (event === 'SIGNED_OUT') setPemulihan(null);
       setTimeout(() => {
         if (!aktif || event === 'INITIAL_SESSION') return;
         if (event === 'SIGNED_OUT') pakaiSesi(null);
@@ -217,10 +228,13 @@
         const r = kodeAkun ? await layanan.tukarKode(kodeAkun) : await layanan.sesi();
         if (r.error) throw r.error;
         const session = r.data?.session;
-        if (r.data?.redirectType === 'PASSWORD_RECOVERY') {
-          id = session?.user?.id || null; pemulihan = !!id; email = id ? session.user.email || '' : ''; sibuk = false;
+        const pemilik = session?.user?.id;
+        if (pemilik && (r.data?.redirectType === 'PASSWORD_RECOVERY' || (!kodeAkun && pemilikPemulihan() === pemilik))) {
+          id = pemilik; setPemulihan(pemilik); email = session.user.email || ''; sibuk = false; refresh();
+        } else {
+          setPemulihan(null);
+          await pakaiSesi(session);
         }
-        else await pakaiSesi(session);
         return !!session;
       } catch { pemulihan = false; sibuk = false; refresh(); return false; }
       finally { kodeAkun = null; aktif = true; }

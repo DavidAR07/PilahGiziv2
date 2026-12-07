@@ -45,7 +45,7 @@ function bootApp(simpananAwal = { products: fixtureV04.map(p => ({ ...p, id: p.i
     _win: {}, addEventListener(t, f) { (this._win[t] = this._win[t] || []).push(f); }, scrollTo() {}, requestAnimationFrame: f => setTimeout(f, 0)
   };
   ctx.window = ctx; ctx.self = ctx;
-  ctx.PGAkunUI = () => ({ aksesPeneliti: () => true, masuk: () => true, siap: () => {}, hapusPesan: () => {} });
+  ctx.PGAkunUI = () => ({ aksesPeneliti: () => true, masuk: () => true, siap: async () => {}, pemulihan: () => false, hapusPesan: () => {} });
   vm.createContext(ctx);
   for (const f of BERKAS) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
   const pindah = hash => { ctx.location.hash = hash; for (const f of ctx._win.popstate || []) f(); return els.page.innerHTML; };
