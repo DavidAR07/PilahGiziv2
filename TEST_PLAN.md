@@ -33,10 +33,10 @@
 ## Katalog fisik: cek rilis 7 Desember 2026
 
 - Pada profil baru, Katalog memuat delapan produk dan tidak menampilkan produk simulasi. Halaman produk menampilkan sumber foto, transkripsi komposisi, %AKG yang tercetak, serta `—` untuk nilai yang hilang.
-- Di Scan, unggah foto tanpa galeri lokal. Foto dan chip kualitas tampil; tidak ada kandidat otomatis dan model tidak dimuat. Cari produk dan konfirmasi secara manual.
+- Di Scan dengan galeri bawaan dan tanpa galeri lokal, unggah foto kemasan. Model dimuat, kandidat tampil, dan konfirmasi tetap dibutuhkan. Bila galeri kosong, model tidak dimuat dan konfirmasi manual tetap dapat dilakukan.
 - Di Mode Peneliti, daftarkan foto bagian depan salah satu produk. Dengan galeri lokal aktif, Scan memuat model dan menampilkan kandidat. Matikan galeri lokal, ulangi Scan, lalu pastikan pilihan manual tetap tersedia.
 - Buka data demo lama: produk simulasi diganti dengan katalog fisik; produk tambahan dan snapshot belanja/harian tetap. Foto lokal dengan ID yang sudah tidak ada tidak dipakai untuk Scan.
-- Uji otomatis: `npm test` (termasuk validator katalog, migrasi, dan galeri kosong) serta `npm run test:browser` (Chromium, 390/1280 px).
+- Uji otomatis: `npm test` (termasuk cakupan ID galeri bawaan) dan `npm run test:browser` (Chromium, 390/1280 px: galeri kosong, galeri lokal, serta kandidat dari thumbnail ABC, Buavita, dan Wafello).
 
 ## Manual (skenario historis v0.4)
 

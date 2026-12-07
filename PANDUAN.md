@@ -79,7 +79,9 @@ Setiap kali ada file yang diganti di GitHub (**Add file → Upload files**, lalu
 
 ## C. Mengisi galeri dengan foto produk asli
 
-Galeri bawaan (`models/gallery.json`) masih kosong. Daftarkan foto bagian depan kemasan lewat Mode Peneliti agar pengenalan bekerja di perangkat ini. Ekspor galeri bila sudah siap digunakan bersama.
+Galeri bawaan (`models/gallery.json`) dipakai bersama setelah rilis. Untuk melanjutkan dari referensi yang sudah dirilis, buka Mode Peneliti dan pilih **Salin galeri bawaan ke lokal** terlebih dahulu. Jika galeri lokal sudah berisi foto, langkah ini **menggantinya**, bukan menggabungkan; ekspor galeri lokal dulu jika perlu.
+
+Menambahkan foto ke galeri lokal yang sama menambah referensi (misalnya 5 foto menjadi 10). Muat ulang di browser yang sama tidak menghapus galeri selama data situs masih ada. Untuk ganti browser, ekspor JSON dari browser lama lalu impor di browser baru; impor mengganti galeri lokal, bukan menggabungkan. Saat dirilis, berkas terbaru mengganti berkas lama, jadi ekspor dari galeri lokal yang sudah memuat semua referensi yang ingin dipertahankan.
 
 ### C1. Siapkan katalog
 1. Pilih salah satu dari delapan produk bawaan, atau gunakan **⚙ Pengaturan → Tambah produk ke katalog** bila produknya belum ada.
