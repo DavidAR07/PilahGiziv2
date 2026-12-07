@@ -2,7 +2,7 @@
 
 Prototipe web PilahGizi: kenali produk kemasan, lalu lihat **berapa gizi yang benar-benar kamu konsumsi**, bukan hanya angka per sajian.
 
-Katalog bawaan berisi **8 produk dari label kemasan fisik**, difoto pada 7 Desember 2026. Galeri bawaan berisi 88 referensi untuk menyarankan kandidat setelah foto dipilih. Pengguna tetap wajib mengonfirmasi identitas, dan dapat memilih produk manual.
+Katalog bawaan berisi **8 produk dari label kemasan fisik**, difoto pada 7 Desember 2026. Galeri bawaan berisi 177 referensi untuk menyarankan kandidat setelah foto dipilih. Pengguna tetap wajib mengonfirmasi identitas, dan dapat memilih produk manual.
 
 **Pemula? Mulai dari [`PANDUAN.md`](PANDUAN.md)**: coba di laptop, online di Vercel, dan daftarkan foto referensi.
 
