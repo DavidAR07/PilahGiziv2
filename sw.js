@@ -17,7 +17,12 @@ self.addEventListener('fetch', e => {
   if (HEAVY.some(r => r.test(url.pathname))) {
     e.respondWith(caches.open(CACHE).then(async c => (await c.match(req)) || fetch(req).then(res => { if (res.ok) c.put(req, res.clone()); return res; })));
   } else {
-    const cacheKey = req.mode === 'navigate' && url.search === '?demo=1' ? url.origin + url.pathname : req;
-    e.respondWith(fetch(req).then(res => { if (res.ok) caches.open(CACHE).then(c => c.put(cacheKey, res.clone())); return res; }).catch(() => caches.match(cacheKey)));
+    const cacheKey = req.mode === 'navigate' && (!url.search || url.search === '?demo=1') ? url.origin + url.pathname : req;
+    e.respondWith(fetch(req).then(async res => {
+      if (res.ok) {
+        try { await (await caches.open(CACHE)).put(cacheKey, res.clone()); } catch { /* Tetap layani respons jaringan. */ }
+      }
+      return res;
+    }).catch(() => caches.match(cacheKey)));
   }
 });
