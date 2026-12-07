@@ -56,6 +56,31 @@ try {
     p.on('dialog', d => d.accept());
     const buka = async hash => { await p.goto(URL0 + hash); await p.waitForSelector('#page > *'); };
 
+    await langkah(`[${w}px] nama bermerek konsisten di Katalog, Produk, dan pencarian Scan`, async () => {
+      const halaman = await browser.newPage({ viewport: p.viewportSize(), serviceWorkers: 'block' });
+      try {
+        const abc = 'ABC Minuman Buah Mangga';
+        const id = 'abc-minuman-buah-mangga-250ml';
+        await halaman.goto(URL0 + '#catalog');
+        await tanpaGulirSamping(halaman, 'Katalog');
+        await foto(halaman, `${w}-merek-katalog`);
+        assert.equal(await halaman.locator('.list-row[data-id="buavita-mangga-245ml"] strong').innerText(), 'Buavita Mangga');
+        await halaman.fill('#catalog-search', abc);
+        assert.equal(await halaman.locator('.list-row').count(), 1);
+        await halaman.locator(`.list-row[data-id="${id}"]`).click();
+        assert.equal(await halaman.locator('.product-head h1').innerText(), abc);
+        await tanpaGulirSamping(halaman, 'Produk ABC');
+        await foto(halaman, `${w}-merek-produk-abc`);
+        await halaman.goto(URL0 + '#scan');
+        await halaman.fill('#scan-search', abc);
+        assert.equal(await halaman.locator('#pick-list .pick').count(), 1);
+        await halaman.locator(`#pick-list [data-pick="${id}"]`).click();
+        assert.match(await halaman.locator('[data-act="confirm-scan"]').innerText(), /Ya, ini ABC Minuman Buah Mangga 250 ml/);
+        await halaman.click('[data-act="confirm-scan"]');
+        assert.equal(await halaman.locator('.product-head h1').innerText(), abc);
+      } finally { await halaman.close(); }
+    });
+
     await langkah(`[${w}px] L2 riwayat: buka dari Katalog & Scan → "Terakhir dilihat" → hapus`, async () => {
       await buka('#scan');
       assert.equal(await p.locator('.recent').count(), 0);
@@ -68,7 +93,7 @@ try {
       await p.waitForSelector('.focus-value');
       await buka('#scan');
       const item = await p.locator('.recent-item strong').allTextContents();
-      assert.deepEqual(item, ['Diamond Milk', 'Tic Tac']);
+      assert.deepEqual(item, ['Diamond Milk Cokelat', 'Dua Kelinci Tic Tac Sapi Panggang']);
       await tanpaGulirSamping(p, 'scan');
       await hurufMin(p, '.recent', 'riwayat');
       await foto(p, `${w}-l2-scan-riwayat`);
@@ -305,6 +330,9 @@ try {
           const { thumb } = galeriBawaan.references.find(f => f.productId === id);
           await scan.setInputFiles('#photo-input', { name: 'referensi.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(thumb.split(',')[1], 'base64') });
           await scan.waitForSelector(`.ml-list [data-pick="${id}"]`, { timeout: 60000 });
+          if (id === 'abc-minuman-buah-mangga-250ml') {
+            assert.equal(await scan.locator(`.ml-list [data-pick="${id}"] strong`).innerText(), 'ABC Minuman Buah Mangga');
+          }
           assert.equal(await scan.evaluate(() => PGVision.isLoaded()), true);
         }
         assert.equal(await scan.locator('.focus-value').count(), 0);

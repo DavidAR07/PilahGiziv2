@@ -87,7 +87,7 @@
   /** Katalog utama dulu, lalu katalog contoh (hanya untuk halaman produk). */
   function byIdSemua(id) { return byId(id) || (state.contoh ? state.contoh.produk.find(p => p.id === id) : undefined); }
   function unit(p) { return N.unitOf(p) || 'g'; }
-  function fullName(p) { return `${p.name} · ${p.variant}`; }
+  const fullName = N.productDisplayName;
   /** Notifikasi singkat. opsi.aksi = { label, fn } menambah satu tombol (mis. "Urungkan", "Lihat Harian"). */
   function toast(msg, type = '', opsi = {}) {
     const r = document.getElementById('toast-region');
@@ -379,7 +379,7 @@
       const b = document.getElementById(fokus.id);
       if (b && b !== a && b.focus) { b.focus({ preventScroll: true }); try { if (fokus.s !== null && fokus.s !== undefined) b.setSelectionRange(fokus.s, fokus.e); } catch { /* jenis input tanpa seleksi */ } }
     }
-    document.title = `${{ scan: 'Scan', product: byIdSemua(state.productId)?.name || 'Produk', catalog: 'Katalog', compare: 'Bandingkan', basket: 'Keranjang', daily: 'Harian', settings: 'Pengaturan', research: 'Mode peneliti' }[state.page]} — PilahGizi`;
+    document.title = `${{ scan: 'Scan', product: fullName(byIdSemua(state.productId)) || 'Produk', catalog: 'Katalog', compare: 'Bandingkan', basket: 'Keranjang', daily: 'Harian', settings: 'Pengaturan', research: 'Mode peneliti' }[state.page]} — PilahGizi`;
   }
   function head(title, sub = '', action = '') {
     return `<div class="head"><div><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div>${action}</div>`;
@@ -471,11 +471,11 @@
   }
 
   /* ---------- SCAN ---------- */
-  function matches(p, q) { return `${p.brand} ${p.name} ${p.variant} ${p.packageSize} ${p.packageUnit}`.toLowerCase().includes(q.toLowerCase().trim()); }
+  function matches(p, q) { return `${fullName(p)} ${p.packageSize} ${p.packageUnit}`.toLowerCase().includes(q.toLowerCase().trim()); }
   function pickRow(p, extra = '', thumb = '') {
     const on = state.scan.selectedId === p.id;
     return `<button type="button" class="pick ${on ? 'on' : ''}" data-pick="${esc(p.id)}" aria-pressed="${on}">
-      ${thumb ? `<img class="pick-thumb" src="${thumb}" alt="">` : '<span class="pick-dot" aria-hidden="true"></span>'}<span class="pick-main"><strong>${esc(fullName(p))}</strong><small>${esc(p.brand)} · ${fmt(p.packageSize, 0)} ${esc(unit(p))}</small>${extra}</span></button>`;
+      ${thumb ? `<img class="pick-thumb" src="${thumb}" alt="">` : '<span class="pick-dot" aria-hidden="true"></span>'}<span class="pick-main"><strong>${esc(fullName(p))}</strong><small>${fmt(p.packageSize, 0)} ${esc(unit(p))}</small>${extra}</span></button>`;
   }
   function candidatesMarkup() {
     const list = state.products.filter(p => matches(p, state.scan.query));
@@ -496,7 +496,7 @@
     const { decision, refs, needSize } = v.result;
     const top = decision.top.map(c => ({ c, p: byId(c.productId) })).filter(x => x.p);
     let banner;
-    if (decision.accepted && needSize) banner = `<div class="ml-box ok"><b>Paling mirip: ${esc(top[0].p.name)}.</b> Produk ini punya beberapa ukuran yang tampak sama. Pilih ukuran sesuai kemasanmu.</div>`;
+    if (decision.accepted && needSize) banner = `<div class="ml-box ok"><b>Paling mirip: ${esc(fullName(top[0].p))}.</b> Produk ini punya beberapa ukuran yang tampak sama. Pilih ukuran sesuai kemasanmu.</div>`;
     else if (decision.accepted) banner = `<div class="ml-box ok"><b>Paling mirip: ${esc(fullName(top[0].p))}.</b> Pastikan merek, varian, dan ukuran sama dengan kemasanmu, lalu konfirmasi.</div>`;
     else if (decision.reason === 'ambiguous') banner = `<div class="ml-box warn">Foto ini mirip dengan lebih dari satu produk. Pilih yang sesuai dengan kemasanmu.</div>`;
     else banner = `<div class="ml-box warn">Foto ini kurang mirip dengan produk di galeri. Mungkin produknya belum terdaftar. Coba foto ulang (terang, kemasan memenuhi bingkai) atau pilih manual.</div>`;
@@ -530,7 +530,7 @@
           ${hasMl ? '<div class="sub-head">Atau cari manual</div>' : ''}
           <input class="input" id="scan-search" type="search" placeholder="Cari nama, merek, atau ukuran…" value="${esc(s.query)}" autocomplete="off">
           <div class="pick-list" id="pick-list">${candidatesMarkup()}</div>
-          <button class="btn primary block konfirmasi-scan" data-act="confirm-scan" ${sel ? '' : 'disabled'}>${sel ? `Ya, ini ${esc(sel.name)} ${fmt(sel.packageSize, 0)} ${esc(unit(sel))} →` : 'Pilih produk dulu'}</button>
+          <button class="btn primary block konfirmasi-scan" data-act="confirm-scan" ${sel ? '' : 'disabled'}>${sel ? `Ya, ini ${esc(fullName(sel))} ${fmt(sel.packageSize, 0)} ${esc(unit(sel))} →` : 'Pilih produk dulu'}</button>
           <p class="hint">Cocokkan merek, varian, <b>dan ukuran</b> dengan kemasan di tanganmu.</p></section>
       </div>`;
   }
@@ -538,7 +538,7 @@
     const daftar = RW.yangAda(state.riwayat, id => !!byId(id));
     if (!daftar.length) return '';
     return `<section class="recent" aria-label="Terakhir dilihat"><div class="recent-head"><h2>Terakhir dilihat</h2><button class="text-btn danger" data-act="riwayat-hapus">Hapus riwayat</button></div>
-      <div class="recent-row">${daftar.map(e => { const p = byId(e.productId); return `<button type="button" class="recent-item" data-act="riwayat-buka" data-id="${esc(p.id)}"><strong>${esc(p.name)}</strong><small>${esc(p.variant)} · ${fmt(p.packageSize, 0)} ${esc(unit(p))}</small></button>`; }).join('')}</div>
+      <div class="recent-row">${daftar.map(e => { const p = byId(e.productId); return `<button type="button" class="recent-item" data-act="riwayat-buka" data-id="${esc(p.id)}"><strong>${esc(fullName(p))}</strong><small>${fmt(p.packageSize, 0)} ${esc(unit(p))}</small></button>`; }).join('')}</div>
       <p class="hint">Disimpan di perangkat ini saja (maks. ${RW.MAKS} produk).</p></section>`;
   }
   function analyzePhoto(url) {
@@ -607,7 +607,7 @@
     const r = N.alternatives(p, state.products, k);
     const title = `<h3>Pilihan seukuran dengan ${META[k].label.toLowerCase()} lebih rendah</h3>`;
     if (!r.poolSize) return `<section class="card">${title}<p class="muted">Belum ada produk lain di katalog dengan kategori, satuan, dan isi kemasan yang sama (${fmt(p.packageSize, 0)} ${esc(unit(p))}). Tidak ada alternatif yang dipaksakan.</p></section>`;
-    if (!r.lower.length) return `<section class="card">${title}<p class="muted">Ada ${r.poolSize} produk seukuran, tetapi tidak ada yang ${META[k].label.toLowerCase()}-nya jelas lebih rendah atau datanya lengkap.</p>${r.others.slice(0, 2).map(x => `<button class="text-btn" data-act="compare-pair" data-a="${esc(p.id)}" data-b="${esc(x.product.id)}">Bandingkan dengan ${esc(x.product.name)} →</button>`).join(' ')}</section>`;
+    if (!r.lower.length) return `<section class="card">${title}<p class="muted">Ada ${r.poolSize} produk seukuran, tetapi tidak ada yang ${META[k].label.toLowerCase()}-nya jelas lebih rendah atau datanya lengkap.</p>${r.others.slice(0, 2).map(x => `<button class="text-btn" data-act="compare-pair" data-a="${esc(p.id)}" data-b="${esc(x.product.id)}">Bandingkan dengan ${esc(fullName(x.product))} →</button>`).join(' ')}</section>`;
     const rows = r.lower.slice(0, 3).map(({ product: c, cmp }) => {
       const worse = N.KEYS.filter(key => key !== k && N.compare(p, c, key).status === 'higher').map(key => META[key].label.toLowerCase());
       return `<div class="alt"><div class="alt-main"><strong>${esc(fullName(c))}</strong>
@@ -781,7 +781,7 @@
     const table = N.KEYS.map(key => `<tr><th>${META[key].label}</th><td>${val(N.perServing(p, key), key)}</td><td>${val(N.perPackage(p, key), key)}</td><td>${val(N.per100(p, key), key)}</td></tr>`).join('');
     const mismatch = N.servingsMismatch(p) ? `<p class="hint warn-text">Jumlah sajian tercatat (${fmt(p.servingsPerPackage)}) berbeda dengan isi ÷ ukuran sajian (${fmt(N.servingsInPackage(p))}). Total dihitung dari isi bersih.</p>` : '';
     return `<section class="product-head"><div><div class="row">${badge(p)}${p.nutriLevel ? `<span class="badge nl nl-${esc(p.nutriLevel)}">Nutri-Level di label: ${esc(p.nutriLevel)}</span>` : ''}</div>
-        <h1>${esc(fullName(p))}</h1><p class="muted">${esc(p.brand)} · ${esc(p.category)} · isi ${fmt(p.packageSize, 0)} ${esc(u)} · ${fmt(N.servingsInPackage(p))} sajian</p></div></section>
+        <h1>${esc(fullName(p))}</h1><p class="muted">${esc(p.category)} · isi ${fmt(p.packageSize, 0)} ${esc(u)} · ${fmt(N.servingsInPackage(p))} sajian</p></div></section>
 
       <section class="card focus-card">
         <div class="focus-top"><label>Berapa yang kamu konsumsi?</label>
@@ -842,7 +842,7 @@
     if (!state.products.length) return empty('▤', 'Katalog kosong', 'Tambahkan produk dari label kemasan.', '<button type="button" class="btn primary" data-act="tambah-produk">＋ Tambah produk</button>');
     if (!items.length) return empty('⌕', 'Tidak ada hasil', 'Tidak ada produk yang cocok dengan kata kunci atau kategori ini.', '<button type="button" class="btn primary" data-act="katalog-reset">Tampilkan semua produk</button>');
     return `<div class="list">${items.map(p => `<button type="button" class="list-row" data-act="open-product" data-id="${esc(p.id)}">
-      <span class="list-main"><strong>${esc(fullName(p))}</strong><small>${esc(p.brand)} · ${fmt(p.packageSize, 0)} ${esc(unit(p))}${p.status === 'verified' ? '' : p.status === 'demo' ? ' · simulasi' : ' · belum diverifikasi'}</small></span>
+      <span class="list-main"><strong>${esc(fullName(p))}</strong><small>${fmt(p.packageSize, 0)} ${esc(unit(p))}${p.status === 'verified' ? '' : p.status === 'demo' ? ' · simulasi' : ' · belum diverifikasi'}</small></span>
       <span class="list-val"><b>${val(N.perPackage(p, k), k)}</b><small>${META[k].label.toLowerCase()}/kemasan</small></span></button>`).join('')}</div>`;
   }
   function renderCatalog() {
@@ -883,7 +883,7 @@
     else {
       const lo = c.status === 'lower' ? b : a, hi = lo === a ? b : a;
       const pct = N.compare(hi, lo, k).pct;
-      verdict = `<b>${esc(lo.name)}</b> punya ${META[k].label.toLowerCase()} lebih rendah${pct !== null ? ` (${fmt(pct, 0)}% lebih rendah)` : ''} per 100 ${u} dibanding ${esc(hi.name)}.`;
+      verdict = `<b>${esc(fullName(lo))}</b> punya ${META[k].label.toLowerCase()} lebih rendah${pct !== null ? ` (${fmt(pct, 0)}% lebih rendah)` : ''} per 100 ${u} dibanding ${esc(fullName(hi))}.`;
     }
     const pa = N.perPackage(a, k), pb = N.perPackage(b, k);
     const notes = [];
@@ -892,13 +892,13 @@
     if (a.category !== b.category) notes.push('Kategori berbeda.');
     return `${head('Bandingkan', 'Tanda ✓ menandai nilai yang lebih rendah per 100 g/ml (selisih sangat kecil dianggap setara).')}
       <section class="card">${pickers}
-        <div class="duel"><div><small>${esc(a.name)} · 1 kemasan</small><strong>${val(pa, k)}</strong>${k === 'sugar' ? sendokMarkup(pa, false, true) : ''}${refBar(k, pa, 'short')}</div><div><small>${esc(b.name)} · 1 kemasan</small><strong>${val(pb, k)}</strong>${k === 'sugar' ? sendokMarkup(pb, false, true) : ''}${refBar(k, pb, 'short')}</div></div>
+        <div class="duel"><div><small>${esc(fullName(a))} · 1 kemasan</small><strong>${val(pa, k)}</strong>${k === 'sugar' ? sendokMarkup(pa, false, true) : ''}${refBar(k, pa, 'short')}</div><div><small>${esc(fullName(b))} · 1 kemasan</small><strong>${val(pb, k)}</strong>${k === 'sugar' ? sendokMarkup(pb, false, true) : ''}${refBar(k, pb, 'short')}</div></div>
         <div class="insight">${verdict}</div>
         <div class="focus-switch"><span>Sorot:</span>${seg('focus', N.FOCUS_KEYS.map(key => [key, key === 'carbs' ? 'Karbo' : META[key].label.replace(' total', '')]), k)}</div>
         <div class="row share-row"><button class="btn ghost" data-act="bagikan-gambar">Bagikan gambar</button><small class="muted">PNG per kemasan, dibuat di perangkat ini. Tanpa data pribadi.</small></div>
       </section>
       <section class="card"><div class="row between"><h3>Semua nutrien</h3>${seg('basis', [['package', 'Per kemasan'], ['serving', 'Per sajian'], ['100', `Per 100 ${u}`]], basis)}</div>
-        <div class="table-wrap"><table class="table compare"><thead><tr><th>Nutrien</th><th>${esc(a.name)}</th><th>${esc(b.name)}</th></tr></thead><tbody>${rows}</tbody></table></div>
+        <div class="table-wrap"><table class="table compare"><thead><tr><th>Nutrien</th><th>${esc(fullName(a))}</th><th>${esc(fullName(b))}</th></tr></thead><tbody>${rows}</tbody></table></div>
         ${notes.map(n => `<p class="hint warn-text">${esc(n)}</p>`).join('')}<p class="hint">— berarti tidak tercantum, bukan nol. Perbandingan satu nutrien bukan penilaian kesehatan keseluruhan.</p></section>`;
   }
 
@@ -995,7 +995,7 @@
   function belanjaRow(e) {
     const k = state.focus, ada = byId(e.productId);
     const perKemasan = e.nutrients[k] === null || e.nutrients[k] === undefined ? null : e.nutrients[k] / e.qty;
-    const nama = ada ? `<button class="link" data-act="open-product" data-id="${esc(e.productId)}"><strong>${esc(e.productName)}</strong></button>` : `<strong>${esc(e.productName)}</strong> <small class="muted">(tidak ada lagi di katalog)</small>`;
+    const nama = ada ? `<button class="link" data-act="open-product" data-id="${esc(e.productId)}"><strong>${esc(N.entryDisplayName(e, ada))}</strong></button>` : `<strong>${esc(N.entryDisplayName(e, ada))}</strong> <small class="muted">(tidak ada lagi di katalog)</small>`;
     return `<div class="beli-row"><div class="beli-main">${nama}
         <small>${e.packageSize ? `${fmt(e.packageSize, 0)} ${esc(e.unit || '')}` : 'isi —'} · ${val(perKemasan, k)} ${META[k].label.toLowerCase()}/kemasan${e.habis ? ' · <span class="chip">habis/tidak dipakai</span>' : ''}</small>
         ${e.catatan ? `<small class="beli-note">${esc(e.catatan)}</small>` : ''}
@@ -1034,7 +1034,7 @@
     const entries = state.consumption.filter(e => e.date === d).sort((x, y) => String(y.createdAt || '').localeCompare(String(x.createdAt || '')));
     const t = N.dailyTotals(entries);
     const tile = key => `<div class="tile ${key === state.focus ? 'hl' : ''}"><small>${META[key].label}</small><strong>${t[key] === null ? 'Tidak lengkap' : val(t[key], key)}</strong>${key === 'sugar' ? sendokMarkup(t[key], false, true) : ''}${refBar(key, t[key], 'short')}</div>`;
-    const list = entries.length ? entries.map(e => `<div class="entry"><div><strong>${esc(e.productName || 'Produk')}</strong><small>${fmt(e.amount)} ${esc(e.unit)}${e.belanjaId ? ' · dari keranjangku' : ''}</small></div><div class="entry-val">${val(e.nutrients?.[state.focus] ?? null, state.focus)}<button class="text-btn danger" data-act="del-entry" data-id="${esc(e.id)}">Hapus</button></div></div>`).join('')
+    const list = entries.length ? entries.map(e => `<div class="entry"><div><strong>${esc(N.entryDisplayName(e, byId(e.productId)))}</strong><small>${fmt(e.amount)} ${esc(e.unit)}${e.belanjaId ? ' · dari keranjangku' : ''}</small></div><div class="entry-val">${val(e.nutrients?.[state.focus] ?? null, state.focus)}<button class="text-btn danger" data-act="del-entry" data-id="${esc(e.id)}">Hapus</button></div></div>`).join('')
       : empty('◷', 'Belum ada catatan', 'Catat makanan atau minuman yang benar-benar kamu konsumsi.', '<button type="button" class="btn primary" data-act="log">＋ Catat yang kumakan</button>');
     return `${head('Catatan harian', 'Yang benar-benar kamu makan atau minum. Terpisah dari keranjang.', '<button class="btn primary" data-act="log">＋ Catat</button>')}
       <div class="date-nav"><button class="icon-btn" data-act="day" data-d="-1" aria-label="Hari sebelumnya">‹</button><input type="date" id="daily-date" value="${esc(d)}" aria-label="Pilih tanggal"><span>${esc(longDate(d))}</span><button class="icon-btn" data-act="day" data-d="1" aria-label="Hari berikutnya">›</button><button type="button" class="btn ghost sm hari-ini" data-act="day-today" ${d === todayLocal() ? 'disabled' : ''}>Hari ini</button></div>
@@ -1064,7 +1064,7 @@
     const pilihHari = `<div class="row between"><span class="muted">Belanja ${s.hari} hari terakhir</span>${seg('sheet-hari', [['14', '14 hari'], ['30', '30 hari']], String(s.hari))}</div>`;
     if (!daftar.length) return `${pilihHari}${empty('▣', 'Belum ada belanja', `Tidak ada belanja yang belum habis dalam ${s.hari} hari terakhir. Catat belanja dari halaman produk (＋ Keranjang).`, '<button type="button" class="btn primary" data-seg="sheet-sumber" data-value="katalog">Pilih dari katalog</button>')}`;
     return `${pilihHari}<div class="pick-list">${daftar.map(({ entri: e, sisa }) => `<div class="kk-row">
-        <div class="kk-main"><strong>${esc(e.productName)}</strong><small>${e.qty} kemasan · dibeli ${esc(longDate(e.date))}${e.tanggalTidakDiketahui ? ' (tanggal tidak diketahui)' : ''}</small><small>${sisaTeks(sisa)}</small></div>
+        <div class="kk-main"><strong>${esc(N.entryDisplayName(e, byId(e.productId)))}</strong><small>${e.qty} kemasan · dibeli ${esc(longDate(e.date))}${e.tanggalTidakDiketahui ? ' (tanggal tidak diketahui)' : ''}</small><small>${sisaTeks(sisa)}</small></div>
         <div class="kk-act"><button type="button" class="btn sm primary" data-pilih-beli="${esc(e.id)}">Pilih</button><button type="button" class="text-btn" data-habis-beli="${esc(e.id)}">Habis/tidak dipakai</button></div></div>`).join('')}</div>
       <p class="hint">Sisa = isi yang dibeli − yang sudah dicatat dari belanja itu. Ini perkiraan; yang dibagi atau terbuang tidak tercatat.</p>`;
   }
@@ -1097,7 +1097,7 @@
     const p = produkSheet(), u = unit(p), k = state.focus;
     const quick = [['½ sajian', p.servingSize / 2], ['1 sajian', p.servingSize], ['½ kemasan', p.packageSize / 2], ['1 kemasan', p.packageSize]];
     const preview = s.amount > 0 ? N.KEYS.filter(key => N.forAmount(p, key, s.amount) !== null).slice(0, 6).map(key => `<span class="chip ${key === k ? 'strong' : ''}">${META[key].label}: ${val(N.forAmount(p, key, s.amount), key)}</span>`).join('') : '';
-    const kepala = e ? `<div class="kk-chosen"><p><strong>${esc(e.productName)}</strong> <span class="muted">· dari belanja ${esc(longDate(e.date))}</span></p><p class="muted">${sisaTeks(B.sisa(e, state.consumption))}</p><button type="button" class="text-btn" data-ganti-beli>Ganti barang</button></div>` : '';
+    const kepala = e ? `<div class="kk-chosen"><p><strong>${esc(N.entryDisplayName(e, byId(e.productId)))}</strong> <span class="muted">· dari belanja ${esc(longDate(e.date))}</span></p><p class="muted">${sisaTeks(B.sisa(e, state.consumption))}</p><button type="button" class="text-btn" data-ganti-beli>Ganti barang</button></div>` : '';
     sheet.innerHTML = `<div class="sheet-head"><h2 id="sheet-title">Catat yang kumakan</h2><button class="icon-btn" data-close aria-label="Tutup">×</button></div>${tabs}
       <form id="log-form">
         ${e ? kepala : s.lockProduct ? `<p><strong>${esc(fullName(p))}</strong> <span class="muted">· ${fmt(p.packageSize, 0)} ${esc(u)}</span></p>` : `<label for="log-product">Produk</label><select class="input" id="log-product">${state.products.map(x => `<option value="${esc(x.id)}" ${x.id === p.id ? 'selected' : ''}>${esc(fullName(x))} · ${fmt(x.packageSize, 0)} ${esc(unit(x))}</option>`).join('')}</select>`}
@@ -1171,7 +1171,7 @@
     const strat = Object.values(cv.strategies).reduce((m, s) => (m[s] = (m[s] || 0) + 1, m), {});
     const stratText = [['unit', 'per kemasan fisik'], ['session', 'per sesi'], ['image', 'per foto (optimistis)']].filter(([k]) => strat[k]).map(([k, l]) => `${strat[k]} produk ${l}`).join(', ');
     const cur = R.operatingPoint(cv, g.thresholds.tau, g.thresholds.margin);
-    const errors = cv.known.filter(k => k.top1 !== k.truth).slice(0, 8).map(k => `<li>${esc(byId(k.truth)?.name || k.truth)} → terbaca <b>${esc(byId(k.top1)?.name || k.top1)}</b> (${fmt(k.s1, 2)})</li>`).join('');
+    const errors = cv.known.filter(k => k.top1 !== k.truth).slice(0, 8).map(k => `<li>${esc(fullName(byId(k.truth)) || k.truth)} → terbaca <b>${esc(fullName(byId(k.top1)) || k.top1)}</b> (${fmt(k.s1, 2)})</li>`).join('');
     const s = rs.suggestion;
     const sug = !s ? '' : s.ok
       ? `<div class="ml-box ok"><b>Saran: τ = ${fmt(s.best.tau, 2)}, margin = ${fmt(s.best.margin, 2)}</b><br>Cakupan ${pct(s.best.coverage)} · salah di antara yang diterima ${pct(s.best.errorAmongAccepted)} · produk asing diterima ${pct(s.best.unknownFalseAccept)}
@@ -1576,7 +1576,7 @@
     else if (act === 'g-clear') konfirmasi({ judul: 'Hapus galeri lokal?', teks: 'Semua foto referensi lokal di perangkat ini akan dihapus.', ya: 'Hapus semua', bahaya: true })
       .then(ok => { if (ok) { state.gallery.local = null; state.research.cv = null; saveLocalGallery(); render(); } });
     else if (act === 'g-del-product') {
-      if (state.gallery.local) konfirmasi({ judul: 'Hapus foto referensi?', teks: `Semua foto referensi ${byId(id)?.name || id} akan dihapus dari galeri lokal.`, ya: 'Hapus', bahaya: true })
+      if (state.gallery.local) konfirmasi({ judul: 'Hapus foto referensi?', teks: `Semua foto referensi ${fullName(byId(id)) || id} akan dihapus dari galeri lokal.`, ya: 'Hapus', bahaya: true })
         .then(ok => { const g = state.gallery.local; if (ok && g) { g.references = g.references.filter(r => r.productId !== id); state.research.cv = null; saveLocalGallery(); render(); } });
     }
     else if (act === 'g-clear-unknown') { const g = state.gallery.local; if (g) { g.unknowns = []; state.research.cv = null; saveLocalGallery(); render(); } }
@@ -1679,7 +1679,7 @@
       const entri = B.buatEntri(p, state.sheet.qty, date);
       if (!entri) return toast('Periksa jumlah dan tanggal beli.', 'error');
       state.belanja.push(entri); state.belanjaDate = date; persist(); closeSheet();
-      return toast(`Belanja dicatat: ${entri.qty} × ${p.name}${date === todayLocal() ? ' (hari ini)' : ` (${longDate(date)})`}.`);
+      return toast(`Belanja dicatat: ${entri.qty} × ${fullName(p)}${date === todayLocal() ? ' (hari ini)' : ` (${longDate(date)})`}.`);
     }
     const p = produkSheet(), beli = state.sheet.sumber === 'keranjang' ? belanjaSheet() : null;
     const amount = num(document.getElementById('log-amount').value), date = document.getElementById('log-date').value;
@@ -1691,8 +1691,8 @@
     state.consumption.push(entry); state.dailyDate = date; persist();
     // Tetap di halaman yang sedang dibuka; Harian bisa dibuka dari tombol di notifikasi.
     closeSheet({ lalu: () => {
-      if (state.page === 'daily') { render(); toast(`Tercatat: ${fmt(amount)} ${p.servingUnit} ${p.name}.`); }
-      else toast(`Tercatat: ${fmt(amount)} ${p.servingUnit} ${p.name}.`, '', { aksi: { label: 'Lihat Harian', fn: () => go('daily') }, durasi: 6000 });
+      if (state.page === 'daily') { render(); toast(`Tercatat: ${fmt(amount)} ${p.servingUnit} ${fullName(p)}.`); }
+      else toast(`Tercatat: ${fmt(amount)} ${p.servingUnit} ${fullName(p)}.`, '', { aksi: { label: 'Lihat Harian', fn: () => go('daily') }, durasi: 6000 });
     } });
   });
   sheetBackdrop.addEventListener('click', e => { if (e.target === sheetBackdrop) closeSheet(); });

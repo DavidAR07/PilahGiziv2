@@ -42,7 +42,7 @@ test('total: kosong → 0; nutrien hilang → null + nama; jumlah kemasan', () =
   assert.equal(B.total([]).totals.sugar, 0);
   const r = B.total([B.buatEntri(teh, 2, '2026-11-16', t0), B.buatEntri(air, 1, '2026-11-16', t0)]);
   assert.equal(r.totals.sugar, 64); assert.equal(r.totals.sodium, 2 * 40 + 8);
-  assert.equal(r.totals.satFat, null); assert.deepEqual(r.missing.satFat, ['Air · Polos']);
+  assert.equal(r.totals.satFat, null); assert.deepEqual(r.missing.satFat, ['FIKTIF Air Polos']);
   assert.equal(r.count, 3); assert.equal(r.entries, 2);
 });
 test('per tanggal dan rentang (7 hari terakhir, bulan ini)', () => {

@@ -11,7 +11,7 @@ const teksNilai = (v, k) => (v === null ? '—' : `${v} ${N.NUTRIENTS[k].unit}`)
 
 test('isi: nama dua produk, nilai sorot & nutrien lain per kemasan, catatan wajib, tanggal', () => {
   const isi = S.isiPerbandingan(a, b, 'sugar', N, teksNilai, '16 November 2026');
-  assert.deepEqual(isi.produk.map(p => p.nama), ['Teh A · Manis', 'Teh B · Tawar']);
+  assert.deepEqual(isi.produk.map(p => p.nama), ['FIKTIF Teh A Manis', 'FIKTIF Teh B Tawar']);
   assert.equal(isi.sorot.label, 'Gula total');
   assert.equal(isi.sorot.a, '32 g'); assert.equal(isi.sorot.b, '0 g');
   assert.equal(isi.lain.length, N.KEYS.length - 1);

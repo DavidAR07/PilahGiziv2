@@ -25,12 +25,12 @@
 - τ dan margin disimpan di `gallery.json` dan dipilih dari data validasi lewat Mode Peneliti. Aturannya: cakupan terbesar dengan kesalahan ≤ 2% dan produk asing yang diterima ≤ 5%, ditambah margin pengaman 0,03 terhadap skor produk asing.
 
 ## Status galeri
-`gallery.json` bawaan berisi 88 referensi dari delapan produk, hasil ekspor Mode Peneliti oleh David. Model tidak dilatih ulang: berkas ini memuat embedding dan thumbnail 96 × 96 px, bukan foto asli. Galeri lokal aktif dengan ID yang cocok tetap didahulukan.
+`gallery.json` bawaan berisi 177 referensi dari delapan produk, hasil ekspor Mode Peneliti oleh David. Model tidak dilatih ulang: berkas ini memuat embedding dan thumbnail 96 × 96 px, bukan foto asli. Galeri lokal aktif dengan ID yang cocok tetap didahulukan.
 
 ### Validasi ekspor galeri bawaan
 - Semua referensi tercatat dalam satu sesi dan satu ID kemasan per produk. Pengukuran memakai pemisahan per foto (*leave-one-image-out*), bukan per kemasan atau sesi. Hasil ini cenderung optimistis dan bukan ukuran akurasi pada foto pengguna baru.
-- Evaluasi ulang atas 88 referensi: **top-1 86/88 (97,7%)**, **top-3 88/88 (100%)**. Dua kesalahan top-1: ABC → Ultra Milk dan ABC → Buavita, masing-masing satu foto.
-- Pada ambang ekspor (τ 0,57; margin 0,01), **87/88 (98,9%)** diterima, dengan **1/87 (1,1%)** salah di antara yang diterima. Tidak ada foto luar katalog; tingkat salah terima produk asing belum terukur. Ambang dipilih pada data validasi yang sama.
+- Evaluasi ulang atas 177 referensi: **top-1 175/177 (98,9%)**, **top-3 177/177 (100%)**. Dua kesalahan top-1: ABC → Ultra Milk dan ABC → Buavita, masing-masing satu foto.
+- Pada ambang ekspor (τ 0,57; margin 0), **177/177 (100%)** diterima, dengan **2/177 (1,1%)** salah di antara yang diterima. Margin 0 tidak mensyaratkan selisih positif antara kandidat pertama dan kedua. Tidak ada foto luar katalog; tingkat salah terima produk asing belum terukur. Ambang dipilih pada data validasi yang sama.
 
 ### Hasil historis — uji sintetis, bukan galeri bawaan
 Angka berikut berasal dari pengujian sebelumnya dengan kemasan sintetis (`tools/make_demo_images.py`).

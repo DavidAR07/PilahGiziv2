@@ -100,7 +100,7 @@ Target per produk: **≥ 20 foto dari ≥ 3 kemasan fisik**. Variasikan:
 - cahaya: terang, redup, lampu toko;
 - latar: meja, rak, tangan.
 
-Kemasan harus memenuhi sebagian besar bingkai.
+Kemasan harus memenuhi sebagian besar bingkai. Sedikit latar boleh terlihat; tidak perlu dihapus. Variasikan latar agar merek dan desain kemasan yang konsisten, bukan mejanya. Pastikan kemasan tetap tajam, logo dan tulisan utama terbaca, serta hindari produk lain yang menonjol.
 
 6. Kumpulkan juga **≥ 30 foto produk lain yang TIDAK ada di katalog**, lewat tombol **＋ Foto produk di luar katalog**. Foto ini dipakai untuk mengukur seberapa sering produk asing salah diterima.
 

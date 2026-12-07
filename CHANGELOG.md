@@ -1,5 +1,9 @@
 # Changelog
 
+## Pembaruan galeri pengenal
+- Galeri bawaan diperbarui menjadi 177 referensi untuk delapan produk. Hasil validasi tetap berasal dari satu sesi; konfirmasi identitas tetap wajib.
+- Nama yang ditampilkan memuat merek, termasuk di kandidat Scan, konfirmasi, pencarian, catatan, dan gambar perbandingan. ID dan transkripsi label tidak berubah.
+
 ## Galeri pengenal kemasan bawaan
 - Scan dapat menampilkan kandidat otomatis dari 88 referensi untuk delapan produk bawaan. Galeri lokal aktif tetap didahulukan; identitas tetap dikonfirmasi pengguna.
 - Model dan transkripsi label tidak berubah. Validasi galeri hanya mencakup satu sesi dan belum mengukur produk di luar katalog; lihat `models/MODEL_CARD.md`.

@@ -330,7 +330,21 @@ test('v0.5.1 belanja: entri bernilai kosong → "Tidak lengkap", bukan 0', () =>
   for (const f of app.els.sheet.listeners.submit) f({ preventDefault() {} });
   const t = teksSaja(app.pindah('#basket'));
   assert.match(t, /Lemak jenuh Tidak lengkap/);
-  assert.match(t, /Tanpa data: Air Mineral/);
+  assert.match(t, /Tanpa data: Contoh Air Air Mineral Tanpa rasa/);
+});
+
+test('catatan lama menampilkan merek dari snapshot tanpa menulis ulang data', () => {
+  const s = bootApp(null).simpanan();
+  const p = s.products.find(p => p.id === 'abc-minuman-buah-mangga-250ml');
+  const d = new Date(), date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const lama = { id: 'lama', productId: p.id, productName: 'Minuman Buah · Mangga', date, nutrients: { sugar: 18 }, catalogSnapshot: p };
+  s.consumption = [{ ...lama, amount: 200, unit: 'ml' }];
+  s.belanja = [{ ...lama, qty: 1, packageSize: 250, unit: 'ml' }];
+  const app = bootApp(s);
+  assert.match(app.pindah('#daily'), /ABC Minuman Buah Mangga/);
+  assert.match(app.pindah('#basket'), /ABC Minuman Buah Mangga/);
+  assert.equal(app.simpanan().belanja[0].productName, lama.productName);
+  assert.equal(app.simpanan().consumption[0].productName, lama.productName);
 });
 
 test('v0.5.1 Harian: catat dari "Dari keranjangku" → belanjaId tersimpan, sisa berkurang, tandai habis', () => {
@@ -412,7 +426,7 @@ test('v0.5.2 Scan produk lain: foto & kandidat lama dikosongkan, pemilih foto di
   let diklik = 0;
   app.document.getElementById('photo-input').click = () => { diklik++; };
   for (const f of app.document._doc.click || []) f({ target: { closest: sel => (sel === '[data-pick]' ? { dataset: { pick: 'fixture-teh-lemon' } } : null) }, preventDefault() {} });
-  assert.match(app.els.page.innerHTML, /Ya, ini Teh Lemon/);
+  assert.match(app.els.page.innerHTML, /Ya, ini Contoh Minuman Teh Lemon Original/);
   app.aksi('confirm-scan');
   app.aksi('scan-lain');
   assert.equal(diklik, 1);
