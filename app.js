@@ -1715,9 +1715,12 @@
   document.getElementById('import-input').addEventListener('change', e => importFile(e.target.files?.[0]));
 
   const hashAuth = new URLSearchParams(location.hash.slice(1));
-  const tautanAkun = hashAuth.has('access_token') || hashAuth.has('error_code');
-  const tokenPemulihan = hashAuth.get('type') === 'recovery' ? hashAuth.get('access_token') : null;
-  const akun = window.PGAkunUI({ go, tokenPemulihan, refresh: () => { if (['profil', 'research', 'sandi-baru'].includes(state.page) || state.page === 'masuk') render(); else {
+  const queryAuth = new URLSearchParams(location.search);
+  const tautanLama = hashAuth.has('access_token') || hashAuth.has('error_code');
+  const tautanAkun = tautanLama || queryAuth.has('code') || queryAuth.has('error_code');
+  const kodeAkun = tautanLama ? null : queryAuth.get('code');
+  if (tautanAkun) history.replaceState(null, '', location.pathname);
+  const akun = window.PGAkunUI({ go, kodeAkun, refresh: () => { if (['profil', 'research', 'sandi-baru'].includes(state.page) || state.page === 'masuk') render(); else {
     const el = document.getElementById('akun-nav');
     if (!demo) { el.textContent = akun.masuk() ? 'Profil' : 'Masuk'; el.dataset.go = akun.masuk() ? 'profil' : 'masuk'; }
   } }, esc, demo });
@@ -1734,9 +1737,9 @@
   try { if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; } catch { /* abaikan */ }
   if (tautanAkun) {
     page.innerHTML = '<p role="status">Memeriksa tautan akun…</p>';
-    akun.siap().then(() => {
-      go(akun.pemulihan() ? 'sandi-baru' : akun.masuk() ? 'profil' : 'masuk', { replace: true });
-      if (!akun.masuk() && !akun.pemulihan()) akun.tautanGagal();
+    akun.siap().then(sukses => {
+      go(kodeAkun && sukses ? akun.pemulihan() ? 'sandi-baru' : 'profil' : 'masuk', { replace: true });
+      if (!kodeAkun || !sukses) akun.tautanGagal();
     });
     return;
   }

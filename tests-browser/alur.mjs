@@ -47,7 +47,8 @@ async function tiruSupabase(ctx, peneliti = false) {
   await ctx.route('**/vendor/supabase/supabase.js', route => route.fulfill({
     contentType: 'application/javascript',
     body: `(${function (peneliti) {
-      window.supabase = { createClient() {
+      window.supabase = { createClient(url, key, { auth }) {
+        if (auth.flowType !== 'pkce' || auth.detectSessionInUrl !== false) throw new Error('Pengembalian akun harus melalui PKCE');
         const user = { id: 'uji', email: 'nara@example.test' };
         let sesi = peneliti ? { user } : null;
         let pantau = () => {};
@@ -61,19 +62,20 @@ async function tiruSupabase(ctx, peneliti = false) {
           from() { return query; },
           auth: {
             onAuthStateChange(f) { pantau = f; return {}; },
-            async getSession() {
-              if (new URLSearchParams(location.hash.slice(1)).get('type') === 'recovery') {
-                sesi = { user, access_token: new URLSearchParams(location.hash.slice(1)).get('access_token') };
-                setTimeout(() => pantau('PASSWORD_RECOVERY', sesi), 50);
-              }
-              return ok({ session: sesi });
+            async getSession() { return ok({ session: sesi }); },
+            async exchangeCodeForSession(code) {
+              const jenis = sessionStorage.getItem('uji-verifier');
+              if (code !== 'kode-uji' || !jenis) return { error: { code: 'flow_state_not_found' } };
+              sessionStorage.removeItem('uji-verifier');
+              sesi = { user }; pantau('SIGNED_IN', sesi);
+              return ok({ session: sesi, redirectType: jenis === 'pemulihan' ? 'PASSWORD_RECOVERY' : null });
             },
             async signInWithPassword({ password }) {
               if (password !== 'sandi-demo') return { error: { code: 'invalid_credentials' } };
               sesi = { user }; pantau('SIGNED_IN', sesi); return ok({ session: sesi });
             },
-            async signUp() { return ok({ session: null }); },
-            async resetPasswordForEmail() { return ok({}); },
+            async signUp() { sessionStorage.setItem('uji-verifier', 'daftar'); return ok({ session: null }); },
+            async resetPasswordForEmail() { sessionStorage.setItem('uji-verifier', 'pemulihan'); return ok({}); },
             async updateUser() { return ok({ user }); },
             async signOut() { sesi = null; pantau('SIGNED_OUT', null); return ok({}); }
           }
@@ -111,7 +113,11 @@ try {
       };
       const isi = async (selector, value) => a.locator(selector).fill(value);
       try {
-        await a.goto(URL0 + '#research');
+        await a.goto(URL0 + '?code=kode-uji');
+        await a.getByText(/Buka di browser yang sama/).waitFor();
+        assert.equal(new URL(a.url()).search, '');
+        await a.locator('[data-go="settings"]').click();
+        await a.locator('[data-go="research"]').click();
         await a.getByRole('button', { name: 'Masuk sebagai Peneliti' }).click();
         await snapshot('masuk');
         await a.getByRole('link', { name: 'Buat akun' }).click();
@@ -123,14 +129,20 @@ try {
         await a.getByText('Kedua kata sandi harus sama.').waitFor();
         await isi('#confirm', 'sandi-demo'); await a.getByRole('button', { name: 'Daftar akun' }).click();
         await a.getByText(/Periksa email untuk tautan konfirmasi/).waitFor();
-        await a.getByRole('link', { name: 'Sudah punya akun? Masuk' }).click();
+        await a.goto(URL0 + '?code=kode-uji');
+        const modal = a.getByRole('dialog', { name: 'Siapkan profilmu' });
+        await modal.waitFor();
+        assert.match(a.url(), /\/#profil$/);
+        await modal.getByRole('button', { name: 'Isi nanti' }).click();
+        await a.getByRole('button', { name: 'Keluar dari akun' }).click();
+        await a.getByRole('link', { name: 'Buat akun' }).waitFor();
+        await a.reload();
         await a.getByRole('button', { name: 'Peneliti', exact: false }).click();
         await isi('#email', 'nara@example.test'); await isi('#password', 'salah');
         await a.locator('form').getByRole('button', { name: 'Masuk', exact: true }).click();
         await a.getByText('Email atau kata sandi tidak cocok.').waitFor();
         await isi('#password', 'sandi-demo');
         await a.locator('form').getByRole('button', { name: 'Masuk', exact: true }).click();
-        const modal = a.getByRole('dialog', { name: 'Siapkan profilmu' });
         await modal.waitFor(); await snapshot('onboarding');
         await modal.getByLabel('Tinggi (cm)').fill('175');
         await modal.getByRole('button', { name: 'Isi nanti' }).click();
@@ -151,8 +163,9 @@ try {
         await isi('#email', 'nara@example.test');
         await a.getByRole('button', { name: 'Kirim tautan' }).click();
         await a.getByText(/Jika email itu terdaftar/).waitFor();
-        await a.goto(URL0 + '?uji=pemulihan#access_token=tiruan&type=recovery');
+        await a.goto(URL0 + '?code=kode-uji');
         await a.getByRole('heading', { name: 'Buat kata sandi baru' }).waitFor();
+        assert.equal(new URL(a.url()).search, '');
         await isi('#password', 'sandi-baru'); await isi('#confirm', 'sandi-baru');
         await a.getByRole('button', { name: 'Simpan kata sandi' }).click();
         await a.getByText(/Kata sandi diperbarui/).waitFor();

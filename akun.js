@@ -61,6 +61,7 @@
     return {
       pantau: fn => client.auth.onAuthStateChange(fn),
       sesi: () => client.auth.getSession(),
+      tukarKode: code => client.auth.exchangeCodeForSession(code),
       masuk: (email, password) => client.auth.signInWithPassword({ email: teks(email), password }),
       daftar: (data, redirectTo) => client.auth.signUp({
         email: teks(data.email), password: data.password, options: { emailRedirectTo: redirectTo, data: { nickname: teks(data.nickname) } }

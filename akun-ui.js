@@ -1,10 +1,10 @@
 (() => {
   'use strict';
-  window.PGAkunUI = function ({ go, refresh, esc, demo, tokenPemulihan }) {
+  window.PGAkunUI = function ({ go, refresh, esc, demo, kodeAkun }) {
     const A = window.PGAkun, cfg = window.PGSupabaseConfig;
     let layanan = null;
     if (!demo && cfg?.publishableKey && window.supabase) {
-      try { layanan = A.buatLayanan(window.supabase.createClient(cfg.url, cfg.publishableKey, { auth: { flowType: 'implicit' } })); }
+      try { layanan = A.buatLayanan(window.supabase.createClient(cfg.url, cfg.publishableKey, { auth: { flowType: 'pkce', detectSessionInUrl: false } })); }
       catch { /* Katalog dan demo tetap tersedia. */ }
     }
     let id = null, email = '', profil = null, loginMode = 'umum', sibuk = !!layanan, gagalProfil = false;
@@ -204,29 +204,29 @@
     document.addEventListener('click', klik);
     document.getElementById('page').addEventListener('submit', kirim);
     layanan?.pantau((event, session) => {
-      if (event === 'PASSWORD_RECOVERY') pemulihan = true;
       if (event === 'SIGNED_OUT') pemulihan = false;
       setTimeout(() => {
         if (!aktif || event === 'INITIAL_SESSION') return;
-        if (event === 'PASSWORD_RECOVERY' && session?.user?.id !== id) { pakaiSesi(session); go('sandi-baru', { replace: true }); }
-        else if (event === 'SIGNED_OUT') pakaiSesi(null);
+        if (event === 'SIGNED_OUT') pakaiSesi(null);
         else if (event === 'SIGNED_IN' && !autentikasi && session?.user?.id !== id) pakaiSesi(session);
       }, 0);
     });
     const siap = async () => {
-      if (!layanan) { pemulihan = false; return; }
+      if (!layanan) return false;
       try {
-        const r = await layanan.sesi();
+        const r = kodeAkun ? await layanan.tukarKode(kodeAkun) : await layanan.sesi();
+        if (r.error) throw r.error;
         const session = r.data?.session;
-        if (pemulihan || (tokenPemulihan && session?.access_token === tokenPemulihan)) {
+        if (r.data?.redirectType === 'PASSWORD_RECOVERY') {
           id = session?.user?.id || null; pemulihan = !!id; email = id ? session.user.email || '' : ''; sibuk = false;
         }
         else await pakaiSesi(session);
-      } catch { pemulihan = false; sibuk = false; refresh(); }
-      finally { tokenPemulihan = null; aktif = true; }
+        return !!session;
+      } catch { pemulihan = false; sibuk = false; refresh(); return false; }
+      finally { kodeAkun = null; aktif = true; }
     };
     return { login, daftar, lupa, sandi, profilView, batasPeneliti, aksesPeneliti, siap,
       masuk: () => !!id && !pemulihan, pemulihan: () => pemulihan, hapusPesan: () => { pesan = ''; pesanError = false; },
-      tautanGagal: () => aturPesan('Tautan tidak berlaku atau sudah kedaluwarsa. Minta tautan baru.', true) };
+      tautanGagal: () => aturPesan('Tautan tidak dapat digunakan. Buka di browser yang sama dengan tempat kamu meminta tautan, atau minta tautan baru.', true) };
   };
 })();
