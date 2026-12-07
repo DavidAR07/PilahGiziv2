@@ -27,7 +27,7 @@ async function langkah(nama, fn) {
   catch (err) { gagal++; hasil.push(`✖ ${nama}\n    ${String(err.message).split('\n').slice(0, 4).join('\n    ')}`); }
 }
 async function tungguServer() {
-  for (let i = 0; i < 60; i++) { try { const r = await fetch(URL0); if (r.ok) return; } catch { /* belum */ } await new Promise(r => setTimeout(r, 100)); }
+  for (let i = 0; i < 60; i++) { try { const r = await fetch(URL0, { method: 'HEAD' }); if (r.ok) return; } catch { /* belum */ } await new Promise(r => setTimeout(r, 100)); }
   throw new Error('serve.py tidak menyala');
 }
 /** Tidak ada gulir horizontal pada halaman. */
@@ -139,7 +139,60 @@ try {
       assert.equal(lebar, 1080); assert.ok(h > 900 && h < 2400, `tinggi ${h}`);
     });
 
+    await langkah(`[${w}px] Bandingkan ABC–Buavita: centang hanya pada basis per 100 ml`, async () => {
+      await buka('#compare');
+      await p.selectOption('#compare-a', 'abc-minuman-buah-mangga-250ml');
+      await p.selectOption('#compare-b', 'buavita-mangga-245ml');
+      const gula = p.locator('.table.compare tr').filter({ hasText: 'Gula total' });
+      assert.equal(await p.getAttribute('[data-seg="basis"][data-value="100"]', 'aria-checked'), 'true');
+      assert.match(await gula.locator('td').nth(1).innerText(), /8,2 g.*✓/);
+      await p.click('[data-seg="basis"][data-value="serving"]');
+      assert.deepEqual(await gula.locator('td').allInnerTexts(), ['18 g', '20 g']);
+      assert.equal(await p.locator('.table.compare .tick').count(), 0);
+      await p.click('[data-seg="basis"][data-value="package"]');
+      assert.deepEqual(await gula.locator('td').allInnerTexts(), ['22,5 g', '20 g']);
+      assert.equal(await p.locator('.table.compare .tick').count(), 0);
+      await p.click('[data-seg="basis"][data-value="100"]');
+    });
+
+    await langkah(`[${w}px] Header produk membedakan takaran tercetak dari ekuivalen`, async () => {
+      await buka('#product/abc-minuman-buah-mangga-250ml');
+      assert.match(await p.textContent('.product-head'), /Isi bersih: 250 ml\s+Takaran label: 200 ml\s+Label: 1 sajian · Ekuivalen hitungan: 1,25/);
+      await buka('#product/buavita-mangga-245ml');
+      assert.match(await p.textContent('.product-head'), /Basis label: 1 kemasan \(245 ml\)/);
+      assert.doesNotMatch(await p.textContent('.product-head'), /Label: 1 sajian/);
+    });
+
+    await langkah(`[${w}px] Catat menahan Tab dan Shift+Tab, lalu Esc dan Back memulihkan fokus`, async () => {
+      await buka('#product/abc-minuman-buah-mangga-250ml');
+      const pemicu = p.locator('.actions [data-act="log"]');
+      const aktif = () => p.locator(':focus');
+      await pemicu.click();
+      assert.equal(await aktif().getAttribute('id'), 'log-amount');
+      await p.locator('#log-form [type="submit"]').focus();
+      await p.keyboard.press('Tab');
+      assert.equal(await aktif().getAttribute('aria-label'), 'Tutup');
+      await p.keyboard.press('Shift+Tab');
+      assert.equal(await aktif().getAttribute('type'), 'submit');
+      await p.keyboard.press('Escape');
+      await p.waitForFunction(() => document.activeElement?.matches('.actions [data-act="log"]'));
+      await pemicu.click();
+      await p.goBack();
+      await p.waitForFunction(() => document.activeElement?.matches('.actions [data-act="log"]'));
+      assert.equal(await p.locator('.tab[aria-current="page"]').count(), 1);
+    });
+
+    await langkah(`[${w}px] Pernyataan alergen memisahkan kandungan, peralatan bersama, dan data kosong`, async () => {
+      await buka('#product/garuda-pilus-sapi-panggang-80g');
+      const alergen = p.getByRole('region', { name: 'Pernyataan alergen pada kemasan' });
+      assert.match(await alergen.innerText(), /Mengandung: Mengandung alergen/);
+      assert.match(await alergen.innerText(), /Dapat mengandung \/ peralatan bersama: Dapat mengandung gluten/);
+      await buka('#product/buavita-mangga-245ml');
+      assert.match(await alergen.innerText(), /Belum dicatat; periksa kemasan/);
+    });
+
     await langkah(`[${w}px] L5 Bagikan gambar: navigator.share dengan file bila didukung`, async () => {
+      await buka('#compare');
       await p.evaluate(() => {
         window.__dibagikan = null;
         Object.defineProperty(navigator, 'canShare', { configurable: true, value: d => Array.isArray(d.files) && d.files.length === 1 });
@@ -279,6 +332,15 @@ try {
         await scan.route('**/models/gallery.json', r => r.fulfill({ json: { ...galeriBawaan, references: [], unknowns: [] } }));
         await scan.goto(URL0 + '#scan');
         assert.match(await scan.textContent('.footer'), /Katalog bawaan bersumber dari label kemasan/);
+        const panelFoto = scan.locator('.grid-2 > section').first();
+        const ambil = panelFoto.getByRole('button', { name: /Ambil atau unggah foto/ });
+        const cari = scan.locator('#kandidat').getByRole('searchbox', { name: 'Produk apa ini?' });
+        assert.match(await panelFoto.locator('.step').innerText(), /Foto kemasan/);
+        const fotoAwal = await ambil.boundingBox();
+        assert.ok(fotoAwal.y + fotoAwal.height <= (scan.viewportSize()?.height ?? 0), 'tombol foto terlihat tanpa menggulir');
+        const posisiCari = await cari.boundingBox();
+        assert.ok(w < 760 ? posisiCari.y > fotoAwal.y : posisiCari.x > fotoAwal.x, 'pencarian mengikuti panel foto');
+        await foto(scan, `${w}-scan-foto-utama`);
         await scan.setInputFiles('#photo-input', fotoUji);
         await scan.waitForSelector('.photo img');
         await scan.waitForSelector('.photo .chip');
@@ -480,9 +542,41 @@ try {
     await ctx.close();
   });
 
+  await langkah('cadangan ekspor dapat diimpor kembali; cadangan tidak konsisten tidak menimpa simpanan', async () => {
+    const ctx = await browser.newContext({ acceptDownloads: true, serviceWorkers: 'block' });
+    try {
+      const p = await ctx.newPage();
+      await p.goto(URL0 + '#settings');
+      const [dl] = await Promise.all([p.waitForEvent('download'), p.click('[data-act="export"]')]);
+      const data = JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));
+      const impor = () => p.setInputFiles('#import-input', { name: 'cadangan.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(data)) });
+      const simpanan = () => p.evaluate(() => localStorage.getItem('pilahgizi_v3'));
+      const sebelum = await simpanan();
+      const abc = 'abc-minuman-buah-mangga-250ml';
+      data.katalog_v2[abc].gizi[0].nilai.sugar.nilai = 9;
+      await impor();
+      await p.getByText(/Cadangan tidak konsisten/).waitFor();
+      assert.equal(await simpanan(), sebelum);
+      data.katalog_v2[abc].gizi[0].nilai.sugar.nilai = 18;
+      await impor();
+      await p.click('[data-konfirmasi="ya"]');
+      const baris = p.locator(`[data-act="open-product"][data-id="${abc}"]`);
+      assert.match(await baris.innerText(), /Data impor · belum diperiksa/);
+      await baris.click();
+      assert.match(await p.textContent('.product-head'), /Data impor · belum diperiksa/);
+      await p.reload();
+      assert.match(await p.textContent('.product-head'), /Data impor · belum diperiksa/);
+    } finally { await ctx.close(); }
+  });
+
   await langkah('file repo tertutup (404) & file aplikasi terbuka lewat serve.py', async () => {
-    for (const x of ['CLAUDE.md', 'docs/ROADMAP.md', 'tests/ui-asap.test.js', 'package.json']) assert.equal((await fetch(URL0 + x)).status, 404, x);
-    for (const x of ['app.js', 'belanja.js', 'gula-sendok.js', 'data/contoh/contoh_label_asli.v2.json']) assert.equal((await fetch(URL0 + x)).status, 200, x);
+    const status = async x => {
+      const r = await fetch(URL0 + x);
+      await r.arrayBuffer();
+      return r.status;
+    };
+    for (const x of ['CLAUDE.md', 'docs/ROADMAP.md', 'tests/ui-asap.test.js', 'package.json']) assert.equal(await status(x), 404, x);
+    for (const x of ['app.js', 'belanja.js', 'gula-sendok.js', 'data/contoh/contoh_label_asli.v2.json']) assert.equal(await status(x), 200, x);
   });
 } finally {
   await browser.close();

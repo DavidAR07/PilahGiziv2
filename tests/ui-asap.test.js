@@ -8,6 +8,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const M = require('../catalog-migrate.js');
 
 const ROOT = path.join(__dirname, '..');
 const BERKAS = ['nutrition.js', 'navigasi.js', 'ux-bantu.js', 'riwayat.js', 'belanja.js', 'bagikan.js', 'gula-sendok.js', 'catalog-schema.js', 'catalog-migrate.js', 'katalog-bawaan.js', 'ingredient-parser.js', 'ingredient-dictionary.js', 'consistency-check.js', 'recognition.js', 'vision.js', 'app.js'];
@@ -91,6 +92,17 @@ test('Buavita menampilkan jumlah per kemasan tercetak tanpa mengklaim jumlah saj
   const tersimpan = bootApp(s);
   assert.equal(tersimpan.simpanan().katalog_v2[id].gizi[0].sajian_per_kemasan, null);
   assert.doesNotMatch(teksSaja(tersimpan.pindah(`#product/${id}`)), /1 sajian per kemasan/);
+});
+
+test('Produk menampilkan kondisi dan selisih dari tabel yang dipakai untuk hitungan', () => {
+  const lama = { ...fixtureV04[0], id: 'fixture-sajian', servingSize: 200, packageSize: 250, servingsPerPackage: 1 };
+  const v2 = M.migrasiProdukV04(lama, '2026-11-07');
+  Object.assign(v2.gizi[0], { kondisi: 'setelah_disajikan', penyajian_tercetak: 'Sajikan dingin.' });
+  const { produk } = M.keTampilanV04(v2);
+  const app = bootApp({ products: [produk], katalog_v2: { [lama.id]: v2 } });
+  const html = teksSaja(app.pindah(`#product/${lama.id}`));
+  assert.match(html, /Isi bersih: 250 ml Takaran label: 200 ml · setelah disajikan Label: 1 sajian · Ekuivalen hitungan: 1,25/);
+  assert.equal(app.ctx.PGNutrition.perPackage(produk, 'sugar'), 20);
 });
 
 test('katalog demo lama diganti tanpa membuang produk pengguna, snapshot belanja, atau galeri lokal', async () => {
@@ -278,7 +290,8 @@ test('v0.5.1 riwayat: buka dari Scan & Katalog → "Terakhir dilihat" di halaman
   app.aksi('open-product', 'fixture-mi-instan');
   const html = app.pindah('#scan');
   assert.match(html, /Terakhir dilihat/);
-  assert.ok(html.indexOf('Mi Instan') < html.indexOf('Teh Lemon'), 'terbaru di depan');
+  const riwayat = html.slice(html.indexOf('class="recent"'));
+  assert.ok(riwayat.indexOf('Mi Instan') < riwayat.indexOf('Teh Lemon'), 'terbaru di depan');
   const simpan = JSON.parse(app.store.get('pilahgizi_riwayat_v1'));
   assert.deepEqual(simpan.map(e => e.productId), ['fixture-mi-instan', 'fixture-teh-lemon']);
   assert.ok(!('riwayat' in app.simpanan()), 'riwayat tidak masuk data app/ekspor');
@@ -417,6 +430,7 @@ test('v0.5.2 Scan produk lain: foto & kandidat lama dikosongkan, pemilih foto di
   app.aksi('scan-lain');
   assert.equal(diklik, 1);
   assert.match(app.els.page.innerHTML, /Kenali produkmu/);
+  assert.match(app.els.page.innerHTML, /Foto kemasan[\s\S]*id="scan-search"/, 'panel foto mendahului pencarian');
   assert.match(app.els.page.innerHTML, /Pilih produk dulu/, 'pilihan lama dikosongkan');
 });
 

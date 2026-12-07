@@ -148,5 +148,38 @@
     return { produk, kurangDari, tabelDipakai: tabel || null };
   }
 
-  return { migrasiProdukV04, migrasiKatalog, keTampilanV04 };
+  function periksaCadangan(products, katalog, validasi) {
+    if (katalog === undefined) return null;
+    if (!isObj(katalog)) throw new Error('Katalog v2 pada cadangan harus berupa objek.');
+    const produkLama = new Map(products.map(p => [p.id, p]));
+    const gagal = id => { throw new Error(`Cadangan tidak konsisten untuk produk ${id}.`); };
+    if (Object.keys(katalog).length !== produkLama.size) throw new Error('Jumlah produk katalog dan katalog v2 berbeda.');
+    return Object.fromEntries(Object.entries(katalog).map(([id, rekaman]) => {
+      const p = produkLama.get(id);
+      if (!p || !isObj(rekaman) || rekaman.id !== id) gagal(id);
+      const dariV04 = rekaman.versi_label?.kode === 'v04-migrasi' && String(rekaman.asal_v04?.id).trim() === id;
+      if (validasi(rekaman).galat.some(g => g.field !== 'id' || !dariV04)) {
+        throw new Error(`Rekaman katalog v2 tidak sah untuk produk ${id}.`);
+      }
+      const { produk: v, tabelDipakai } = keTampilanV04(rekaman);
+      const bidang = ['brand', 'name', 'variant', 'category', 'packageSize', 'packageUnit', 'nutriLevel'];
+      if (tabelDipakai) {
+        bidang.push('servingSize', 'servingUnit');
+        if (tabelDipakai.sajian_per_kemasan != null || p.servingsPerPackage != null) bidang.push('servingsPerPackage');
+      }
+      const tabelTanpaTakaran = dariV04 && p.servingSize == null && rekaman.gizi?.length === 1 &&
+        rekaman.gizi[0].basis === 'tidak_jelas' && rekaman.gizi[0].takaran_saji === null ? rekaman.gizi[0] : null;
+      const giziSama = KUNCI_V04.every(k => {
+        if (!tabelTanpaTakaran) return p.nutrients[k] === v.nutrients[k];
+        const nilai = tabelTanpaTakaran.nilai[k];
+        return nilai == null ? p.nutrients[k] == null : nilai.kualifier === '=' && p.nutrients[k] === nilai.nilai;
+      });
+      if (bidang.some(k => p[k] !== v[k]) || p.ingredients.trim() !== v.ingredients.trim() || !giziSama) gagal(id);
+      return [id, rekaman.verifikasi.status === 'terverifikasi'
+        ? { ...rekaman, verifikasi: { status: 'belum_diverifikasi', oleh: null, tanggal: null, metode: null } }
+        : rekaman];
+    }));
+  }
+
+  return { migrasiProdukV04, migrasiKatalog, keTampilanV04, periksaCadangan };
 });

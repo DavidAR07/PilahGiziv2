@@ -9,19 +9,30 @@ Katalog bawaan berisi **8 produk dari label kemasan fisik**, difoto pada 7 Desem
 ## Menjalankan
 
 ```bash
-cd PilahGizi_Web_MVP
+# Dari folder utama repositori:
 python serve.py          # Mac/Linux: python3 serve.py
 ```
 
 Buka `http://localhost:8000`. Pakai `serve.py`, bukan `python -m http.server`, karena tipe file `.mjs`/`.wasm` harus benar agar model bisa dimuat. Data disimpan di browser (localStorage). Untuk mencoba alur Scan, cari produk di daftar, pilih, lalu konfirmasi. Unggah foto bersifat opsional.
 
-## Menguji mesin hitung
+## Uji 3 menit
+
+1. Buka **Scan** dan pilih **Ambil atau unggah foto**. Tanpa galeri referensi, pilih produk secara manual: cari **ABC** di bawah panel foto, pilih Minuman Buah Mangga 250 ml, lalu konfirmasi.
+2. Di Produk, ubah **1 sajian** ke **1 kemasan**: gula berubah dari **18 g per 200 ml** menjadi **estimasi 22,5 g per 250 ml**. Buka tabel gizi label dan **Sumber data** untuk melihat basis angkanya.
+3. Catat konsumsi dan buka **Harian**. Bandingkan kemudian dengan **Buavita Mangga**; centang hanya berlaku pada basis **Per 100 ml**.
+
+Daftarkan foto referensi di **Mode Peneliti** untuk mengaktifkan saran identitas produk di perangkat ini. Pengguna tetap perlu mengonfirmasi. Akurasi pada foto produk fisik belum diukur; aplikasi tidak menebak nilai gizi.
+
+## Menjalankan pengujian
 
 ```bash
-node --test tests/nutrition.test.js tests/recognition.test.js
+npm test
+npm ci
+npx playwright install chromium
+npm run test:browser
 ```
 
-28 unit test: 15 untuk mesin hitung gizi, 13 untuk logika pengenalan (kNN, aturan terima τ/margin, validasi silang tanpa kebocoran, saran ambang, serialisasi galeri).
+Uji unit mencakup hitungan gizi, skema/migrasi data, dan keputusan pengenalan. Uji browser memakai Chromium pada lebar 390 dan 1280 px.
 
 ## Struktur
 

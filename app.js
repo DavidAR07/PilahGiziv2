@@ -49,7 +49,7 @@
     scan: { fileUrl: null, fileName: '', quality: null, query: '', selectedId: '' },
     productId: '', portion: { mode: 'package', custom: '' },
     catalog: { q: '', cat: 'Semua' },
-    compare: { a: '', b: '', basis: 'package', dari: '' },
+    compare: { a: '', b: '', basis: '100', dari: '' },
     dailyDate: todayLocal(), belanjaDate: todayLocal(), sheet: null, riwayat: [],
     /* Varian tampilan (v0.5.1): disiapkan untuk uji A/B Mode Uji Pengguna (v0.8). gula: 'gram' (bawaan) | 'gram+sendok'. */
     varian: { gula: 'gram' }
@@ -113,6 +113,7 @@
   }
   function badge(p) {
     if (p.contoh) return '<span class="badge contoh">Contoh dari web · belum diverifikasi</span>';
+    if (p.status === 'imported') return '<span class="badge warn">Data impor · belum diperiksa</span>';
     if (p.status === 'verified') return '<span class="badge ok">Terverifikasi</span>';
     if (p.status === 'demo') return '<span class="badge sim">Data simulasi</span>';
     return '<span class="badge warn">Belum diverifikasi</span>';
@@ -369,7 +370,12 @@
   }
   function render() {
     const active = state.page === 'product' ? tabProduk : TABS[state.page];
-    document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.go === active));
+    document.querySelectorAll('.tab').forEach(t => {
+      const kini = t.dataset.go === active;
+      t.classList.toggle('active', kini);
+      if (kini) t.setAttribute('aria-current', 'page');
+      else t.removeAttribute('aria-current');
+    });
     const views = { scan: renderScan, product: renderProduct, catalog: renderCatalog, compare: renderCompare, basket: renderBasket, daily: renderDaily, settings: renderSettings, research: renderResearch };
     // Kolom teks yang sedang diketik tetap fokus (dan kursornya tetap) setelah render ulang, mis. saat hasil model tiba.
     const a = document.activeElement;
@@ -387,6 +393,7 @@
   function empty(icon, title, text, action = '') {
     return `<div class="empty"><div class="empty-ico">${icon}</div><strong>${title}</strong><p>${text}</p>${action}</div>`;
   }
+  const IKON_TAMBAH = '<svg class="ikon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
 
   /* ---------- GALERI & PENGENALAN VISUAL ---------- */
   const R = window.PGRecognition;
@@ -479,7 +486,7 @@
   }
   function candidatesMarkup() {
     const list = state.products.filter(p => matches(p, state.scan.query));
-    if (!list.length) return empty('⌕', 'Produk tidak ditemukan', 'Coba kata kunci lain, atau tambahkan produknya ke katalog.', '<button type="button" class="btn primary" data-act="tambah-produk">＋ Tambah produk ke katalog</button>');
+    if (!list.length) return empty('⌕', 'Produk tidak ditemukan', 'Coba kata kunci lain, atau tambahkan produknya ke katalog.', `<button type="button" class="btn primary" data-act="tambah-produk">${IKON_TAMBAH} Tambah produk ke katalog</button>`);
     return list.map(p => pickRow(p)).join('');
   }
   function mlMarkup() {
@@ -516,7 +523,7 @@
     const s = state.scan, ag = activeGallery();
     const photo = s.fileUrl
       ? `<div class="photo"><img src="${s.fileUrl}" alt="Foto kemasan yang diunggah"><div class="photo-meta"><span>${esc(s.fileName)}</span>${qualityChips()}<div class="row"><button class="btn sm ghost" data-act="choose-photo">Foto ulang</button><button class="btn sm ghost" data-act="clear-photo">Hapus</button></div></div></div>`
-      : `<button type="button" class="drop" id="drop" data-act="choose-photo"><span class="drop-ico">＋</span><strong>Ambil atau unggah foto</strong><small>Bagian depan, satu produk, memenuhi bingkai, terang</small></button>`;
+      : `<button type="button" class="drop" id="drop" data-act="choose-photo"><span class="drop-ico">${IKON_TAMBAH}</span><strong>Ambil atau unggah foto</strong><small>Bagian depan, satu produk, memenuhi bingkai, terang</small></button>`;
     const sel = byId(s.selectedId);
     const hasMl = state.vision.status === 'done' && state.vision.result;
     return `${head('Kenali produkmu', 'Foto kemasan, periksa kandidatnya, lalu lihat berapa gizi yang benar-benar kamu konsumsi.')}
@@ -525,7 +532,7 @@
         <section class="card"><div class="step"><span>1</span>Foto kemasan</div>
           <input id="photo-input" type="file" accept="image/png,image/jpeg,image/webp" capture="environment" hidden>${photo}
           <p class="hint">${ag ? 'Foto dikenali langsung di perangkatmu dan tidak dikirim ke mana pun.' : 'Foto tidak dikirim ke mana pun.'}</p></section>
-        <section class="card" id="kandidat"><div class="step"><span>2</span>Produk apa ini?</div>
+        <section class="card" id="kandidat"><label class="step" for="scan-search"><span aria-hidden="true">2</span>Produk apa ini?</label>
           <div id="ml-area">${mlMarkup()}</div>
           ${hasMl ? '<div class="sub-head">Atau cari manual</div>' : ''}
           <input class="input" id="scan-search" type="search" placeholder="Cari nama, merek, atau ukuran…" value="${esc(s.query)}" autocomplete="off">
@@ -771,7 +778,7 @@
     const p = byIdSemua(state.productId);
     if (!p) return `${head('Produk tidak ditemukan')}<button class="btn primary" data-go="catalog">Buka katalog</button>`;
     const rekaman = v2Of(p.id), label = rekaman?.lapis1;
-    const peringatan = [label?.pernyataan_alergen, label?.dapat_mengandung, ...(label?.peringatan_tercetak || [])].filter(Boolean);
+    const peringatan = label?.peringatan_tercetak || [];
     const k = state.focus, amount = portionAmount(p), u = unit(p);
     const fokus = nilaiPorsi(p, k, amount), focusVal = fokus.v;
     const tiles = N.KEYS.filter(key => key !== k).map(key => {
@@ -779,9 +786,20 @@
       return `<div class="tile"><small>${META[key].label}</small><strong>${n.teks}</strong>${key === 'sugar' ? sendokMarkup(n.v ?? n.kd ?? null, n.v === null && n.kd !== undefined, true) : ''}${key === 'sodium' || key === 'sugar' ? refBar(key, n.v, 'short') : ''}</div>`;
     }).join('');
     const table = N.KEYS.map(key => `<tr><th>${META[key].label}</th><td>${val(N.perServing(p, key), key)}</td><td>${val(N.perPackage(p, key), key)}</td><td>${val(N.per100(p, key), key)}</td></tr>`).join('');
-    const mismatch = N.servingsMismatch(p) ? `<p class="hint warn-text">Jumlah sajian tercatat (${fmt(p.servingsPerPackage)}) berbeda dengan isi ÷ ukuran sajian (${fmt(N.servingsInPackage(p))}). Total dihitung dari isi bersih.</p>` : '';
+    const tabelLabel = rekaman ? M.keTampilanV04(rekaman).tabelDipakai : null;
+    const takaranLabel = tabelLabel?.takaran_saji;
+    const sajianLabel = tabelLabel?.sajian_per_kemasan;
+    const beda = sajianLabel && N.servingsMismatch(p);
+    const basisLabel = tabelLabel?.kolom_tercetak === 'Jumlah per kemasan' && takaranLabel
+      ? `Basis label: 1 kemasan (${fmt(takaranLabel.nilai, 3)} ${takaranLabel.satuan})`
+      : takaranLabel ? `Takaran label: ${takaranLabel.tercetak || `${fmt(takaranLabel.nilai, 3)} ${takaranLabel.satuan}`}` : '';
+    const jumlahLabel = sajianLabel ? `${sajianLabel.kira_kira ? 'sekitar ' : ''}${fmt(sajianLabel.nilai, 3)} sajian` : '';
+    const kondisiLabel = tabelLabel?.kondisi === 'setelah_disajikan' ? ' · setelah disajikan' : '';
+    const mismatch = beda ? '<p class="hint warn-text">Estimasi per kemasan dihitung dari isi bersih, bukan jumlah sajian tercetak.</p>' : '';
     return `<section class="product-head"><div><div class="row">${badge(p)}${p.nutriLevel ? `<span class="badge nl nl-${esc(p.nutriLevel)}">Nutri-Level di label: ${esc(p.nutriLevel)}</span>` : ''}</div>
-        <h1>${esc(fullName(p))}</h1><p class="muted">${esc(p.brand)} · ${esc(p.category)} · isi ${fmt(p.packageSize, 0)} ${esc(u)} · ${fmt(N.servingsInPackage(p))} sajian</p></div></section>
+        <h1>${esc(fullName(p))}</h1><p class="muted">${esc(p.brand)} · ${esc(p.category)} · Isi bersih: ${fmt(p.packageSize, 3)} ${esc(u)}</p>
+        ${basisLabel ? `<p class="muted">${esc(basisLabel)}${kondisiLabel}${jumlahLabel && !beda ? ` · ${jumlahLabel} per kemasan` : ''}</p>` : ''}
+        ${beda ? `<p class="hint warn-text">Label: ${jumlahLabel} · Ekuivalen hitungan: ${fmt(N.servingsInPackage(p), 2)}</p>` : ''}</div></section>
 
       <section class="card focus-card">
         <div class="focus-top"><label>Berapa yang kamu konsumsi?</label>
@@ -801,7 +819,7 @@
         <div data-porsi="insight">${state.portion.mode !== 'serving' ? servingInsight(p) : ''}</div>
         ${p.contoh ? '<p class="hint warn-text">Produk contoh dari web (belum diverifikasi): tidak bisa dicatat, dimasukkan keranjang, atau dibandingkan.</p>' : `<div class="row actions">
           <button class="btn primary" data-act="log" data-id="${esc(p.id)}">Catat yang kumakan</button>
-          <button class="btn ghost" data-act="add-basket" data-id="${esc(p.id)}">＋ Keranjang</button>
+          <button class="btn ghost" data-act="add-basket" data-id="${esc(p.id)}">${IKON_TAMBAH} Keranjang</button>
           <button class="btn ghost" data-act="compare-from" data-id="${esc(p.id)}">⇄ Bandingkan</button>
           <button class="btn ghost" data-act="scan-lain">◎ Scan produk lain</button>
         </div>`}
@@ -816,9 +834,14 @@
       <details class="card fold"><summary>Tabel gizi lengkap</summary>
         <div class="table-wrap"><table class="table"><thead><tr><th>Nutrien</th><th>Per sajian<br><small>${fmt(p.servingSize)} ${esc(p.servingUnit)}</small></th><th>Per kemasan<br><small>${fmt(p.packageSize, 0)} ${esc(u)}</small></th><th>Per 100 ${esc(u)}</th></tr></thead><tbody>${table}</tbody></table></div>
         ${mismatch}<p class="hint">— berarti tidak tercantum di label/katalog, bukan nol.</p></details>
-      ${!p.contoh && p.status === 'verified' ? `<details class="card fold"><summary>Tabel gizi seperti tercetak di label</summary>${tabelV2Markup(rekaman)}</details>` : ''}
+      ${!p.contoh && (p.status === 'verified' || p.status === 'imported' && rekaman?.gizi?.length) ? `<details class="card fold"><summary>${p.status === 'verified' ? 'Tabel gizi seperti tercetak di label' : 'Tabel gizi dari data impor'}</summary>${tabelV2Markup(rekaman)}</details>` : ''}
+      <section class="card" aria-labelledby="judul-alergen"><h3 id="judul-alergen">Pernyataan alergen pada kemasan</h3>
+        ${label?.pernyataan_alergen ? `<p><strong>Mengandung:</strong> ${esc(label.pernyataan_alergen)}</p>` : ''}
+        ${label?.dapat_mengandung ? `<p><strong>Dapat mengandung / peralatan bersama:</strong> ${esc(label.dapat_mengandung)}</p>` : ''}
+        ${label?.pernyataan_alergen || label?.dapat_mengandung ? '' : '<p>Belum dicatat; periksa kemasan.</p>'}
+      </section>
       <details class="card fold"><summary>Komposisi & kamus bahan</summary>${ingredientsMarkup(p)}
-        ${peringatan.length ? `<h3>Alergen, klaim & peringatan pada label</h3><ul>${peringatan.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}</details>
+        ${peringatan.length ? `<h3>Klaim & peringatan pada label</h3><ul>${peringatan.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}</details>
       <details class="card fold"><summary>Sumber data</summary><p>${esc(p.sourceNote || 'Sumber belum dicatat.')}</p>
         ${rekaman?.nomor_bpom ? `<p>BPOM ${esc(rekaman.nomor_bpom)}</p>` : ''}${rekaman?.barcode ? `<p>Barcode: ${esc(rekaman.barcode)}</p>` : ''}
         ${catatanKualitasMarkup(rekaman)}</details>`;
@@ -839,10 +862,10 @@
     let items = state.products.filter(p => matches(p, state.catalog.q));
     if (state.catalog.cat !== 'Semua') items = items.filter(p => p.category === state.catalog.cat);
     const k = state.focus;
-    if (!state.products.length) return empty('▤', 'Katalog kosong', 'Tambahkan produk dari label kemasan.', '<button type="button" class="btn primary" data-act="tambah-produk">＋ Tambah produk</button>');
+    if (!state.products.length) return empty('▤', 'Katalog kosong', 'Tambahkan produk dari label kemasan.', `<button type="button" class="btn primary" data-act="tambah-produk">${IKON_TAMBAH} Tambah produk</button>`);
     if (!items.length) return empty('⌕', 'Tidak ada hasil', 'Tidak ada produk yang cocok dengan kata kunci atau kategori ini.', '<button type="button" class="btn primary" data-act="katalog-reset">Tampilkan semua produk</button>');
     return `<div class="list">${items.map(p => `<button type="button" class="list-row" data-act="open-product" data-id="${esc(p.id)}">
-      <span class="list-main"><strong>${esc(fullName(p))}</strong><small>${esc(p.brand)} · ${fmt(p.packageSize, 0)} ${esc(unit(p))}${p.status === 'verified' ? '' : p.status === 'demo' ? ' · simulasi' : ' · belum diverifikasi'}</small></span>
+      <span class="list-main"><strong>${esc(fullName(p))}</strong><small>${esc(p.brand)} · ${fmt(p.packageSize, 0)} ${esc(unit(p))}${p.status === 'verified' ? '' : p.status === 'imported' ? ' · Data impor · belum diperiksa' : p.status === 'demo' ? ' · simulasi' : ' · belum diverifikasi'}</small></span>
       <span class="list-val"><b>${val(N.perPackage(p, k), k)}</b><small>${META[k].label.toLowerCase()}/kemasan</small></span></button>`).join('')}</div>`;
   }
   function renderCatalog() {
@@ -873,7 +896,7 @@
     const pick = (p, key) => basis === '100' ? N.per100(p, key) : basis === 'serving' ? N.perServing(p, key) : N.perPackage(p, key);
     const rows = N.KEYS.map(key => {
       const c = N.compare(a, b, key), va = pick(a, key), vb = pick(b, key);
-      const aLow = c.status === 'higher', bLow = c.status === 'lower';
+      const aLow = basis === '100' && c.status === 'higher', bLow = basis === '100' && c.status === 'lower';
       return `<tr class="${key === k ? 'hl' : ''}"><th>${META[key].label}</th><td class="${aLow ? 'win' : ''}">${val(va, key)}${aLow ? ' <span class="tick">✓</span>' : ''}</td><td class="${bLow ? 'win' : ''}">${val(vb, key)}${bLow ? ' <span class="tick">✓</span>' : ''}</td></tr>`;
     }).join('');
     const c = N.compare(a, b, k);
@@ -897,7 +920,7 @@
         <div class="focus-switch"><span>Sorot:</span>${seg('focus', N.FOCUS_KEYS.map(key => [key, key === 'carbs' ? 'Karbo' : META[key].label.replace(' total', '')]), k)}</div>
         <div class="row share-row"><button class="btn ghost" data-act="bagikan-gambar">Bagikan gambar</button><small class="muted">PNG per kemasan, dibuat di perangkat ini. Tanpa data pribadi.</small></div>
       </section>
-      <section class="card"><div class="row between"><h3>Semua nutrien</h3>${seg('basis', [['package', 'Per kemasan'], ['serving', 'Per sajian'], ['100', `Per 100 ${u}`]], basis)}</div>
+      <section class="card"><div class="row between"><h3>Semua nutrien</h3>${seg('basis', [['100', `Per 100 ${u}`], ['serving', 'Per sajian'], ['package', 'Per kemasan']], basis)}</div>
         <div class="table-wrap"><table class="table compare"><thead><tr><th>Nutrien</th><th>${esc(a.name)}</th><th>${esc(b.name)}</th></tr></thead><tbody>${rows}</tbody></table></div>
         ${notes.map(n => `<p class="hint warn-text">${esc(n)}</p>`).join('')}<p class="hint">— berarti tidak tercantum, bukan nol. Perbandingan satu nutrien bukan penilaian kesehatan keseluruhan.</p></section>`;
   }
@@ -1021,7 +1044,7 @@
     const kl = state.keranjangLama;
     const catatanLama = kl && kl.tidakDipindah && kl.tidakDipindah.length ? `<p class="hint warn-text">${kl.tidakDipindah.length} isi keranjang lama tidak dipindahkan karena produknya tidak ada di katalog: ${esc(kl.tidakDipindah.map(x => x.productId).join(', '))}. Data aslinya tetap tersimpan.</p>` : '';
     const list = entries.length ? entries.map(belanjaRow).join('') : empty('▣', 'Belum ada belanja di tanggal ini', 'Catat belanja dari halaman produk dengan tombol ＋ Keranjang.', '<button class="btn primary" data-go="catalog">Buka katalog</button>');
-    return `${head('Keranjang', 'Catatan belanja per tanggal: yang kamu beli, bukan yang kamu makan.', '<button class="btn primary" data-go="catalog">＋ Catat belanja</button>')}
+    return `${head('Keranjang', 'Catatan belanja per tanggal: yang kamu beli, bukan yang kamu makan.', `<button class="btn primary" data-go="catalog">${IKON_TAMBAH} Catat belanja</button>`)}
       <div class="date-nav"><button class="icon-btn" data-act="beli-day" data-d="-1" aria-label="Hari sebelumnya">‹</button><input type="date" id="belanja-date" value="${esc(d)}" aria-label="Pilih tanggal belanja"><span>${esc(longDate(d))}</span><button class="icon-btn" data-act="beli-day" data-d="1" aria-label="Hari berikutnya">›</button><button type="button" class="btn ghost sm hari-ini" data-act="beli-today" ${d === todayLocal() ? 'disabled' : ''}>Hari ini</button></div>
       <div class="grid-2"><section class="card"><h3>${entries.length ? `${r.count} kemasan` : 'Belanja'}</h3>${list}${catatanLama}</section>
       <section class="card"><h3>Total belanja tanggal ini</h3>${totalLines(r)}<p class="hint">Dihitung dari data katalog saat belanja dicatat. Kalau ada produk yang tidak mencantumkan suatu nutrien, totalnya ditandai tidak lengkap, bukan dianggap nol.</p></section></div>
@@ -1035,21 +1058,21 @@
     const t = N.dailyTotals(entries);
     const tile = key => `<div class="tile ${key === state.focus ? 'hl' : ''}"><small>${META[key].label}</small><strong>${t[key] === null ? 'Tidak lengkap' : val(t[key], key)}</strong>${key === 'sugar' ? sendokMarkup(t[key], false, true) : ''}${refBar(key, t[key], 'short')}</div>`;
     const list = entries.length ? entries.map(e => `<div class="entry"><div><strong>${esc(e.productName || 'Produk')}</strong><small>${fmt(e.amount)} ${esc(e.unit)}${e.belanjaId ? ' · dari keranjangku' : ''}</small></div><div class="entry-val">${val(e.nutrients?.[state.focus] ?? null, state.focus)}<button class="text-btn danger" data-act="del-entry" data-id="${esc(e.id)}">Hapus</button></div></div>`).join('')
-      : empty('◷', 'Belum ada catatan', 'Catat makanan atau minuman yang benar-benar kamu konsumsi.', '<button type="button" class="btn primary" data-act="log">＋ Catat yang kumakan</button>');
-    return `${head('Catatan harian', 'Yang benar-benar kamu makan atau minum. Terpisah dari keranjang.', '<button class="btn primary" data-act="log">＋ Catat</button>')}
+      : empty('◷', 'Belum ada catatan', 'Catat makanan atau minuman yang benar-benar kamu konsumsi.', `<button type="button" class="btn primary" data-act="log">${IKON_TAMBAH} Catat yang kumakan</button>`);
+    return `${head('Catatan harian', 'Yang benar-benar kamu makan atau minum. Terpisah dari keranjang.', `<button class="btn primary" data-act="log">${IKON_TAMBAH} Catat</button>`)}
       <div class="date-nav"><button class="icon-btn" data-act="day" data-d="-1" aria-label="Hari sebelumnya">‹</button><input type="date" id="daily-date" value="${esc(d)}" aria-label="Pilih tanggal"><span>${esc(longDate(d))}</span><button class="icon-btn" data-act="day" data-d="1" aria-label="Hari berikutnya">›</button><button type="button" class="btn ghost sm hari-ini" data-act="day-today" ${d === todayLocal() ? 'disabled' : ''}>Hari ini</button></div>
       <section class="card"><div class="tiles">${N.KEYS.map(tile).join('')}</div><p class="hint">Bilah = perkiraan terhadap batas harian dewasa (Permenkes 30/2013). Bukan target pribadi atau penilaian medis.</p></section>
       <section class="card"><h3>${entries.length} catatan</h3>${list}</section>`;
   }
 
   /* ---------- SHEET: catat konsumsi ---------- */
-  function openLogSheet(productId) {
+  function openLogSheet(productId, pemicu) {
     const p = byId(productId) || byId(state.productId) || state.products[0];
     if (!p) return toast('Katalog kosong.', 'error');
     const amount = state.page === 'product' && p.id === state.productId ? portionAmount(p) : Number(p.servingSize);
-    state.sheet = { kind: 'log', sumber: 'katalog', hari: 14, belanjaId: null, productId: p.id, amount: amount || Number(p.servingSize), date: state.page === 'daily' ? state.dailyDate : todayLocal(), lockProduct: state.page === 'product' };
+    state.sheet = { kind: 'log', pemicu, sumber: 'katalog', hari: 14, belanjaId: null, productId: p.id, amount: amount || Number(p.servingSize), date: state.page === 'daily' ? state.dailyDate : todayLocal(), lockProduct: state.page === 'product' };
     renderSheet(); bukaLembar();
-    setTimeout(() => sheet.querySelector('#log-amount')?.focus(), 50);
+    sheet.querySelector('#log-amount')?.focus();
   }
   /** Entri belanja yang dipilih di tab "Dari keranjangku" (null bila tidak ada). */
   function belanjaSheet() { const s = state.sheet; return s && s.belanjaId ? belanjaSah().find(e => e.id === s.belanjaId) || null : null; }
@@ -1125,7 +1148,14 @@
     const s = state.sheet;
     state.sheet = null; sheetBackdrop.hidden = true; sheet.innerHTML = '';
     document.body.classList.remove('lembar-terbuka');
-    const selesai = () => { if (s && s.kind === 'konfirmasi' && typeof s.selesai === 'function') s.selesai(!!opsi.ya); if (opsi.lalu) opsi.lalu(); };
+    const selesai = () => {
+      if (s?.kind === 'konfirmasi' && typeof s.selesai === 'function') s.selesai(!!opsi.ya);
+      if (opsi.lalu) opsi.lalu();
+      if (s?.pemicu && !state.sheet) {
+        const tujuan = s.pemicu.isConnected ? s.pemicu : page.querySelector('[data-act="log"]');
+        tujuan?.focus();
+      }
+    };
     const adaEntri = lembarDiRiwayat; lembarDiRiwayat = false;
     if (adaEntri && !opsi.dariPop) navIdx = Math.max(0, navIdx - 1);
     if (adaEntri && !opsi.dariPop && !opsi.tanpaRiwayat && typeof history.back === 'function') {
@@ -1214,8 +1244,8 @@
         </div>
         <input type="file" id="enroll-input" accept="image/jpeg,image/png,image/webp" multiple hidden>
         <input type="file" id="unknown-input" accept="image/jpeg,image/png,image/webp" multiple hidden>
-        <div class="row"><button class="btn primary" data-act="g-enroll" ${rs.busy ? 'disabled' : ''}>＋ Tambah foto produk ini</button>
-          <button class="btn ghost" data-act="g-unknown" ${rs.busy ? 'disabled' : ''}>＋ Foto produk di luar katalog (${g.unknowns.length})</button>
+        <div class="row"><button class="btn primary" data-act="g-enroll" ${rs.busy ? 'disabled' : ''}>${IKON_TAMBAH} Tambah foto produk ini</button>
+          <button class="btn ghost" data-act="g-unknown" ${rs.busy ? 'disabled' : ''}>${IKON_TAMBAH} Foto produk di luar katalog (${g.unknowns.length})</button>
           ${g.unknowns.length ? '<button class="text-btn danger" data-act="g-clear-unknown">Hapus foto luar katalog</button>' : ''}</div>
         ${rs.progress ? `<div class="ml-box busy"><span class="spinner" aria-hidden="true"></span>${esc(rs.progress)}</div>` : ''}
         <div class="table-wrap"><table class="table gtable"><thead><tr><th>Produk</th><th>Foto</th><th>Kemasan</th><th>Sesi</th><th>Contoh</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
@@ -1453,8 +1483,11 @@
     if (!p || typeof p !== 'object' || Array.isArray(p)) fail('bukan objek.');
     for (const key of ['id', 'brand', 'name', 'variant']) if (typeof p[key] !== 'string' || !p[key].trim()) fail(`${key} wajib berupa teks.`);
     if (!['Makanan', 'Minuman'].includes(p.category)) fail('kategori harus Makanan atau Minuman.');
-    if (!['g', 'ml'].includes(p.packageUnit) || p.servingUnit !== p.packageUnit) fail('satuan harus g atau ml dan sama untuk kemasan dan sajian.');
-    for (const key of ['packageSize', 'servingSize', 'servingsPerPackage']) if (!(Number(p[key]) > 0)) fail(`${key} harus lebih dari nol.`);
+    if (!['g', 'ml'].includes(p.packageUnit) || (p.servingSize != null ? p.servingUnit !== p.packageUnit : p.servingUnit != null)) fail('satuan harus g atau ml dan sama untuk kemasan dan sajian.');
+    for (const key of ['packageSize', 'servingSize', 'servingsPerPackage']) {
+      if (key !== 'packageSize' && p[key] == null) continue;
+      if (!Number.isFinite(Number(p[key])) || !(Number(p[key]) > 0)) fail(`${key} harus lebih dari nol.`);
+    }
     if (Number(p.servingSize) > Number(p.packageSize)) fail('ukuran sajian melebihi isi kemasan.');
     if (!p.nutrients || typeof p.nutrients !== 'object') fail('objek nutrients tidak ada.');
     const nutrients = {};
@@ -1464,7 +1497,7 @@
       const v = Number(raw); if (!Number.isFinite(v) || v < 0) fail(`nilai ${k} harus ≥ 0 atau null.`); nutrients[k] = v;
     }
     const nl = ['A', 'B', 'C', 'D'].includes(p.nutriLevel) ? p.nutriLevel : null;
-    return { id: p.id.trim(), brand: p.brand.trim(), name: p.name.trim(), variant: p.variant.trim(), category: p.category, packageSize: Number(p.packageSize), packageUnit: p.packageUnit, servingSize: Number(p.servingSize), servingUnit: p.servingUnit, servingsPerPackage: Number(p.servingsPerPackage), nutrients, ingredients: typeof p.ingredients === 'string' ? p.ingredients : '', nutriLevel: nl, sourceNote: typeof p.sourceNote === 'string' ? p.sourceNote : 'Sumber belum dicatat.', status: ['verified', 'demo', 'unverified'].includes(p.status) ? p.status : 'unverified' };
+    return { id: p.id.trim(), brand: p.brand.trim(), name: p.name.trim(), variant: p.variant.trim(), category: p.category, packageSize: Number(p.packageSize), packageUnit: p.packageUnit, servingSize: p.servingSize == null ? null : Number(p.servingSize), servingUnit: p.servingUnit ?? null, servingsPerPackage: p.servingsPerPackage == null ? null : Number(p.servingsPerPackage), nutrients, ingredients: typeof p.ingredients === 'string' ? p.ingredients : '', nutriLevel: nl, sourceNote: typeof p.sourceNote === 'string' ? p.sourceNote : 'Sumber belum dicatat.', status: 'imported', ...(typeof p.visualGroup === 'string' && p.visualGroup ? { visualGroup: p.visualGroup } : {}) };
   }
   async function importFile(file) {
     if (!file) return;
@@ -1474,10 +1507,11 @@
       if (!data || !Array.isArray(data.products) || !data.products.length) throw new Error('JSON harus berisi daftar produk yang tidak kosong.');
       const products = data.products.map(validateProduct), ids = new Set();
       for (const p of products) { if (ids.has(p.id)) throw new Error(`ID duplikat: ${p.id}`); ids.add(p.id); }
+      const katalog = M.periksaCadangan(products, data.katalog_v2, SKEMA.validateProduct);
+      const katalogV2 = katalog ?? Object.fromEntries(products.map(p => [p.id, M.migrasiProdukV04(p, todayLocal())]));
       if (!(await konfirmasi({ judul: `Impor ${products.length} produk?`, teks: 'Katalog saat ini akan diganti. Ekspor dulu bila ingin menyimpan salinannya.', ya: 'Impor & ganti', bahaya: true }))) return;
       state.products = products;
-      const v2Impor = data.katalog_v2 && typeof data.katalog_v2 === 'object' ? Object.fromEntries(Object.entries(data.katalog_v2).filter(([id]) => ids.has(id))) : null;
-      lengkapiKatalogV2(v2Impor);
+      state.katalogV2 = katalogV2;
       if (Array.isArray(data.belanja)) { state.belanja = data.belanja; state.keranjangLama = data.keranjang_lama && typeof data.keranjang_lama === 'object' ? data.keranjang_lama : null; }
       else muatBelanja({ basket: data.basket });
       state.consumption = Array.isArray(data.consumption) ? data.consumption.filter(e => e && typeof e === 'object' && typeof e.date === 'string' && e.nutrients && typeof e.nutrients === 'object') : [];
@@ -1550,7 +1584,7 @@
       const f = document.getElementById('form-katalog');
       if (f) { f.open = true; f.scrollIntoView?.({ block: 'start' }); document.getElementById('f-brand')?.focus({ preventScroll: true }); }
     }
-    else if (act === 'log') openLogSheet(id);
+    else if (act === 'log') openLogSheet(id, el);
     else if (act === 'compare-from') { state.compare.a = id; state.compare.b = ''; go('compare', { dari: id }); }
     else if (act === 'compare-swap') {
       const c = state.compare, a = byId(c.a), b = byId(c.b);
@@ -1696,7 +1730,18 @@
     } });
   });
   sheetBackdrop.addEventListener('click', e => { if (e.target === sheetBackdrop) closeSheet(); });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && state.sheet) closeSheet(); });
+  document.addEventListener('keydown', e => {
+    if (!state.sheet) return;
+    if (e.key === 'Escape') { e.preventDefault(); closeSheet(); return; }
+    if (state.sheet.kind !== 'log' || e.key !== 'Tab') return;
+    const kontrol = Array.from(sheet.querySelectorAll('button:not(:disabled), input:not(:disabled), select:not(:disabled)'))
+      .filter(el => el.tabIndex >= 0 && el.getClientRects().length);
+    const awal = kontrol[0], akhir = kontrol.at(-1), aktif = document.activeElement;
+    if (!sheet.contains(aktif) || (e.shiftKey ? aktif === awal : aktif === akhir)) {
+      e.preventDefault();
+      (e.shiftKey ? akhir : awal)?.focus();
+    }
+  });
   document.getElementById('theme-toggle').addEventListener('click', () => { applyTheme(state.theme === 'dark' ? 'light' : 'dark'); persist(); });
   document.getElementById('import-input').addEventListener('change', e => importFile(e.target.files?.[0]));
 
