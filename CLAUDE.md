@@ -37,7 +37,7 @@ PilahGizi adalah web app (statis, tanpa build step) yang mengenali kemasan makan
 | `gula-sendok.js` | Gula sebagai sendok teh (1 sdt ≈ 4 g, ½ sendok, "<"), varian A/B. Fitur penelitian, default mati |
 | `vision.js` | Inferensi ONNX Runtime Web (WASM, 1 thread). Sejak v0.5.2 mengunduh model + `.wasm` sendiri (progres) lalu memberi buffer ke ORT (`wasmBinary`) |
 | `models/embedder.onnx` | MobileNetV3-Small (timm, ImageNet, Apache-2.0) → embedding 1024-d, ternormalisasi L2 |
-| `models/gallery.json` | Galeri referensi + ambang. **Belum berisi foto referensi** |
+| `models/gallery.json` | Galeri bawaan: 88 referensi dari delapan produk dan ambang hasil validasi |
 | `models/MODEL_CARD.md` | Hasil & batasan model |
 | `vendor/ort/` | onnxruntime-web 1.22.0 (disimpan lokal; jangan ganti ke CDN — CSP melarang) |
 | `vercel.json` | Header keamanan (CSP, dll.). Ubah CSP dengan hati-hati: butuh `'wasm-unsafe-eval'` |
@@ -76,7 +76,7 @@ Deploy: push ke GitHub → Vercel men-deploy otomatis (paket Hobby, non-komersia
 - Jangan commit foto mentah, foto pengguna, atau bobot `.pth`/`.pt` (lihat `.gitignore`). **Foto mentah disimpan di `data/raw/` dan tidak pernah di-commit**; foto peserta di `data/foto_pengguna/`, dataset di `data/dataset_*/`.
 
 ## Status saat ini — v0.7.0
-- Putaran 4: Pilihan serupa tampil setelah angka porsi dan memakai klasifikasi eksplisit (ID bawaan atau jenis opsional dari form katalog), bukan data label. Bandingkan dari Produk memakai Scan kedua dengan konfirmasi. Tentang & Metodologi memuat sumber dan batasan serta snapshot 241 uji unit, 61 cek browser, dan 68 kombinasi audit axe.
+- Putaran 4: Pilihan serupa tampil setelah angka porsi dan memakai klasifikasi eksplisit (ID bawaan atau jenis opsional dari form katalog), bukan data label. Bandingkan dari Produk memakai Scan kedua dengan konfirmasi. Tentang & Metodologi memuat sumber dan batasan serta snapshot 241 uji unit, 63 cek browser, dan 68 kombinasi audit axe.
 - Putaran 3: panduan referensi menampilkan progres delapan label fisik. Tautan Bagikan produk memuat ID dan porsi, bukan catatan pribadi. Axe hanya dependensi uji browser; CSP dan daftar izin deploy tidak berubah.
 - Putaran 2 menambah filter multi-sajian, ulasan akhir Tebak Gula, dan pemilih nutrien tren. Demo memakai empat catatan label untuk hari ini; pastikan indikator offline menunggu pemeriksaan cache.
 - Lorong Toko: basis sajian, pratinjau GGL, pilihan sebanding, Tebak Gula, Kilas Mingguan, dan halaman edukasi Nutri-Level. Logika murni di `lorong.js`; lihat `docs/RENCANA_v0.7.md`.
@@ -93,7 +93,7 @@ Deploy: push ke GitHub → Vercel men-deploy otomatis (paket Hobby, non-komersia
 - Cadangan v0.4/v2 yang tidak konsisten ditolak sebelum mengganti katalog. Impor ditandai belum diperiksa. Dialog Catat menahan dan memulihkan fokus.
 - Cadangan hasil migrasi v0.4 tetap bisa dipulihkan bila ID mengikuti format lama atau angka disimpan tanpa takaran saji.
 - Katalog bawaan: delapan produk dari kemasan fisik. Perbedaan isi bersih dan jumlah sajian untuk Nabati Richeese dan ABC Mangga dicatat tanpa mengubah angka label.
-- Tanpa galeri lokal aktif yang cocok dengan ID katalog, Scan hanya menampilkan foto, memeriksa kualitasnya, dan menawarkan pilihan manual. Tidak ada kandidat otomatis atau unduhan model.
+- Scan memakai galeri bawaan berisi 88 referensi jika tidak ada galeri lokal aktif yang cocok dengan ID katalog. Model dimuat saat foto dipilih. Konfirmasi dan pilihan manual tetap tersedia; hasil validasi satu sesi bukan akurasi lapangan.
 - Katalog dan gambar fiktif sebelumnya dipakai hanya sebagai fixture uji. Gate penilaian pemecah belum lulus; delapan label ini tidak digunakan untuk mengukur gate.
 
 **Checkpoint sebelumnya (17 Nov 2026, v0.5.2 — kenyamanan pengguna):**

@@ -17,6 +17,7 @@ const PORT = 19000 + Math.floor(Math.random() * 900);
 const URL0 = `http://127.0.0.1:${PORT}/`;
 const LEBAR = [390, 1280];
 const fotoUji = path.join(ROOT, 'tests/fixtures/demo_kemasan/demo-teh-lemon.png');
+const galeriBawaan = JSON.parse(fs.readFileSync(path.join(ROOT, 'models/gallery.json'), 'utf8'));
 const hariIni = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })();
 
 const server = spawn('python3', [path.join(ROOT, 'serve.py'), String(PORT)], { env: { ...process.env, PILAHGIZI_SENYAP: '1' }, stdio: 'ignore' });
@@ -368,28 +369,59 @@ try {
     });
 
     /* ---------- v0.5.2 Bagian B ---------- */
-    await langkah(`[${w}px] galeri bawaan kosong: foto tampil, model tidak dimuat, produk dikonfirmasi manual`, async () => {
-      await buka('#scan');
-      assert.match(await p.textContent('.footer'), /Katalog bawaan bersumber dari label kemasan/);
-      const panelFoto = p.locator('.grid-2 > section').first();
-      const ambil = panelFoto.getByRole('button', { name: /Ambil atau unggah foto/ });
-      const cari = p.locator('#kandidat').getByRole('searchbox', { name: 'Produk apa ini?' });
-      assert.match(await panelFoto.locator('.step').innerText(), /Foto kemasan/);
-      const fotoAwal = await ambil.boundingBox();
-      assert.ok(fotoAwal.y + fotoAwal.height <= (p.viewportSize()?.height ?? 0), 'tombol foto terlihat tanpa menggulir');
-      const posisiCari = await cari.boundingBox();
-      assert.ok(w < 760 ? posisiCari.y > fotoAwal.y : posisiCari.x > fotoAwal.x, 'pencarian mengikuti panel foto');
-      await foto(p, `${w}-scan-foto-utama`);
-      await p.setInputFiles('#photo-input', fotoUji);
-      await p.waitForSelector('.photo img');
-      await p.waitForSelector('.photo .chip');
-      assert.match(await p.textContent('#ml-area'), /Pilih produk secara manual/);
-      assert.equal(await p.locator('.ml-list').count(), 0);
-      assert.equal(await p.evaluate(() => PGVision.isLoaded()), false);
-      await p.click('[data-pick="tictac-sapi-panggang-80g"]');
-      await p.click('[data-act="confirm-scan"]');
-      await p.waitForSelector('.focus-value');
-      assert.match(await p.textContent('.product-head h1'), /Tic Tac/);
+    await langkah(`[${w}px] galeri kosong: foto tampil, model tidak dimuat, produk dikonfirmasi manual`, async () => {
+      const scan = await browser.newPage({ viewport: p.viewportSize(), serviceWorkers: 'block' });
+      try {
+        await scan.route('**/models/gallery.json', r => r.fulfill({ json: { ...galeriBawaan, references: [], unknowns: [] } }));
+        await scan.goto(URL0 + '#scan');
+        await scan.getByRole('button', { name: 'Tutup panduan' }).click();
+        assert.match(await scan.textContent('.footer'), /Katalog bawaan bersumber dari label kemasan/);
+        const panelFoto = scan.locator('.grid-2 > section').first();
+        const ambil = panelFoto.getByRole('button', { name: /Ambil atau unggah foto/ });
+        const cari = scan.locator('#kandidat').getByRole('searchbox', { name: 'Produk apa ini?' });
+        assert.match(await panelFoto.locator('.step').innerText(), /Foto kemasan/);
+        const fotoAwal = await ambil.boundingBox();
+        assert.ok(fotoAwal.y + fotoAwal.height <= (scan.viewportSize()?.height ?? 0), 'tombol foto terlihat tanpa menggulir');
+        const posisiCari = await cari.boundingBox();
+        assert.ok(w < 760 ? posisiCari.y > fotoAwal.y : posisiCari.x > fotoAwal.x, 'pencarian mengikuti panel foto');
+        await foto(scan, `${w}-scan-foto-utama`);
+        await scan.setInputFiles('#photo-input', fotoUji);
+        await scan.waitForSelector('.photo img');
+        await scan.waitForSelector('.photo .chip');
+        assert.match(await scan.textContent('#ml-area'), /Pilih produk secara manual/);
+        assert.equal(await scan.locator('.ml-list').count(), 0);
+        assert.equal(await scan.evaluate(() => PGVision.isLoaded()), false);
+        await scan.click('[data-pick="tictac-sapi-panggang-80g"]');
+        await scan.click('[data-act="confirm-scan"]');
+        await scan.waitForSelector('.focus-value');
+        assert.match(await scan.textContent('.product-head h1'), /Tic Tac/);
+      } finally {
+        await scan.close();
+      }
+    });
+
+    await langkah(`[${w}px] galeri bawaan → model dimuat, kandidat tampil dan tetap perlu konfirmasi`, async () => {
+      const scan = await browser.newPage({ viewport: p.viewportSize(), serviceWorkers: 'block' });
+      try {
+        await scan.goto(URL0 + '#scan');
+        await scan.waitForSelector('#ml-area .idle:has-text("kandidat otomatis")');
+        assert.equal(await scan.evaluate(() => PGVision.isLoaded()), false);
+        // Asap integrasi dengan thumbnail referensi, bukan uji akurasi foto baru.
+        for (const id of ['abc-minuman-buah-mangga-250ml', 'buavita-mangga-245ml', 'wafello-cheddar-gelati-38g']) {
+          const { thumb } = galeriBawaan.references.find(f => f.productId === id);
+          await scan.setInputFiles('#photo-input', { name: 'referensi.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(thumb.split(',')[1], 'base64') });
+          await scan.waitForSelector(`.ml-list [data-pick="${id}"]`, { timeout: 60000 });
+          assert.equal(await scan.evaluate(() => PGVision.isLoaded()), true);
+        }
+        assert.equal(await scan.locator('.focus-value').count(), 0);
+        await foto(scan, `${w}-galeri-bawaan-kandidat`);
+        await scan.click('.ml-list [data-pick="wafello-cheddar-gelati-38g"]');
+        await scan.click('[data-act="confirm-scan"]');
+        await scan.waitForSelector('.focus-value');
+        assert.match(await scan.textContent('.product-head h1'), /Wafer/);
+      } finally {
+        await scan.close();
+      }
     });
 
     await langkah(`[${w}px] B9/B4 galeri lokal → progres unduhan model → kandidat (ponsel: digulir ke kandidat); foto tetap ada setelah Kembali`, async () => {
@@ -967,15 +999,15 @@ try {
   }
   for (const w of LEBAR) {
     await langkah(`[${w}px] Scan foto dahulu, panduan referensi, dan tautan produk dengan porsi`, async () => {
-      const ctx = await browser.newContext({ viewport: { width: w, height: 900 } });
+      const ctx = await browser.newContext({ viewport: { width: w, height: 900 }, serviceWorkers: 'block' });
       try {
+        await ctx.route('**/models/gallery.json', r => r.fulfill({ json: { ...galeriBawaan, references: [], unknowns: [] } }));
         const p = await ctx.newPage();
         await p.addInitScript(() => {
           Object.defineProperty(navigator, 'share', { configurable: true, value: undefined });
           Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async url => { window.tautanProduk = url; } } });
         });
         await p.goto(URL0);
-        await p.waitForFunction(() => document.querySelector('#status-offline')?.textContent.trim() === 'Siap offline');
         await p.click('[data-act="tutup-intro"]');
         const cta = p.locator('[data-act="wizard-referensi"]');
         assert.ok(await cta.evaluate(el => document.querySelector('#drop').compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING));

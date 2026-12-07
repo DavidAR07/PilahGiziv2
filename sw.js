@@ -2,7 +2,7 @@
    - File inti aplikasi: isi cache saat instalasi, lalu layani dari cache.
    - Model & runtime (models/*.onnx, vendor/): cache dulu, karena besar dan jarang berubah.
    Naikkan CACHE saat aplikasi, data bawaan, model, atau runtime berubah. */
-const CACHE = 'pilahgizi-v0.7.0-r10';
+const CACHE = 'pilahgizi-v0.7.0-r11';
 const GALERI = new URL('models/gallery.json', self.registration.scope).href;
 const HEAVY = [/\/models\/.*\.onnx$/, /\/vendor\//];
 const SHELL = ['index.html', 'styles.css', 'manifest.webmanifest', 'ikon-pilahgizi.svg',
