@@ -43,10 +43,10 @@
 ## Katalog fisik: cek rilis 7 Desember 2026
 
 - Pada profil baru, Katalog memuat delapan produk dan tidak menampilkan produk simulasi. Halaman produk menampilkan sumber foto, transkripsi komposisi, %AKG yang tercetak, serta `—` untuk nilai yang hilang.
-- Di Scan, unggah foto tanpa galeri lokal. Foto dan chip kualitas tampil; tidak ada kandidat otomatis dan model tidak dimuat. Cari produk dan konfirmasi secara manual.
+- Di Scan dengan galeri bawaan dan tanpa galeri lokal, unggah foto kemasan. Model dimuat, kandidat tampil, dan konfirmasi tetap dibutuhkan. Bila galeri kosong, model tidak dimuat dan konfirmasi manual tetap dapat dilakukan.
 - Di Mode Peneliti, daftarkan foto bagian depan salah satu produk. Dengan galeri lokal aktif, Scan memuat model dan menampilkan kandidat. Matikan galeri lokal, ulangi Scan, lalu pastikan pilihan manual tetap tersedia.
 - Buka data demo lama: produk simulasi diganti dengan katalog fisik; produk tambahan dan snapshot belanja/harian tetap. Foto lokal dengan ID yang sudah tidak ada tidak dipakai untuk Scan.
-- Uji otomatis: `npm test` (termasuk validator katalog, migrasi, dan galeri kosong) serta `npm run test:browser` (Chromium, 390/1280 px).
+- Uji otomatis: `npm test` (termasuk cakupan ID galeri bawaan) dan `npm run test:browser` (Chromium, 390/1280 px: galeri kosong, galeri lokal, serta kandidat dari thumbnail ABC, Buavita, dan Wafello).
 
 ## Manual (skenario historis v0.4)
 
@@ -112,7 +112,7 @@ Yang **tidak** bisa diuji Playwright: dialog bagikan asli di ponsel, tampilan ga
 | # | Langkah | Hasil yang diharapkan | 390 | 1280 |
 |---:|---|---|:-:|:-:|
 | 40 | **Setelah deploy**: buka `/CLAUDE.md`, `/docs/ROADMAP.md`, `/tests/ui-asap.test.js`, `/serve.py`, `/data/contoh_label_asli/contoh_label_asli.json` di situs Vercel | Semua 404 | ☐ | — |
-| 41 | **Setelah deploy**: Scan foto tanpa galeri lokal; Mode Peneliti → "Muat contoh label asli" | Scan meminta pilihan manual; 16 contoh termuat terpisah dari `data/contoh/` | ☐ | ☐ |
+| 41 | **Setelah deploy**: Scan foto tanpa galeri lokal; Mode Peneliti → "Muat contoh label asli" | Galeri bawaan menyediakan kandidat bila foto dikenali; konfirmasi manual tetap wajib. 16 contoh termuat terpisah dari `data/contoh/` | ☐ | ☐ |
 | 42 | Katalog → buka 2 produk; Scan → konfirmasi 1 produk; kembali ke Scan | Baris "Terakhir dilihat" (terbaru di kiri), bisa digeser di ponsel | ☐ | ☐ |
 | 43 | "Hapus riwayat" → muat ulang | Baris hilang dan tetap hilang | ☐ | ☐ |
 | 44 | Produk → ＋ Keranjang → jumlah 2, tanggal kemarin → Simpan | Keranjang tanggal kemarin berisi 2 kemasan; lencana tab hanya menghitung hari ini | ☐ | ☐ |
