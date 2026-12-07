@@ -25,7 +25,12 @@
 - τ dan margin disimpan di `gallery.json` dan dipilih dari data validasi lewat Mode Peneliti. Aturannya: cakupan terbesar dengan kesalahan ≤ 2% dan produk asing yang diterima ≤ 5%, ditambah margin pengaman 0,03 terhadap skor produk asing.
 
 ## Status galeri
-`gallery.json` bawaan belum berisi referensi. Pengenalan otomatis tersedia di perangkat yang memakai galeri lokal dengan ID produk yang cocok dengan katalog; tanpa itu pengguna memilih manual.
+`gallery.json` bawaan berisi 88 referensi dari delapan produk, hasil ekspor Mode Peneliti oleh David. Model tidak dilatih ulang: berkas ini memuat embedding dan thumbnail 96 × 96 px, bukan foto asli. Galeri lokal aktif dengan ID yang cocok tetap didahulukan.
+
+### Validasi ekspor galeri bawaan
+- Semua referensi tercatat dalam satu sesi dan satu ID kemasan per produk. Pengukuran memakai pemisahan per foto (*leave-one-image-out*), bukan per kemasan atau sesi. Hasil ini cenderung optimistis dan bukan ukuran akurasi pada foto pengguna baru.
+- Evaluasi ulang atas 88 referensi: **top-1 86/88 (97,7%)**, **top-3 88/88 (100%)**. Dua kesalahan top-1: ABC → Ultra Milk dan ABC → Buavita, masing-masing satu foto.
+- Pada ambang ekspor (τ 0,57; margin 0,01), **87/88 (98,9%)** diterima, dengan **1/87 (1,1%)** salah di antara yang diterima. Tidak ada foto luar katalog; tingkat salah terima produk asing belum terukur. Ambang dipilih pada data validasi yang sama.
 
 ### Hasil historis — uji sintetis, bukan galeri bawaan
 Angka berikut berasal dari pengujian sebelumnya dengan kemasan sintetis (`tools/make_demo_images.py`).
@@ -50,6 +55,6 @@ Kesalahan top-1 terbanyak terjadi pada **pasangan berdesain sama** (Keripik Kent
 - Latensi di ponsel kelas bawah belum diukur.
 
 ## Langkah lanjut
-1. Isi galeri dengan foto asli: ≥ 20 foto per produk dari ≥ 3 kemasan fisik, plus ≥ 30 foto produk di luar katalog.
+1. Tambah ragam referensi: ≥ 20 foto per produk dari ≥ 3 kemasan fisik, plus ≥ 30 foto produk di luar katalog. Uji terpisah dengan sesi dan kemasan yang tidak dipakai untuk memilih ambang.
 2. Ukur latensi di ponsel target.
 3. Jalur penelitian: bandingkan dengan classifier MobileNetV3Small yang di-fine-tune dan dengan embedding hasil metric learning, pada set uji yang sama.

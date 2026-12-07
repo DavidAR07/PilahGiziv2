@@ -2,7 +2,7 @@
 
 Prototipe web PilahGizi: kenali produk kemasan, lalu lihat **berapa gizi yang benar-benar kamu konsumsi**, bukan hanya angka per sajian.
 
-Katalog bawaan berisi **8 produk dari label kemasan fisik**, difoto pada 7 Desember 2026. Galeri pengenal kemasan bawaan masih kosong: pilih produk manual atau aktifkan galeri lokal lewat Mode Peneliti. Identitas produk tetap wajib dikonfirmasi pengguna.
+Katalog bawaan berisi **8 produk dari label kemasan fisik**, difoto pada 7 Desember 2026. Galeri bawaan berisi 88 referensi untuk menyarankan kandidat setelah foto dipilih. Pengguna tetap wajib mengonfirmasi identitas, dan dapat memilih produk manual.
 
 **Pemula? Mulai dari [`PANDUAN.md`](PANDUAN.md)**: coba di laptop, online di Vercel, dan daftarkan foto referensi.
 
@@ -45,7 +45,7 @@ Uji unit mencakup hitungan gizi, skema/migrasi data, dan keputusan pengenalan. U
 | `app.js` | Antarmuka, penyimpanan, migrasi data, Mode Peneliti |
 | `styles.css` | Tampilan mobile-first, terang/gelap |
 | `models/embedder.onnx` | Model embedding MobileNetV3-Small (± 6 MB) |
-| `models/gallery.json` | Galeri foto referensi + ambang. **Belum berisi foto referensi.** |
+| `models/gallery.json` | Galeri bawaan: vektor, thumbnail 96 px, dan ambang penerimaan |
 | `models/MODEL_CARD.md` | Kartu model: cara kerja, hasil, batasan |
 | `vendor/ort/` | ONNX Runtime Web 1.22 (disimpan lokal, tidak dari CDN) |
 | `katalog-bawaan.js` | Delapan transkripsi label kemasan fisik (skema v2) |
@@ -84,7 +84,7 @@ Menu: Scan · Katalog · Bandingkan · Keranjang · Harian. Pengaturan (⚙) ber
 
 ## Batasan
 
-- **Galeri bawaan kosong.** Kinerja pada produk asli belum diukur (lihat `models/MODEL_CARD.md`).
+- Galeri bawaan divalidasi memakai foto satu sesi. Kinerja pada foto pengguna baru dan produk di luar katalog belum diukur (lihat `models/MODEL_CARD.md`).
 - Model belum di-fine-tune. Varian dengan desain hampir sama bisa tertukar atau ditolak.
 - OCR dan barcode belum aktif. Upload foto dari pengguna uji belum dibuat.
 - Tanpa backend, akun, atau sinkronisasi.
