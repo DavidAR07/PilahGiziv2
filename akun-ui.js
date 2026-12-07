@@ -117,6 +117,7 @@
       if (tampilkanDialog) bukaDialog();
     }
     async function masukSelesai(session) {
+      if (session?.user?.id) setPemulihan(null);
       await pakaiSesi(session, true, false);
       if (!id) return;
       if (loginMode === 'peneliti') go('research');
