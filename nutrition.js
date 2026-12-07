@@ -33,6 +33,17 @@
 
   function isNum(v) { return v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v)); }
   function unitOf(p) { return String(p?.packageUnit || '').trim().toLowerCase(); }
+  function productDisplayName(p) {
+    const clean = value => String(value ?? '').trim().replace(/\s+/g, ' ');
+    const brand = clean(p?.brand), name = clean(p?.name), variant = clean(p?.variant);
+    const lowerBrand = brand.toLowerCase(), lowerName = name.toLowerCase();
+    const suffix = lowerName.slice(lowerBrand.length);
+    const includesBrand = lowerName.startsWith(lowerBrand) && (!suffix || /^[^\p{L}\p{N}]/u.test(suffix));
+    return [brand && !includesBrand ? brand : '', name, variant].filter(Boolean).join(' ');
+  }
+  function entryDisplayName(e, product) {
+    return productDisplayName(e.catalogSnapshot) || productDisplayName(product) || e.productName || e.productId || 'Produk';
+  }
   function unitsMatch(p) {
     const pu = unitOf(p), su = String(p?.servingUnit || '').trim().toLowerCase();
     return pu !== '' && pu === su;
@@ -125,7 +136,7 @@
     for (const key of KEYS) nutrients[key] = forAmount(p, key, amount);
     return {
       id: `cons-${now.getTime()}-${Math.random().toString(16).slice(2, 6)}`,
-      productId: p.id, productName: `${p.name} · ${p.variant}`,
+      productId: p.id, productName: productDisplayName(p),
       amount: Number(amount), unit: p.servingUnit, date, nutrients,
       catalogSnapshot: JSON.parse(JSON.stringify(p)), createdAt: now.toISOString()
     };
@@ -168,7 +179,7 @@
 
   return {
     NUTRIENTS, KEYS, FOCUS_KEYS, DAILY_REFERENCE, trace,
-    unitOf, unitsMatch, validSizes, perServing, forAmount, per100, perPackage,
+    unitOf, productDisplayName, entryDisplayName, unitsMatch, validSizes, perServing, forAmount, per100, perPackage,
     servingsInPackage, servingsMismatch, compare, comparableProducts, alternatives,
     basketTotals, makeConsumptionEntry, dailyTotals, referenceShare
   };

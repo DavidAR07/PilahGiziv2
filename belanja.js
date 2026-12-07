@@ -41,7 +41,7 @@
     if (!p || typeof p.id !== 'string' || !n || !tanggalSah(date)) return null;
     const snapshot = JSON.parse(JSON.stringify(p));
     return {
-      id: id(now), date, productId: p.id, productName: `${p.name} · ${p.variant}`,
+      id: id(now), date, productId: p.id, productName: N.productDisplayName(p),
       qty: n, packageSize: Number(p.packageSize) > 0 ? Number(p.packageSize) : null, unit: N.unitOf(p) || null,
       nutrients: giziUntuk(snapshot, n), catalogSnapshot: snapshot, createdAt: now.toISOString(),
       catatan: typeof opsi.catatan === 'string' ? opsi.catatan : null,
@@ -75,7 +75,7 @@
       let sum = 0;
       for (const e of entries) {
         const v = e.nutrients ? e.nutrients[key] : null;
-        if (v === null || v === undefined || !Number.isFinite(Number(v))) missing[key].push(e.productName || e.productId);
+        if (v === null || v === undefined || !Number.isFinite(Number(v))) missing[key].push(N.entryDisplayName(e));
         else sum += Number(v);
       }
       missing[key] = [...new Set(missing[key])];

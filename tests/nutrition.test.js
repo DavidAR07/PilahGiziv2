@@ -76,6 +76,13 @@ test('keranjang: total, kuantitas, dan data hilang', () => {
   assert.deepEqual(r.missing.satFat, ['Air Mineral']);
 });
 
+test('nama tampilan menyertakan merek tanpa menggandakan awalan merek', () => {
+  assert.equal(N.productDisplayName({ brand: 'ABC', name: 'Minuman Buah', variant: 'Mangga' }), 'ABC Minuman Buah Mangga');
+  assert.equal(N.productDisplayName({ brand: 'Buavita', name: 'Buavita', variant: 'Mangga' }), 'Buavita Mangga');
+  assert.equal(N.productDisplayName({ brand: ' Diamond ', name: 'diamond Milk', variant: 'Cokelat' }), 'diamond Milk Cokelat');
+  assert.equal(N.productDisplayName({ brand: 'ABC', name: 'ABCD', variant: '' }), 'ABC ABCD');
+});
+
 test('catatan konsumsi menyimpan snapshot yang tidak ikut berubah', () => {
   const p = JSON.parse(JSON.stringify(P('demo-teh-lemon')));
   const e = N.makeConsumptionEntry(p, 175, '2026-11-06');

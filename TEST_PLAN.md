@@ -1,6 +1,7 @@
 # Rencana Uji PilahGizi v0.5.0
 
 ## Otomatis
+- Regresi nama bermerek: cari “ABC Minuman Buah Mangga” di Katalog dan Scan, cek judul serta tombol konfirmasi; “Buavita Mangga” tidak mengulang merek. Gambar perbandingan dan catatan lama juga menampilkan merek.
 - `node --test tests/*.test.js`: 144 unit test, juga dijalankan CI di Node 20 & 22. Rinciannya:
   - nutrition 17, recognition 13;
   - catalog-schema 36, ingredient-parser 36, pembekuan 1;

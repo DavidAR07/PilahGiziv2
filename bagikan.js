@@ -16,8 +16,7 @@
       @param tanggalTeks tanggal pembuatan, sudah diformat */
   function isiPerbandingan(a, b, fokus, N, teksNilai, tanggalTeks) {
     if (!a || !b) return null;
-    const nama = p => `${p.name} · ${p.variant}`;
-    const ukuran = p => `${p.brand} · isi ${teksAngka(p.packageSize)} ${N.unitOf(p)}`;
+    const ukuran = p => `Isi ${teksAngka(p.packageSize)} ${N.unitOf(p)}`;
     const baris = key => ({ key, label: N.NUTRIENTS[key].label, a: teksNilai(N.perPackage(a, key), key), b: teksNilai(N.perPackage(b, key), key) });
     const status = [a, b].some(p => p.status === 'demo') ? 'Berisi data simulasi/fiktif untuk pengujian.'
       : [a, b].some(p => p.status !== 'verified') ? 'Sebagian data belum diverifikasi dengan kemasan fisik.' : '';
@@ -27,7 +26,7 @@
     if (adaKosong) catatanLain.push('— = tidak tercantum di label, bukan nol.');
     return {
       judul: 'Perbandingan per kemasan',
-      produk: [{ nama: nama(a), sub: ukuran(a) }, { nama: nama(b), sub: ukuran(b) }],
+      produk: [{ nama: N.productDisplayName(a), sub: ukuran(a) }, { nama: N.productDisplayName(b), sub: ukuran(b) }],
       sorot: baris(fokus),
       lain: N.KEYS.filter(k => k !== fokus).map(baris),
       catatan: CATATAN, catatanLain, status, tanggal: tanggalTeks

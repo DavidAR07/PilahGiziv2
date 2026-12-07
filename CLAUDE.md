@@ -78,6 +78,7 @@ Deploy: push ke GitHub → Vercel men-deploy otomatis (paket Hobby, non-komersia
 ## Status saat ini (7 Des 2026)
 - Katalog bawaan: delapan produk dari kemasan fisik. Perbedaan isi bersih dan jumlah sajian untuk Nabati Richeese dan ABC Mangga dicatat tanpa mengubah angka label.
 - Scan memakai galeri bawaan berisi 177 referensi jika tidak ada galeri lokal aktif yang cocok dengan ID katalog. Model dimuat saat foto dipilih. Konfirmasi dan pilihan manual tetap tersedia; hasil validasi satu sesi bukan akurasi lapangan.
+- Nama tampilan menyertakan merek dan varian tanpa mengubah ID atau transkripsi label. Nama catatan lama dibentuk dari snapshot bila tersedia.
 - Katalog dan gambar fiktif sebelumnya dipakai hanya sebagai fixture uji. Gate penilaian pemecah belum lulus; delapan label ini tidak digunakan untuk mengukur gate.
 
 **Checkpoint sebelumnya (17 Nov 2026, v0.5.2 — kenyamanan pengguna):**
