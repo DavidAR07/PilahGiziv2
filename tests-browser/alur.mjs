@@ -72,7 +72,7 @@ async function tiruSupabase(ctx, peneliti = false) {
             },
             async signInWithPassword({ password }) {
               if (password !== 'sandi-demo') return { error: { code: 'invalid_credentials' } };
-              sesi = { user }; pantau('SIGNED_IN', sesi); return ok({ session: sesi });
+              sessionStorage.setItem('uji-sesi', '1'); sesi = { user }; pantau('SIGNED_IN', sesi); return ok({ session: sesi });
             },
             async signUp() { sessionStorage.setItem('uji-verifier', 'daftar'); return ok({ session: null }); },
             async resetPasswordForEmail() { sessionStorage.setItem('uji-verifier', 'pemulihan'); return ok({}); },
@@ -637,6 +637,38 @@ try {
     await langkah(`[${w}px] tidak ada galat JavaScript`, async () => { assert.deepEqual(galatHalaman, []); });
     await ctx.close();
   }
+
+  await langkah('masuk dengan kata sandi yang benar mengakhiri pemulihan, termasuk setelah muat ulang', async () => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+    try {
+      await tiruSupabase(ctx);
+      const p = await ctx.newPage();
+      await p.goto(URL0 + '#lupa-sandi');
+      await p.locator('#email').fill('nara@example.test');
+      await p.getByRole('button', { name: 'Kirim tautan' }).click();
+      await p.getByText(/Jika email itu terdaftar/).waitFor();
+      await p.goto(URL0 + '?code=kode-uji');
+      const tombolSandiBaru = p.getByRole('button', { name: 'Simpan kata sandi' });
+      await tombolSandiBaru.waitFor();
+      async function masuk(sandi) {
+        await p.locator('#akun-nav').click();
+        await p.locator('#email').fill('nara@example.test');
+        await p.locator('#password').fill(sandi);
+        await p.locator('form').getByRole('button', { name: 'Masuk', exact: true }).click();
+      }
+      await masuk('salah');
+      await p.getByText('Email atau kata sandi tidak cocok.').waitFor();
+      await p.reload();
+      await tombolSandiBaru.waitFor();
+      await masuk('sandi-demo');
+      await p.getByRole('heading', { name: 'Profil', exact: true }).waitFor();
+      const dialogProfil = p.getByRole('dialog', { name: 'Siapkan profilmu' });
+      await dialogProfil.waitFor({ timeout: 5000 });
+      await p.reload();
+      await p.locator('#page #nickname').waitFor({ state: 'attached', timeout: 5000 });
+      assert.match(p.url(), /#profil$/);
+    } finally { await ctx.close(); }
+  });
 
   await langkah('Mode Demo dibuka dan dimuat ulang tanpa jaringan dari cache aplikasi', async () => {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
