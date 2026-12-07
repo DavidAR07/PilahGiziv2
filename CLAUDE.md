@@ -14,7 +14,7 @@ PilahGizi adalah web app (statis, tanpa build step) yang mengenali kemasan makan
 4. Perhitungan gizi deterministik (`nutrition.js`). Tidak memakai LLM untuk menghitung.
 5. Keranjang (yang dibeli) ≠ catatan harian (yang dikonsumsi). Penyimpanan dan logikanya terpisah.
 6. Bukan diagnosis. Tidak ada klaim "sehat/aman/berbahaya", tidak ada skor buatan sendiri. Nutri-Level hanya ditampilkan bila tercetak di label.
-7. Privasi: foto diproses di perangkat, tidak dikirim ke server. Profil kondisi kesehatan sudah dihapus (v0.3.0).
+7. Privasi: foto diproses di perangkat, tidak dikirim ke server. Profil akun opsional hanya disimpan di Supabase setelah persetujuan; tidak masuk perhitungan gizi.
 8. Evaluasi ML memakai data uji terpisah. Ambang dipilih dari data validasi, bukan data uji. Hasil gagal tetap dilaporkan.
 9. Bahasa netral terhadap merek (misalnya "bahan ini juga termasuk gula", bukan "menipu").
 
@@ -76,6 +76,7 @@ Deploy: push ke GitHub → Vercel men-deploy otomatis (paket Hobby, non-komersia
 - Jangan commit foto mentah, foto pengguna, atau bobot `.pth`/`.pt` (lihat `.gitignore`). **Foto mentah disimpan di `data/raw/` dan tidak pernah di-commit**; foto peserta di `data/foto_pengguna/`, dataset di `data/dataset_*/`.
 
 ## Status saat ini (7 Des 2026)
+- Akun email opsional: `akun.js` (validasi dan layanan), `akun-ui.js` (Masuk, Daftar, Profil, Demo), `supabase/schema.sql` (profil dan izin). Profil memakai Supabase; catatan, keranjang, dan galeri tetap lokal. Mode Demo terisolasi di memori. Penyiapan proyek dan peran Peneliti dijelaskan di README.
 - Katalog bawaan: delapan produk dari kemasan fisik. Perbedaan isi bersih dan jumlah sajian untuk Nabati Richeese dan ABC Mangga dicatat tanpa mengubah angka label.
 - Scan memakai galeri bawaan berisi 177 referensi jika tidak ada galeri lokal aktif yang cocok dengan ID katalog. Model dimuat saat foto dipilih. Konfirmasi dan pilihan manual tetap tersedia; hasil validasi satu sesi bukan akurasi lapangan.
 - Nama tampilan menyertakan merek dan varian tanpa mengubah ID atau transkripsi label. Nama catatan lama dibentuk dari snapshot bila tersedia.

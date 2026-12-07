@@ -1,5 +1,12 @@
 # Rencana Uji PilahGizi v0.5.0
 
+## Akun Supabase (opsional)
+
+- [ ] Jalankan `supabase/schema.sql` di proyek yang disetujui dan izinkan URL aplikasi di pengaturan Auth. Daftar dengan email sendiri, konfirmasi, masuk, pilih **Isi nanti**, lalu buka kembali pengisian awal dari **Profil**. Muat ulang dan pastikan data tersimpan; kosongkan kolom opsional dan pastikan kembali kosong.
+- [ ] Uji dua akun: tidak boleh membaca/mengubah profil akun lain atau mengubah perannya sendiri. Jalankan SQL promosi admin; hanya profil Peneliti dapat membuka alat galeri lewat aplikasi.
+- [ ] Minta tautan pemulihan email, simpan kata sandi baru, lalu masuk lagi. Pastikan tautan kedaluwarsa menampilkan pesan Indonesia.
+- [ ] Coba Scan sebagai tamu dan reset Demo; data asli tidak berubah. Respons dari Auth/REST tidak tersimpan di cache service worker.
+- `npm test` menguji validasi, izin akses antarmuka, onboarding, dan permintaan layanan tiruan; `npm run test:browser` menguji alur akun tiruan di 390 dan 1280 px. Ini bukan uji email/RLS proyek nyata.
 ## Otomatis
 - Regresi nama bermerek: cari “ABC Minuman Buah Mangga” di Katalog dan Scan, cek judul serta tombol konfirmasi; “Buavita Mangga” tidak mengulang merek. Gambar perbandingan dan catatan lama juga menampilkan merek.
 - `node --test tests/*.test.js`: 144 unit test, juga dijalankan CI di Node 20 & 22. Rinciannya:

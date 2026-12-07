@@ -13,6 +13,13 @@
   const SKEMA = window.PGCatalogSchema, PEMECAH = window.PGIngredientParser, KAMUS = window.PGKamus, KONSIST = window.PGConsistency;
   const META = N.NUTRIENTS;
   const VERSION = '0.5.2';
+  const demo = new URLSearchParams(location.search).get('demo') === '1';
+  const penyimpanan = new Map();
+  const storage = {
+    getItem: k => demo ? penyimpanan.get(k) : localStorage.getItem(k),
+    setItem: (k, v) => demo ? penyimpanan.set(k, v) : localStorage.setItem(k, v),
+    removeItem: k => demo ? penyimpanan.delete(k) : localStorage.removeItem(k)
+  };
   const STORAGE_KEY = 'pilahgizi_v3';
   const LEGACY_KEYS = ['pilahgizi_mvp_v2', 'pilahgizi_mvp_v1'];
   /* Katalog contoh label asli (Mode Peneliti): disimpan TERPISAH dari katalog utama, tidak pernah ikut
@@ -182,7 +189,7 @@
     let migrated = false, pindahBelanja = 0;
     let katalogLama = null;
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      const raw = storage.getItem(STORAGE_KEY);
       if (raw) {
         const s = JSON.parse(raw);
         katalogLama = s.katalog_v2 && typeof s.katalog_v2 === 'object' ? s.katalog_v2 : null;
@@ -193,9 +200,9 @@
         state.varian = { gula: SDT.varianSah(s.varian_tampilan?.gula) };
         pindahBelanja = muatBelanja(s);
       } else {
-        const legacyKey = LEGACY_KEYS.find(k => localStorage.getItem(k));
+        const legacyKey = LEGACY_KEYS.find(k => storage.getItem(k));
         if (legacyKey) {
-          const s = JSON.parse(localStorage.getItem(legacyKey));
+          const s = JSON.parse(storage.getItem(legacyKey));
           state.products = Array.isArray(s.products) ? s.products : [];
           state.consumption = Array.isArray(s.consumption) ? s.consumption : [];
           state.focus = focusFromLegacyProfile(s.profile);
@@ -234,7 +241,7 @@
   let storageWarned = false;
   function persist(warn = true) {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: VERSION, products: state.products, skema_katalog: 2, katalog_v2: state.katalogV2, skema_belanja: 1, belanja: state.belanja, ...(state.keranjangLama ? { keranjang_lama: state.keranjangLama } : {}), consumption: state.consumption, focus: state.focus, theme: state.theme, varian_tampilan: state.varian }));
+      storage.setItem(STORAGE_KEY, JSON.stringify({ version: VERSION, products: state.products, skema_katalog: 2, katalog_v2: state.katalogV2, skema_belanja: 1, belanja: state.belanja, ...(state.keranjangLama ? { keranjang_lama: state.keranjangLama } : {}), consumption: state.consumption, focus: state.focus, theme: state.theme, varian_tampilan: state.varian }));
     } catch {
       if (warn && !storageWarned) { storageWarned = true; toast('Penyimpanan browser tidak tersedia. Jalankan lewat http://localhost:8000 agar data tersimpan.', 'error'); }
     }
@@ -243,10 +250,10 @@
     const el = document.getElementById('basket-count'); el.textContent = count; el.hidden = !count;
   }
   function muatRiwayat() {
-    try { state.riwayat = RW.bersihkan(JSON.parse(localStorage.getItem(RIWAYAT_KEY) || '[]')); } catch { state.riwayat = []; }
+    try { state.riwayat = RW.bersihkan(JSON.parse(storage.getItem(RIWAYAT_KEY) || '[]')); } catch { state.riwayat = []; }
   }
   function simpanRiwayat() {
-    try { if (state.riwayat.length) localStorage.setItem(RIWAYAT_KEY, JSON.stringify(state.riwayat)); else localStorage.removeItem(RIWAYAT_KEY); } catch { /* tetap di memori */ }
+    try { if (state.riwayat.length) storage.setItem(RIWAYAT_KEY, JSON.stringify(state.riwayat)); else storage.removeItem(RIWAYAT_KEY); } catch { /* tetap di memori */ }
   }
   /** Catat produk yang dibuka lewat Scan atau Katalog. Produk contoh (Mode Peneliti) tidak dicatat. */
   function catatRiwayat(productId, via) {
@@ -370,16 +377,23 @@
   function render() {
     const active = state.page === 'product' ? tabProduk : TABS[state.page];
     document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.go === active));
-    const views = { scan: renderScan, product: renderProduct, catalog: renderCatalog, compare: renderCompare, basket: renderBasket, daily: renderDaily, settings: renderSettings, research: renderResearch };
+    const views = { scan: renderScan, product: renderProduct, catalog: renderCatalog, compare: renderCompare, basket: renderBasket, daily: renderDaily, settings: renderSettings,
+      research: akun.aksesPeneliti() ? renderResearch : akun.batasPeneliti,
+      masuk: akun.login, daftar: akun.daftar, profil: akun.profilView, 'lupa-sandi': akun.lupa, 'sandi-baru': akun.sandi };
+    const tombolAkun = document.getElementById('akun-nav');
+    tombolAkun.textContent = demo ? 'Demo' : akun.masuk() ? 'Profil' : 'Masuk';
+    tombolAkun.dataset.go = akun.masuk() ? 'profil' : 'masuk';
     // Kolom teks yang sedang diketik tetap fokus (dan kursornya tetap) setelah render ulang, mis. saat hasil model tiba.
     const a = document.activeElement;
     const fokus = a && a.id && typeof a.tagName === 'string' && /^(INPUT|TEXTAREA)$/.test(a.tagName) && page.contains(a) ? { id: a.id, s: a.selectionStart, e: a.selectionEnd } : null;
-    page.innerHTML = backMarkup() + (views[state.page] || renderScan)();
+    const banner = demo ? '<aside class="akun-demo-banner"><span><b>Mode Demo</b> · Data contoh</span><button type="button" class="btn ghost" data-akun="selesai-demo">Keluar dari demo</button></aside>' : '';
+    const isi = backMarkup() + (views[state.page] || renderScan)();
+    page.innerHTML = state.page === 'scan' ? isi + banner : banner + isi;
     if (fokus) {
       const b = document.getElementById(fokus.id);
       if (b && b !== a && b.focus) { b.focus({ preventScroll: true }); try { if (fokus.s !== null && fokus.s !== undefined) b.setSelectionRange(fokus.s, fokus.e); } catch { /* jenis input tanpa seleksi */ } }
     }
-    document.title = `${{ scan: 'Scan', product: fullName(byIdSemua(state.productId)) || 'Produk', catalog: 'Katalog', compare: 'Bandingkan', basket: 'Keranjang', daily: 'Harian', settings: 'Pengaturan', research: 'Mode peneliti' }[state.page]} — PilahGizi`;
+    document.title = `${{ scan: 'Scan', product: fullName(byIdSemua(state.productId)) || 'Produk', catalog: 'Katalog', compare: 'Bandingkan', basket: 'Keranjang', daily: 'Harian', settings: 'Pengaturan', research: 'Mode peneliti', masuk: 'Masuk', daftar: 'Daftar', profil: 'Profil', 'lupa-sandi': 'Atur ulang kata sandi', 'sandi-baru': 'Kata sandi baru' }[state.page]} — PilahGizi`;
   }
   function head(title, sub = '', action = '') {
     return `<div class="head"><div><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div>${action}</div>`;
@@ -397,7 +411,7 @@
 
   function loadLocalGallery() {
     try {
-      const raw = localStorage.getItem(GALLERY_KEY);
+      const raw = storage.getItem(GALLERY_KEY);
       if (!raw) return;
       const o = JSON.parse(raw);
       state.gallery.local = R.parseGallery(o);
@@ -406,8 +420,8 @@
   }
   function saveLocalGallery() {
     try {
-      if (!state.gallery.local) localStorage.removeItem(GALLERY_KEY);
-      else localStorage.setItem(GALLERY_KEY, JSON.stringify({ ...R.serializeGallery(state.gallery.local), useLocal: state.gallery.useLocal }));
+      if (!state.gallery.local) storage.removeItem(GALLERY_KEY);
+      else storage.setItem(GALLERY_KEY, JSON.stringify({ ...R.serializeGallery(state.gallery.local), useLocal: state.gallery.useLocal }));
       return true;
     } catch { toast('Penyimpanan browser penuh. Ekspor galeri, lalu kurangi jumlah foto.', 'error'); return false; }
   }
@@ -734,7 +748,7 @@
   }
   function muatContohTersimpan() {
     try {
-      const raw = localStorage.getItem(CONTOH_KEY);
+      const raw = storage.getItem(CONTOH_KEY);
       if (!raw) return;
       const s = JSON.parse(raw);
       state.contoh = bangunContoh({ versi_skema: 2, produk: Object.values(s.katalog || {}) }, s.dimuat);
@@ -746,14 +760,14 @@
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const c = bangunContoh(await res.json(), todayLocal());
       state.contoh = c;
-      try { localStorage.setItem(CONTOH_KEY, JSON.stringify({ dimuat: c.dimuat, sumber: c.sumber, katalog: c.katalog })); } catch { /* tetap di memori */ }
+      try { storage.setItem(CONTOH_KEY, JSON.stringify({ dimuat: c.dimuat, sumber: c.sumber, katalog: c.katalog })); } catch { /* tetap di memori */ }
       toast(`${c.produk.length} produk contoh dimuat (terpisah dari katalog utama)${c.dilewati ? `; ${c.dilewati} dilewati karena galat` : ''}.`);
     } catch (err) { toast(`Contoh tidak bisa dimuat: ${err.message}`, 'error'); }
     render();
   }
   function hapusContoh() {
     state.contoh = null;
-    try { localStorage.removeItem(CONTOH_KEY); } catch { /* abaikan */ }
+    try { storage.removeItem(CONTOH_KEY); } catch { /* abaikan */ }
     toast('Katalog contoh dihapus. Katalog utama tidak berubah.');
     render();
   }
@@ -1303,7 +1317,7 @@
       ${formKatalogMarkup()}
       <section class="card"><h3>Pengenalan kemasan (ML)</h3><p class="muted">${activeGallery() ? `Aktif · galeri ${activeGallery().source} · ${activeGallery().g.references.length} foto referensi.` : 'Belum aktif: galeri foto referensi kosong.'} Model berjalan di perangkat; foto tidak dikirim ke server.</p>
         <button class="btn ghost" data-go="research">Buka mode peneliti →</button></section>
-      <section class="card"><h3>Data</h3><p class="muted">Semua data tersimpan di browser ini saja. ${state.products.length} produk · ${state.consumption.length} catatan.</p>
+      <section class="card"><h3>Data</h3><p class="muted">Katalog, keranjang, dan catatan tidak disinkronkan. ${state.products.length} produk · ${state.consumption.length} catatan.</p>
         <div class="row"><button class="btn ghost" data-act="export">↓ Ekspor JSON</button><button class="btn ghost" data-act="import">↑ Impor JSON</button><button class="btn ghost danger" data-act="reset">Reset ke katalog bawaan</button></div>
         <p class="hint">Impor menerima array produk, objek dengan <code>products</code>, atau file backup PilahGizi. Impor mengganti katalog yang ada.</p></section>
       <section class="card"><h3>Tentang angka acuan</h3><p class="muted">Bilah persentase memakai batas konsumsi per orang per hari dalam Permenkes No. 30 Tahun 2013 Pasal 4 ayat (2): gula 50 g dan natrium 2.000 mg. Itu batas umum untuk dewasa, bukan target pribadi. Label gula pada kemasan adalah <i>gula total</i>, termasuk gula alami.</p>
@@ -1504,7 +1518,7 @@
   /* ---------- event ---------- */
   document.addEventListener('click', e => {
     const goEl = e.target.closest('[data-go]');
-    if (goEl) { e.preventDefault(); return go(goEl.dataset.go); }
+    if (goEl) { e.preventDefault(); akun.hapusPesan(); return go(goEl.dataset.go); }
     const segEl = e.target.closest('[data-seg]');
     if (segEl && page.contains(segEl)) {
       const v = segEl.dataset.value, name = segEl.dataset.seg;
@@ -1700,7 +1714,17 @@
   document.getElementById('theme-toggle').addEventListener('click', () => { applyTheme(state.theme === 'dark' ? 'light' : 'dark'); persist(); });
   document.getElementById('import-input').addEventListener('change', e => importFile(e.target.files?.[0]));
 
+  const hashAuth = new URLSearchParams(location.hash.slice(1));
+  const tautanAkun = hashAuth.has('access_token') || hashAuth.has('error_code');
+  const tokenPemulihan = hashAuth.get('type') === 'recovery' ? hashAuth.get('access_token') : null;
+  const akun = window.PGAkunUI({ go, tokenPemulihan, refresh: () => { if (['profil', 'research', 'sandi-baru'].includes(state.page) || state.page === 'masuk') render(); else {
+    const el = document.getElementById('akun-nav');
+    if (!demo) { el.textContent = akun.masuk() ? 'Profil' : 'Masuk'; el.dataset.go = akun.masuk() ? 'profil' : 'masuk'; }
+  } }, esc, demo });
   load(); muatRiwayat(); muatContohTersimpan(); loadLocalGallery();
+  if (demo) {
+    state.consumption = state.products.slice(0, 2).map(p => N.makeConsumptionEntry(p, p.servingSize, todayLocal())).filter(Boolean);
+  }
   loadShippedGallery().then(() => { if (['scan', 'research', 'settings'].includes(state.page)) render(); });
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname))) {
     navigator.serviceWorker.register('sw.js').catch(() => { /* opsional */ });
@@ -1708,6 +1732,14 @@
   /* Riwayat awal: muat ulang → pulihkan entri; link langsung (mis. #compare, #product/…) → isi rantai induk
      (Scan → Katalog → Produk) agar Kembali pertama tetap di dalam situs. */
   try { if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; } catch { /* abaikan */ }
+  if (tautanAkun) {
+    page.innerHTML = '<p role="status">Memeriksa tautan akun…</p>';
+    akun.siap().then(() => {
+      go(akun.pemulihan() ? 'sandi-baru' : akun.masuk() ? 'profil' : 'masuk', { replace: true });
+      if (!akun.masuk() && !akun.pemulihan()) akun.tautanGagal();
+    });
+    return;
+  }
   readHash();
   const rencana = NAV.rencanaAwal(history.state, lokasiKini());
   if (rencana.pulihkan) terapkanEntri(rencana.pulihkan);
@@ -1718,4 +1750,5 @@
     } catch { navIdx = 0; }
     render();
   }
+  akun.siap();
 })();

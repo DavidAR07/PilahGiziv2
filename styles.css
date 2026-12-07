@@ -42,6 +42,42 @@ p{margin:6px 0}code{font-size:13px}
 .icon-btn{width:38px;height:38px;border-radius:11px;border:1px solid var(--line);background:var(--surface);display:grid;place-items:center;font-size:17px}
 .icon-btn:hover{background:var(--surface-2)}
 
+/* ---------- akun ---------- */
+.akun-nav{min-height:44px;border:1px solid var(--line);border-radius:11px;background:var(--leaf-soft);color:var(--forest);font-weight:800;padding:0 11px}
+.akun-layout{max-width:620px;margin:0 auto}
+.akun-intro{border-top:4px solid var(--forest-2);padding:18px 0 16px}
+.akun-intro h1{margin:0 0 6px}
+.akun-intro p,.akun-dialog-head p,.akun-demo p{margin:0 0 9px;color:var(--muted)}
+.akun-panel{padding:clamp(16px,4vw,28px);border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);box-shadow:var(--shadow)}
+.akun-pilihan,.akun-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.akun-pilihan{margin-bottom:18px}
+.akun-pilihan button{min-height:64px;display:grid;gap:3px;align-content:start;text-align:left;border:1px solid var(--line);border-radius:11px;background:var(--surface);padding:10px 12px}
+.akun-pilihan small{font-size:13px}
+.akun-pilihan [aria-pressed="true"]{background:var(--leaf-soft);border-color:var(--forest-2)}
+.akun-form{display:grid;gap:14px}
+.akun-form label{font-weight:700;min-width:0}
+.akun-form .input{margin-top:4px;min-height:44px;font-weight:400;border-color:var(--muted)}
+.akun-form .btn,.akun-panel .btn,.akun-demo-banner .btn{min-height:44px}
+.akun-form > .btn{justify-self:start}
+.akun-form-actions,.akun-links,.akun-profil-meta,.akun-demo-banner{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px}
+.akun-link{display:inline-flex;align-items:center;min-height:44px;color:var(--forest);font-weight:700;text-underline-offset:3px}
+.akun-consent{display:flex;align-items:center;gap:8px;font-size:14px}
+.akun-consent input{flex:none;width:44px;height:44px;margin:0;appearance:none;display:grid;place-items:center;border:1px solid var(--forest-2);border-radius:9px;background:var(--surface)}
+.akun-consent input:checked{background:var(--leaf-soft)}
+.akun-consent input:checked::before{content:'✓';font-size:22px;color:var(--forest)}
+.akun-demo{border-top:1px solid var(--line);padding-top:14px;margin-top:12px}
+.akun-demo h2{margin:0 0 5px;font-size:18px}
+.akun-pesan{padding:9px 12px;border-radius:8px;background:var(--leaf-soft);color:var(--forest);margin:8px 0}
+.akun-pesan[data-error]{background:var(--bad-bg);color:var(--bad)}
+.akun-profil-meta{justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:10px;margin-bottom:14px;overflow-wrap:anywhere}
+.akun-demo-banner{justify-content:space-between;padding:6px 10px;margin-bottom:12px;background:var(--leaf-soft);border-radius:11px}
+.akun-demo-banner .btn.ghost{color:var(--forest);border-color:var(--forest-2)}
+.akun-dialog{width:min(540px,calc(100% - 28px));max-height:calc(100% - 24px);padding:clamp(16px,4vw,24px);border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);color:var(--text);box-shadow:var(--shadow)}
+.akun-dialog::backdrop{background:rgba(14,28,20,.72)}
+.akun-dialog-head h2{margin:0 0 6px}
+@media (prefers-reduced-motion:reduce){.akun-form .btn,.akun-panel .btn,.akun-demo-banner .btn{transition:none}}
+@media (max-width:380px){.akun-fields{grid-template-columns:1fr}.akun-nav{padding:0 7px}}
+
 /* ---------- layout ---------- */
 .page{max-width:1080px;margin:0 auto;padding:22px 16px 40px}
 .footer{max-width:1080px;margin:0 auto;padding:16px 16px 28px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;color:var(--muted);font-size:13px;border-top:1px solid var(--line)}

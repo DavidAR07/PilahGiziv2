@@ -70,12 +70,22 @@ Menu: Scan · Katalog · Bandingkan · Keranjang · Harian. Pengaturan (⚙) ber
 - Model dan foto diproses di perangkat. Tidak ada foto yang dikirim ke server.
 - Foto referensi disimpan sebagai vektor + gambar kecil 96 px, bukan foto asli.
 - Semua library dan model disimpan di proyek (tidak memuat skrip dari CDN). CSP membatasi skrip hanya dari domain sendiri.
+- Email dan profil opsional (termasuk tinggi, berat terkini, dan bahan yang dihindari) disimpan di Supabase. Data profil bukan dasar diagnosis atau perhitungan gizi. Kosongkan kolom opsional lalu simpan untuk menghapus isinya. Foto dan catatan makan tidak dikirim ke Supabase; catatan tetap berbagi penyimpanan browser di luar Mode Demo.
+
+## Menyiapkan akun Supabase
+
+1. Buka [proyek Supabase](https://supabase.com/dashboard/project/uguoctnvtlwvstxjxxyp). Di **Connect** atau **Settings → API Keys**, ambil kunci **Publishable** (`sb_publishable_…`); pada tab **Legacy API Keys**, alternatifnya adalah kunci `anon` **public**. Jangan salin kunci **Secret** atau **service_role**. URL proyek adalah `https://uguoctnvtlwvstxjxxyp.supabase.co`, tanpa akhiran `/rest/v1/`.
+2. Buka **SQL Editor → New query**, tempel seluruh isi [`supabase/schema.sql`](supabase/schema.sql), lalu **Run**. Ini membuat tabel profil, pemicu pendaftaran, dan izin yang hanya membolehkan pengguna membaca/mengubah profilnya sendiri; kolom peran tidak dapat diubah dari aplikasi.
+3. Di **Authentication → Sign In / Providers → Email**, aktifkan email dan pertahankan konfirmasi email. Di **Authentication → URL Configuration**, isi **Site URL** dengan URL situs produksi dan izinkan URL tujuan yang sama persis (termasuk garis miring akhir). Tambahkan URL preview tertentu atau `http://localhost:8000/` bila akan diuji di sana. Tautan konfirmasi dan reset kembali ke URL situs asal.
+4. Cek `supabase-config.js`: URL proyek dan kunci publik untuk proyek ini sudah diisi. Untuk menonaktifkan akun sementara, kosongkan `publishableKey`. Scan, Katalog, dan Demo tetap bisa dipakai.
+5. Buka situs lalu pilih **Masuk → Buat akun**. Daftarkan email milikmu, konfirmasi dari kotak masuk, dan masuk. Pilih **Isi nanti** untuk melewati pengisian awal; buka **Profil** untuk mengisinya kembali kapan saja. Gunakan **Lupa kata sandi?** untuk menguji tautan pemulihan.
+6. Untuk memberi akses Peneliti, pengguna harus lebih dulu mendaftar dan mengonfirmasi email. Di SQL Editor, jalankan [`supabase/jadikan_peneliti.sql`](supabase/jadikan_peneliti.sql) setelah mengganti email contoh. Minta pengguna masuk ulang dan memilih **Peneliti**. Pemilihan mode tidak mengubah peran. Pembatasan ini hanya untuk antarmuka; galeri bawaan/ekspor bukan rahasia.
+7. **Mode Demo** tidak perlu akun. Data contoh hanya ada di memori dan kembali ke keadaan awal saat di-reset atau dimuat ulang. Keluar dari demo untuk kembali ke data asli di browser.
 
 ## Batasan
 
 - Galeri bawaan divalidasi memakai foto satu sesi. Kinerja pada foto pengguna baru dan produk di luar katalog belum diukur (lihat `models/MODEL_CARD.md`).
 - Model belum di-fine-tune. Varian dengan desain hampir sama bisa tertukar atau ditolak.
 - OCR dan barcode belum aktif. Upload foto dari pengguna uji belum dibuat.
-- Tanpa backend, akun, atau sinkronisasi.
+- Supabase menyinkronkan profil saja, bukan katalog, riwayat, catatan konsumsi, atau belanja.
 - Kamus bahan masih entri awal dan belum ditinjau ahli gizi.
-- Profil kondisi kesehatan dihapus pada v0.3.0 (lihat CHANGELOG). Yang tersisa hanya pilihan nutrien yang disorot.

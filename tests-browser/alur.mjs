@@ -43,6 +43,45 @@ async function hurufMin(p, selektor, label) {
   assert.deepEqual(kecil, [], `${label}: teks < 13 px`);
 }
 async function foto(p, nama) { await p.screenshot({ path: path.join(HASIL, `${nama}.png`), fullPage: true }); }
+async function tiruSupabase(ctx, peneliti = false) {
+  await ctx.route('**/vendor/supabase/supabase.js', route => route.fulfill({
+    contentType: 'application/javascript',
+    body: `(${function (peneliti) {
+      window.supabase = { createClient() {
+        const user = { id: 'uji', email: 'nara@example.test' };
+        let sesi = peneliti ? { user } : null;
+        let pantau = () => {};
+        const profil = { id: user.id, nickname: 'Nara', role: peneliti ? 'peneliti' : 'umum', onboarding_done: peneliti };
+        const ok = data => ({ data });
+        const query = {
+          eq() { return this; }, select() { return this; }, update(data) { Object.assign(profil, data); return this; },
+          single: async () => ok({ ...profil })
+        };
+        return {
+          from() { return query; },
+          auth: {
+            onAuthStateChange(f) { pantau = f; return {}; },
+            async getSession() {
+              if (new URLSearchParams(location.hash.slice(1)).get('type') === 'recovery') {
+                sesi = { user, access_token: new URLSearchParams(location.hash.slice(1)).get('access_token') };
+                setTimeout(() => pantau('PASSWORD_RECOVERY', sesi), 50);
+              }
+              return ok({ session: sesi });
+            },
+            async signInWithPassword({ password }) {
+              if (password !== 'sandi-demo') return { error: { code: 'invalid_credentials' } };
+              sesi = { user }; pantau('SIGNED_IN', sesi); return ok({ session: sesi });
+            },
+            async signUp() { return ok({ session: null }); },
+            async resetPasswordForEmail() { return ok({}); },
+            async updateUser() { return ok({ user }); },
+            async signOut() { sesi = null; pantau('SIGNED_OUT', null); return ok({}); }
+          }
+        };
+      } };
+    }.toString()})(${peneliti});`
+  }));
+}
 function ukuranPng(buf) { return { w: buf.readUInt32BE(16), h: buf.readUInt32BE(20) }; }
 
 await tungguServer();
@@ -50,11 +89,102 @@ const browser = await chromium.launch();
 try {
   for (const w of LEBAR) {
     const ctx = await browser.newContext({ viewport: { width: w, height: w < 760 ? 844 : 900 }, acceptDownloads: true, serviceWorkers: 'block' });
+    await tiruSupabase(ctx, true);
     const p = await ctx.newPage();
     const galatHalaman = [];
     p.on('pageerror', e => galatHalaman.push(e.message));
     p.on('dialog', d => d.accept());
     const buka = async hash => { await p.goto(URL0 + hash); await p.waitForSelector('#page > *'); };
+
+    await langkah(`[${w}px] akun tiruan: daftar, masuk, isi nanti, profil, peran, reset sandi dan demo terisolasi`, async () => {
+      const ac = await browser.newContext({ viewport: p.viewportSize(), serviceWorkers: 'block' });
+      await tiruSupabase(ac);
+      const a = await ac.newPage(), hasilAkun = process.env.PILAHGIZI_SCREEN_AKUN;
+      const snapshot = async name => {
+        if (!hasilAkun) return;
+        for (const tema of ['light', 'dark']) {
+          await a.evaluate(t => document.documentElement.dataset.theme = t, tema);
+          await tanpaGulirSamping(a, name);
+          await a.screenshot({ path: path.join(hasilAkun, `${w}-${name}-${tema}.png`), fullPage: true, animations: 'disabled' });
+        }
+        await a.evaluate(() => document.documentElement.dataset.theme = 'light');
+      };
+      const isi = async (selector, value) => a.locator(selector).fill(value);
+      try {
+        await a.goto(URL0 + '#research');
+        await a.getByRole('button', { name: 'Masuk sebagai Peneliti' }).click();
+        await snapshot('masuk');
+        await a.getByRole('link', { name: 'Buat akun' }).click();
+        await snapshot('daftar');
+        await isi('#nickname', 'Nara'); await isi('#email', 'nara@example.test');
+        await isi('#password', 'sandi-demo'); await isi('#confirm', 'beda-sandi');
+        await a.locator('[name=consent]').check();
+        await a.getByRole('button', { name: 'Daftar akun' }).click();
+        await a.getByText('Kedua kata sandi harus sama.').waitFor();
+        await isi('#confirm', 'sandi-demo'); await a.getByRole('button', { name: 'Daftar akun' }).click();
+        await a.getByText(/Periksa email untuk tautan konfirmasi/).waitFor();
+        await a.getByRole('link', { name: 'Sudah punya akun? Masuk' }).click();
+        await a.getByRole('button', { name: 'Peneliti', exact: false }).click();
+        await isi('#email', 'nara@example.test'); await isi('#password', 'salah');
+        await a.locator('form').getByRole('button', { name: 'Masuk', exact: true }).click();
+        await a.getByText('Email atau kata sandi tidak cocok.').waitFor();
+        await isi('#password', 'sandi-demo');
+        await a.locator('form').getByRole('button', { name: 'Masuk', exact: true }).click();
+        const modal = a.getByRole('dialog', { name: 'Siapkan profilmu' });
+        await modal.waitFor(); await snapshot('onboarding');
+        await modal.getByLabel('Tinggi (cm)').fill('175');
+        await modal.getByRole('button', { name: 'Isi nanti' }).click();
+        await modal.waitFor({ state: 'hidden' });
+        await a.getByText(/tidak memiliki akses Peneliti/).waitFor();
+        await a.getByRole('link', { name: 'Buka Profil' }).click();
+        await a.getByRole('button', { name: 'Buka pengisian profil' }).click();
+        await modal.waitFor();
+        assert.equal(await modal.getByLabel('Tinggi (cm)').inputValue(), '');
+        await modal.getByLabel('Berat terkini (kg)').fill('57,5');
+        await modal.getByLabel(/Alergen atau bahan/).fill('susu, kacang');
+        await modal.getByRole('button', { name: 'Simpan profil' }).click();
+        await a.getByText('Profil tersimpan.').waitFor();
+        assert.equal(await a.locator('#weight_kg').inputValue(), '57.5');
+        await snapshot('profil');
+        await a.getByRole('button', { name: 'Keluar dari akun' }).click();
+        await a.getByRole('link', { name: 'Lupa kata sandi?' }).click();
+        await isi('#email', 'nara@example.test');
+        await a.getByRole('button', { name: 'Kirim tautan' }).click();
+        await a.getByText(/Jika email itu terdaftar/).waitFor();
+        await a.goto(URL0 + '?uji=pemulihan#access_token=tiruan&type=recovery');
+        await a.getByRole('heading', { name: 'Buat kata sandi baru' }).waitFor();
+        await isi('#password', 'sandi-baru'); await isi('#confirm', 'sandi-baru');
+        await a.getByRole('button', { name: 'Simpan kata sandi' }).click();
+        await a.getByText(/Kata sandi diperbarui/).waitFor();
+        const dataAsli = await a.evaluate(() => JSON.stringify({ ...localStorage }));
+        await a.getByRole('button', { name: 'Coba tanpa akun' }).click();
+        await a.getByText('Data contoh', { exact: false }).first().waitFor();
+        assert.match(a.url(), /\?demo=1#daily$/);
+        assert.equal(await a.evaluate(() => JSON.stringify({ ...localStorage })), dataAsli);
+        await snapshot('demo');
+        await a.locator('#akun-nav').click();
+        await a.getByRole('button', { name: 'Reset data contoh' }).click();
+        await a.waitForURL('**/?demo=1#daily');
+        await a.locator('.akun-demo-banner').getByRole('button', { name: 'Keluar dari demo' }).click();
+        await a.waitForURL('**/#masuk');
+        assert.equal(await a.evaluate(() => JSON.stringify({ ...localStorage })), dataAsli);
+      } finally { await ac.close(); }
+    });
+
+    await langkah(`[${w}px] tanpa kunci tetap dapat memakai Scan dan demo`, async () => {
+      const tanpa = await browser.newContext({ viewport: p.viewportSize(), serviceWorkers: 'block' });
+      try {
+        await tanpa.route('**/supabase-config.js', route => route.fulfill({ contentType: 'application/javascript', body: 'window.PGSupabaseConfig = { publishableKey: "" };' }));
+      const a = await tanpa.newPage();
+        await a.goto(URL0 + '#masuk');
+        await a.getByText(/Layanan akun belum dikonfigurasi/).waitFor();
+        await a.getByRole('link', { name: 'Lanjut sebagai tamu' }).click();
+      await a.locator('[data-act=choose-photo]').waitFor();
+      await a.locator('#akun-nav').click();
+      await a.getByRole('button', { name: 'Coba tanpa akun' }).click();
+      await a.locator('.akun-demo-banner').waitFor();
+      } finally { await tanpa.close(); }
+    });
 
     await langkah(`[${w}px] nama bermerek konsisten di Katalog, Produk, dan pencarian Scan`, async () => {
       const halaman = await browser.newPage({ viewport: p.viewportSize(), serviceWorkers: 'block' });

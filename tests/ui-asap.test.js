@@ -10,7 +10,7 @@ const path = require('path');
 const vm = require('vm');
 
 const ROOT = path.join(__dirname, '..');
-const BERKAS = ['nutrition.js', 'navigasi.js', 'ux-bantu.js', 'riwayat.js', 'belanja.js', 'bagikan.js', 'gula-sendok.js', 'catalog-schema.js', 'catalog-migrate.js', 'katalog-bawaan.js', 'ingredient-parser.js', 'ingredient-dictionary.js', 'consistency-check.js', 'recognition.js', 'vision.js', 'app.js'];
+const BERKAS = ['nutrition.js', 'navigasi.js', 'ux-bantu.js', 'riwayat.js', 'belanja.js', 'bagikan.js', 'gula-sendok.js', 'catalog-schema.js', 'catalog-migrate.js', 'katalog-bawaan.js', 'ingredient-parser.js', 'ingredient-dictionary.js', 'consistency-check.js', 'recognition.js', 'vision.js', 'akun.js', 'app.js'];
 const fixtureV04 = require('./fixtures/katalog-v04-fiktif.json').products;
 const galeriBawaan = require('../models/gallery.json');
 
@@ -37,7 +37,7 @@ function bootApp(simpananAwal = { products: fixtureV04.map(p => ({ ...p, id: p.i
     createElement: () => new El(), _doc: {}, addEventListener(t, f) { (this._doc[t] = this._doc[t] || []).push(f); }
   };
   const ctx = {
-    console, document, setTimeout, clearTimeout, URL, Blob: class {}, Intl, structuredClone, atob, btoa,
+    console, document, setTimeout, clearTimeout, URL, URLSearchParams, Blob: class {}, Intl, structuredClone, atob, btoa,
     localStorage: { getItem: k => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) },
     location: { hash: '', pathname: '/', origin: 'http://localhost:8000' }, history: { pushState() {}, replaceState() {} },
     navigator: {}, fetch: opsi.fetch || (() => Promise.reject(new Error('offline'))), confirm: () => true,
@@ -45,6 +45,7 @@ function bootApp(simpananAwal = { products: fixtureV04.map(p => ({ ...p, id: p.i
     _win: {}, addEventListener(t, f) { (this._win[t] = this._win[t] || []).push(f); }, scrollTo() {}, requestAnimationFrame: f => setTimeout(f, 0)
   };
   ctx.window = ctx; ctx.self = ctx;
+  ctx.PGAkunUI = () => ({ aksesPeneliti: () => true, masuk: () => true, siap: () => {}, hapusPesan: () => {} });
   vm.createContext(ctx);
   for (const f of BERKAS) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
   const pindah = hash => { ctx.location.hash = hash; for (const f of ctx._win.popstate || []) f(); return els.page.innerHTML; };
