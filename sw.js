@@ -2,7 +2,7 @@
    - File aplikasi (HTML/JS/CSS/JSON): ambil dari jaringan dulu, cache sebagai cadangan offline.
    - Model & runtime (models/*.onnx, vendor/): cache dulu, karena besar dan jarang berubah.
    Naikkan CACHE saat data bawaan, model, atau runtime diganti. */
-const CACHE = 'pilahgizi-akun-2026-12-07-r7';
+const CACHE = 'pilahgizi-akun-2026-12-07-r8';
 const HEAVY = [/\/models\/.*\.onnx$/, /\/vendor\//];
 
 self.addEventListener('install', e => self.skipWaiting());
@@ -17,6 +17,7 @@ self.addEventListener('fetch', e => {
   if (HEAVY.some(r => r.test(url.pathname))) {
     e.respondWith(caches.open(CACHE).then(async c => (await c.match(req)) || fetch(req).then(res => { if (res.ok) c.put(req, res.clone()); return res; })));
   } else {
-    e.respondWith(fetch(req).then(res => { if (res.ok) caches.open(CACHE).then(c => c.put(req, res.clone())); return res; }).catch(() => caches.match(req)));
+    const cacheKey = req.mode === 'navigate' && url.search === '?demo=1' ? url.origin + url.pathname : req;
+    e.respondWith(fetch(req).then(res => { if (res.ok) caches.open(CACHE).then(c => c.put(cacheKey, res.clone())); return res; }).catch(() => caches.match(cacheKey)));
   }
 });

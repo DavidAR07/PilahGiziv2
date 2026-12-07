@@ -7,6 +7,7 @@
 - [ ] Minta tautan pemulihan email, simpan kata sandi baru, lalu masuk lagi. Pastikan tautan kedaluwarsa menampilkan pesan Indonesia.
 - [ ] Coba Scan sebagai tamu dan reset Demo; data asli tidak berubah. Respons dari Auth/REST tidak tersimpan di cache service worker.
 - `npm test` menguji validasi, izin akses antarmuka, onboarding, dan permintaan layanan tiruan; `npm run test:browser` menguji alur akun tiruan di 390 dan 1280 px. Ini bukan uji email/RLS proyek nyata.
+- Uji browser mencakup penolakan callback tanpa verifikator, pemuatan ulang form kata sandi, serta membuka/memuat ulang Demo dari cache aplikasi saat jaringan diputus.
 ## Otomatis
 - Regresi nama bermerek: cari “ABC Minuman Buah Mangga” di Katalog dan Scan, cek judul serta tombol konfirmasi; “Buavita Mangga” tidak mengulang merek. Gambar perbandingan dan catatan lama juga menampilkan merek.
 - `node --test tests/*.test.js`: 144 unit test, juga dijalankan CI di Node 20 & 22. Rinciannya:

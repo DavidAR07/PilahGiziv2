@@ -638,6 +638,29 @@ try {
     await ctx.close();
   }
 
+  await langkah('Mode Demo dibuka dan dimuat ulang tanpa jaringan dari cache aplikasi', async () => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    try {
+      const p = await ctx.newPage();
+      await p.goto(URL0 + '#masuk');
+      await p.waitForFunction(() => !!navigator.serviceWorker.controller);
+      await p.reload();
+      await p.waitForFunction(async () => {
+        const inti = [location.origin + location.pathname, 'styles.css', ...Array.from(document.scripts, s => s.src).filter(Boolean)];
+        return (await Promise.all(inti.map(url => caches.match(url)))).every(Boolean);
+      });
+      assert.equal(await p.evaluate(async () => !!(await caches.match(location.origin + '/?demo=1'))), false);
+      await ctx.setOffline(true);
+      await p.getByRole('button', { name: 'Coba tanpa akun' }).click();
+      await p.waitForURL('**/?demo=1#daily');
+      await p.getByRole('heading', { name: 'Catatan harian' }).waitFor();
+      await p.getByText('2 catatan', { exact: true }).waitFor();
+      await p.reload();
+      await p.locator('.akun-demo-banner').getByRole('button', { name: 'Keluar dari demo' }).click();
+      await p.getByRole('heading', { name: 'Masuk ke PilahGizi' }).waitFor();
+    } finally { await ctx.close(); }
+  });
+
   await langkah('migrasi keranjang lama di browser: entri bertanggal hari ini + catatan; data lama disimpan', async () => {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
     const p = await ctx.newPage();
