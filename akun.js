@@ -8,6 +8,7 @@
   const AKG = ['laki', 'perempuan'].flatMap(jenis => ['19-29', '30-49', '50-64'].map(usia =>
     [`${jenis}-${usia}`, `${jenis === 'laki' ? 'Laki-laki' : 'Perempuan'}, ${usia.replace('-', '–')} tahun`]));
   const KOLOM = 'id,nickname,height_cm,weight_kg,activity,akg_group,avoided_ingredients,role,onboarding_done';
+  const KOLOM_TIER = `${KOLOM},tier,tier_expires_at`;
   const teks = nilai => String(nilai ?? '').trim();
 
   function peneliti(profil, id) { return !!id && profil?.id === id && profil.role === 'peneliti'; }
@@ -69,11 +70,81 @@
       reset: (email, redirectTo) => client.auth.resetPasswordForEmail(teks(email), { redirectTo }),
       sandiBaru: password => client.auth.updateUser({ password }),
       keluar: () => client.auth.signOut({ scope: 'local' }),
-      profil: id => client.from('profiles').select(KOLOM).eq('id', id).single(),
+      // Jika migrasi kolom tier belum dijalankan di DB, otomatis fallback ke kolom dasar tanpa error.
+      profil: async id => {
+        const res = await client.from('profiles').select(KOLOM_TIER).eq('id', id).single();
+        if (res?.error && /tier/i.test(String(res.error.message || ''))) {
+          const dasar = await client.from('profiles').select(KOLOM).eq('id', id).single();
+          if (dasar?.data) dasar.data = { ...dasar.data, tier: 'free', tier_expires_at: null };
+          return dasar;
+        }
+        return res;
+      },
       simpan: (id, data) => {
         const aman = Object.fromEntries(['nickname', 'height_cm', 'weight_kg', 'activity', 'akg_group', 'avoided_ingredients', 'onboarding_done']
           .filter(k => Object.hasOwn(data, k)).map(k => [k, data[k]]));
         return client.from('profiles').update(aman).eq('id', id).select(KOLOM).single();
+      },
+      // Edge Function create-checkout (aman bila belum di-deploy: mengembalikan kode error ramah)
+      buatCheckout: async planCode => {
+        if (!client.functions?.invoke) return { error: { code: 'FUNCTION_UNAVAILABLE', message: 'Pembayaran belum bisa diproses.' } };
+        try {
+          const r = await client.functions.invoke('create-checkout', { body: { planCode } });
+          if (r.error) return { error: { code: 'CHECKOUT_FAILED', message: 'Pembayaran belum bisa diproses saat ini. Coba lagi nanti.' } };
+          if (r.data?.error) return { error: r.data.error };
+          return { data: r.data };
+        } catch {
+          return { error: { code: 'CHECKOUT_NETWORK', message: 'Pembayaran belum bisa diproses. Periksa koneksi atau coba beberapa saat lagi.' } };
+        }
+      },
+      // Sinkronisasi Cloud Premium & Multi-Profil Keluarga (gagal aman bila tabel belum dibuat admin)
+      cloud: {
+        tarikTabel: async (table, userId) => {
+          try {
+            const r = await client.from(table).select('*').eq('user_id', userId);
+            return r.error ? { data: [], error: r.error } : { data: r.data || [], error: null };
+          } catch (e) { return { data: [], error: e }; }
+        },
+        upsertTabel: async (table, rows) => {
+          if (!Array.isArray(rows) || !rows.length) return { error: null };
+          try { return await client.from(table).upsert(rows); }
+          catch (e) { return { error: e }; }
+        },
+        keluargaDaftar: async userId => {
+          try {
+            const r = await client.from('family_profiles').select('*').eq('user_id', userId).order('created_at', { ascending: true });
+            return r.error ? [] : (r.data || []);
+          } catch { return []; }
+        },
+        keluargaTambah: async (userId, anggota) => {
+          try {
+            return await client.from('family_profiles').insert({
+              user_id: userId,
+              member_name: teks(anggota.member_name),
+              relation: teks(anggota.relation) || null,
+              height_cm: anggota.height_cm ?? null,
+              weight_kg: anggota.weight_kg ?? null,
+              activity: anggota.activity || null,
+              akg_group: anggota.akg_group || null,
+              avoided_ingredients: anggota.avoided_ingredients || []
+            }).select('*').single();
+          } catch (e) { return { error: e }; }
+        },
+        keluargaHapus: async (userId, memberId) => {
+          try { return await client.from('family_profiles').delete().eq('user_id', userId).eq('id', memberId); }
+          catch (e) { return { error: e }; }
+        },
+        kirimKurasi: async (userId, req) => {
+          try {
+            return await client.from('curation_requests').insert({
+              user_id: userId,
+              product_name: teks(req.product_name),
+              brand: teks(req.brand) || null,
+              barcode: teks(req.barcode) || null,
+              notes: teks(req.notes) || null
+            }).select('*').single();
+          } catch (e) { return { error: e }; }
+        }
       }
     };
   }
