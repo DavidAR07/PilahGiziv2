@@ -1,7 +1,5 @@
-/* PilahGizi — isi gambar "Bagikan perbandingan" (v0.5.1). Logika murni, UMD (browser: window.PGBagikan; Node: require).
-   Menyusun TEKS yang digambar (tanpa canvas) agar bisa diuji: nama dua produk, nilai per kemasan nutrien yang
-   disorot dan nutrien lain, catatan wajib, tanggal. Tanpa data pribadi (tidak ada catatan makan/belanja/riwayat).
-   Penggambaran canvas ada di app.js. */
+/* PilahGizi — isi gambar "Bagikan perbandingan" (v0.5.1 + dukungan watermark Free vs Premium).
+   Logika murni, UMD (browser: window.PGBagikan; Node: require). */
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -11,11 +9,9 @@
   const CATATAN = 'Data dari label kemasan · bukan penilaian kesehatan';
   const LEBAR = 1080;
 
-  /** @param N  modul nutrition.js
-      @param teksNilai (nilai, key) → string tampil (null → "—")
-      @param tanggalTeks tanggal pembuatan, sudah diformat */
-  function isiPerbandingan(a, b, fokus, N, teksNilai, tanggalTeks) {
+  function isiPerbandingan(a, b, fokus, N, teksNilai, tanggalTeks, opsi = {}) {
     if (!a || !b) return null;
+    const watermark = opsi.watermark !== false;
     const ukuran = p => `Isi ${teksAngka(p.packageSize)} ${N.unitOf(p)}`;
     const baris = key => ({ key, label: N.NUTRIENTS[key].label, a: teksNilai(N.perPackage(a, key), key), b: teksNilai(N.perPackage(b, key), key) });
     const status = [a, b].some(p => p.status === 'demo') ? 'Berisi data simulasi/fiktif untuk pengujian.'
@@ -29,14 +25,13 @@
       produk: [{ nama: N.productDisplayName(a), sub: ukuran(a) }, { nama: N.productDisplayName(b), sub: ukuran(b) }],
       sorot: baris(fokus),
       lain: N.KEYS.filter(k => k !== fokus).map(baris),
-      catatan: CATATAN, catatanLain, status, tanggal: tanggalTeks
+      catatan: CATATAN, catatanLain, status, tanggal: tanggalTeks, watermark
     };
   }
   function teksAngka(v) {
     const n = Number(v);
     return Number.isFinite(n) ? new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 }).format(n) : '—';
   }
-  /** Pecah teks menjadi baris yang lebarnya ≤ maks menurut `ukur(teks)`; kata yang terlalu panjang dipotong per huruf. */
   function bungkus(teks, maks, ukur) {
     const kata = String(teks || '').split(/\s+/).filter(Boolean), out = [];
     let baris = '';

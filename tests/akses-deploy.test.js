@@ -18,11 +18,11 @@ const ROOT = path.join(__dirname, '..');
 const BLOKIR = ['/CLAUDE.md', '/docs/ROADMAP.md', '/docs/decision_log.md', '/tests/nutrition.test.js', '/tools/konversi_contoh_v2.js',
   '/data/contoh_label_asli/contoh_label_asli.json', '/data/contoh_label_asli/contoh_label_asli.v2.json', '/data/contoh_label_asli/README.md',
   '/TEST_PLAN.md', '/CHANGELOG.md', '/PANDUAN.md', '/.github/workflows/test.yml', '/serve.py', '/tools/export_embedder.py',
-  '/.vercelignore', '/.gitignore', '/README.md', '/docs/', '/tests/', '/data/', '/models/', '/package.json', '/supabase/schema.sql', '/supabase/jadikan_peneliti.sql',
+  '/.vercelignore', '/.gitignore', '/README.md', '/docs/', '/tests/', '/data/', '/models/', '/package.json', '/supabase/schema.sql', '/supabase/jadikan_peneliti.sql', '/supabase/migrations/20261214095800_tiers.sql', '/supabase/tests/tiers_verification.sql', '/docs/ADMIN_SETUP_PREMIUM.md', '/.env.example',
   '/data/pilahgizi_katalog_uji_8_produk.json', '/demo_kemasan/demo-teh-lemon.png', '/tests/fixtures/katalog-v04-fiktif.json'];
 const IZIN = ['/', '/index.html', '/styles.css', '/app.js', '/nutrition.js', '/sw.js', '/vision.js', '/models/embedder.onnx', '/models/gallery.json',
   '/vendor/ort/ort.wasm.min.js', '/vendor/ort/ort-wasm-simd-threaded.mjs', '/vendor/ort/ort-wasm-simd-threaded.wasm',
-  '/katalog-bawaan.js', '/data/contoh/contoh_label_asli.v2.json'];
+  '/katalog-bawaan.js', '/tiers.js', '/sync.js', '/data/contoh/contoh_label_asli.v2.json'];
 
 function adaPython() { try { execFileSync('python3', ['--version'], { stdio: 'ignore' }); return true; } catch { return false; } }
 function minta(port, p) {
